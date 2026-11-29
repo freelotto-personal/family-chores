@@ -59,10 +59,10 @@ R.ledger=[...older,
  led(ella.id,'2026-11-23','award',200,'Perfect week bonus',null,'a3'),
 ];
 const idem=new Set();let seq=100;
-const note=(to,kind,text)=>S.notes.unshift({id:'n'+(++seq),to,kind,text,trade:null,unread:true,when:'Just now'});
+const note=(to,kind,text,link=null)=>S.notes.unshift({id:'n'+(++seq),to,kind,text,link,trade:null,unread:true,when:'Just now'});
 // sample notifications, newest first (what the real build sends)
 S.notes.push(
- {id:'s1',to:'admins',kind:'reward',text:'<b>A reward needs you:</b> Vivi finished <b>Wash the car</b> ($5, needs your OK).',trade:null,unread:true,when:'Yesterday · 2:41 pm'},
+ {id:'s1',to:'admins',kind:'reward',link:'admin',text:'<b>A reward needs you:</b> Vivi finished <b>Wash the car</b> ($5, needs your OK).',trade:null,unread:true,when:'Yesterday · 2:41 pm'},
  {id:'s2',to:vince.id,kind:'reward',text:'<b>Dad</b> paid you <b>$7.00</b>.',trade:null,unread:false,when:'Sun, Nov 22 · 6:05 pm'},
  {id:'s3',to:'admins',kind:'info',text:'<b>Weekly recap, Nov 16–22:</b> perfect weeks for Vivi, Ella and Vince. 3 rewards earned ($6). Owed now: Vivi $4, Ella $2, Vince $9.',trade:null,unread:false,when:'Mon, Nov 23 · 7:00 am'},
  {id:'s4',to:vince.id,kind:'reward',text:'<b>You earned it!</b> Four-week streak · <b>$5</b> added to your balance.',trade:null,unread:false,when:'Tue, Nov 17 · 7:02 am'},
@@ -120,10 +120,10 @@ function action(a){const admin=me&&me.role==='admin';if(!me)return err('Enter yo
    for(const r of R.list.filter(r=>r.status==='active'&&r.trig.k==='chore'&&r.trig.chore===o.cid&&elig(r,o.who))){
     // Same award row as the first try (one per to-do): a redo brings a canceled award back instead of creating a second one.
     const prev=R.awards.find(x=>x.occ===o.id&&x.rid===r.id);
-    if(prev){if(prev.status==='canceled'){prev.status=r.approval==='auto'?'approved':'pending';prev.to=o.who;prev.earned=today;prev.why='Redid '+r.name+' today';hist(prev,'Chore redone');if(prev.status==='approved'&&prev.type==='money')R.ledger.push(led(o.who,today,'award',prev.cents,prev.name,null,prev.id))}continue}const x=aw('n'+(++seq),r.id,o.who,today,r.approval==='auto'?'approved':'pending','Finished '+r.name+' today',{occ:o.id});R.awards.push(x);if(x.status==='approved')R.ledger.push(led(o.who,today,'award',x.cents,x.name,null,x.id))}
+    if(prev){if(prev.status==='canceled'){prev.status=r.approval==='auto'?'approved':'pending';prev.to=o.who;prev.earned=today;prev.why='Redid '+r.name+' today';hist(prev,'Chore redone');if(prev.status==='pending')note('admins','reward',`<b>A reward needs you:</b> ${me.name} redid <b>${r.name}</b> (${prev.type==='money'?'$'+prev.cents/100+', ':''}needs your OK).`,'admin');if(prev.status==='approved'&&prev.type==='money')R.ledger.push(led(o.who,today,'award',prev.cents,prev.name,null,prev.id))}continue}const x=aw('n'+(++seq),r.id,o.who,today,r.approval==='auto'?'approved':'pending','Finished '+r.name+' today',{occ:o.id});R.awards.push(x);if(x.status==='approved')R.ledger.push(led(o.who,today,'award',x.cents,x.name,null,x.id))}
    return{completed:true,onTime:true}}
   case'uncomplete':{const o=S.occs.find(x=>x.id===a.id);Object.assign(o,{status:'open',doneDate:null,at:null,by:null,onTime:null});R.awards.filter(x=>x.occ===o.id&&x.status==='pending').forEach(x=>{x.status='canceled';hist(x,'Chore reopened')});break}
-  case'return':{need();const o=S.occs.find(q=>q.id===a.id);if(!o||o.status!=='done')throw err('Only completed chores can be sent back.',409);Object.assign(o,{status:'open',doneDate:null,at:null,by:null,subs:o.subs.map(()=>0),returned:String(a.reason).slice(0,120),returnedBy:me.id});
+  case'return':{need();const o=S.occs.find(q=>q.id===a.id);if(!o||o.status!=='done')throw err('Only completed chores can be sent back.',409);Object.assign(o,{status:'open',doneDate:null,at:null,by:null,subs:o.subs.map(()=>0),returned:String(a.reason).slice(0,120),returnedBy:me.id});note(o.who,'redo',`<b>${me.name}</b> sent back <b>${(S.chores.find(c=>c.id===o.cid)||{}).name||'a chore'}</b>: “${a.reason}”`,'occ:'+o.id);
    R.awards.filter(x=>x.occ===o.id&&['pending','approved'].includes(x.status)).forEach(x=>{if(x.status==='approved'&&x.type==='money')R.ledger.push(led(x.to,today,'reversal',-x.cents,x.name+' · chore sent back',me.id,x.id));x.status='canceled';hist(x,'Chore sent back: '+a.reason)});break}
   case'claim':{const c=S.chores.find(x=>x.id===a.id);const r=R.list.find(r=>r.trig.chore===c.id&&r.status==='active');if(r&&!elig(r,me.id))throw err('This one is only for '+r.elig.ids.map(id=>S.members.find(m=>m.id===id).name).join(', ')+'.',403);
    c.who=me.id;c.claimable=false;S.occs.push({id:'occ-car-'+(++seq),cid:c.id,orig:today,due:today,who:me.id,origWho:me.id,status:'open',subs:[],snap:null,at:null,doneDate:null,by:null,onTime:null,vol:true,returned:null,pending:null,hist:[],version:1});break}

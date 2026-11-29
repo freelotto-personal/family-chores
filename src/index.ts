@@ -325,7 +325,7 @@ async function buildState(ctx: Ctx) {
       pending: o.pending, hist: o.hist, version: o.version })),
     stats, fam,
     trades: trades.map((t: any) => ({ id: t.id, from: t.from_id, to: t.to_id, a: t.a, b: t.b, status: t.status, when: when(t.created_at) })),
-    notes: notes.filter(visible).map((n: any) => ({ id: n.id, to: n.to_id || 'admins', kind: n.kind, text: n.body, trade: n.trade_id, unread: !!n.unread, when: when(n.created_at) })),
+    notes: notes.filter(visible).map((n: any) => ({ id: n.id, to: n.to_id || 'admins', kind: n.kind, text: n.body, trade: n.trade_id, link: n.link, unread: !!n.unread, when: when(n.created_at) })),
     log: activity.map((a: any) => ({ who: a.who, text: a.body, when: when(a.at) })),
     pauses: pauses.map((p: any) => ({ id: p.id, who: p.who, label: p.label, from: p.from_date, to: p.to_date })),
   };
@@ -337,8 +337,8 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
   const R = hh.rules, admin = me.role === 'admin';
   const needAdmin = () => { if (!admin) fail('Only a parent can do that.', 403); };
   const log = (text: string, who = me.id) => db.run('insert into activity (household_id, who, body, at) values (?, ?, ?, ?)', hh.id, who, text, now());
-  const note = (to: string | null, kind: string, text: string, trade: string | null = null) =>
-    db.run('insert into notes (id, household_id, to_id, kind, body, trade_id, created_at) values (?, ?, ?, ?, ?, ?, ?)', uuid(), hh.id, to, kind, text, trade, now());
+  const note = (to: string | null, kind: string, text: string, trade: string | null = null, link: string | null = null) =>
+    db.run('insert into notes (id, household_id, to_id, kind, body, trade_id, link, created_at) values (?, ?, ?, ?, ?, ?, ?, ?)', uuid(), hh.id, to, kind, text, trade, link, now());
   const member = async (id: string) => (await db.first('select * from members where id = ? and household_id = ?', id, hh.id)) || fail('Unknown family member.', 404);
   const occ = async (id: string) => occRow(await db.first(`select o.*, c.flex, c.policy, c.name as cname from occurrences o join chores c on c.id = o.chore_id
     where o.id = ? and o.household_id = ?`, id, hh.id)) || fail('That chore no longer exists. Refresh and try again.', 404);
@@ -359,7 +359,7 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
     const owner = await nameOf(o.who);
     await log(`completed ${b(name(o))}${o.who !== me.id ? ` for ${esc(owner)}` : ''}${onTime ? '' : ' (late)'}`);
     // Parents hear about late and extra chores only; everything else is in the activity feed.
-    if (!onTime || o.vol) await note(null, 'done', `${b(owner)} finished ${b(name(o))}${onTime ? '' : ' (late)'}.`);
+    if (!onTime || o.vol) await note(null, 'done', `${b(owner)} finished ${b(name(o))}${onTime ? '' : ' (late)'}.`, null, `occ:${o.id}`);
     return { completed: true, onTime };
   }
   function movable(o: any, trade = false) {
@@ -442,7 +442,7 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
       }
       if (a.type === 'trade_answer' && R.tradeApproval && !admin) {
         await db.run(`update trades set status = 'accepted' where id = ?`, t.id);
-        await note(null, 'trade', `${b(toName)} and ${b(fromName)} want to trade ${b(name(o1))} and ${b(name(o2))}. It needs your OK.`, t.id);
+        await note(null, 'trade', `${b(toName)} and ${b(fromName)} want to trade ${b(name(o1))} and ${b(name(o2))}. It needs your OK.`, t.id, 'admin');
         await log(`accepted a trade with ${esc(fromName)} (waiting for a parent)`);
         return {};
       }
@@ -472,7 +472,7 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
       const reason = a.type === 'return' ? String(a.reason || 'Please redo it').slice(0, 120) : null;
       await db.batch([db.stmt(`update occurrences set status = 'open', completed_at = null, done_date = null, completed_by = null, on_time = case when ? is null then null else on_time end, subs = ?, returned = ?, returned_by = ? where id = ?`,
         reason, reason ? o.subs.map(() => 0) : o.subs, reason, reason ? me.id : null, o.id), addHist(o.id, reason ? `Sent back by ${me.name}: ${reason}` : `Reopened by ${me.name}`)]);
-      if (reason) await note(o.who, 'redo', `${b(me.name)} sent back ${b(name(o))}: “${esc(reason)}”`);
+      if (reason) await note(o.who, 'redo', `${b(me.name)} sent back ${b(name(o))}: “${esc(reason)}”`, null, `occ:${o.id}`);
       await log(reason ? `sent ${b(name(o))} back to ${esc(await nameOf(o.who))}: “${esc(reason)}”` : `reopened ${b(name(o))}`);
       return {};
     }
@@ -513,7 +513,7 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
         uuid(), hh.id, c.id, a.date, a.date, who, who, !required, snapOf(c), [`Added by ${me.name}`]));
       await db.batch(stmts);
       if (who) {
-        await note(who, 'info', `${b(me.name)} added ${required ? 'a chore' : 'a bonus chore'} for you: ${b(n)}, ${L.dayLabel(a.date)}.`);
+        await note(who, 'info', `${b(me.name)} added ${required ? 'a chore' : 'a bonus chore'} for you: ${b(n)}, ${L.dayLabel(a.date)}.`, null, 'mine');
         await log(`gave ${esc(await nameOf(who))} a one-time ${required ? '' : 'bonus '}chore: ${b(n)} (${L.dayLabel(a.date)})`);
       } else await log(`posted ${b(n)} as up for grabs`);
       return {};
