@@ -244,7 +244,7 @@ Object.assign(A,{
  rwdup:()=>{const d=JSON.parse(JSON.stringify(state.sheet.draft));d.name+=' (copy)';state.sheet={type:'reward',draft:d,dupOf:state.sheet.id};renderLayer();toast('Duplicated. Change the rule, then save. You can archive the old one after.')},
  rwstatus:async d=>{const s=state.sheet;if(await act('rw_status',{id:s.id,status:d.id})){state.sheet=null;render();toast(d.id==='archived'?'Archived. Earned rewards and history are kept.':d.id==='paused'?'Paused. Nothing new is earned until you resume.':'Back on')}},
  rwdec:d=>adminDo(async()=>{const a=rw.awards.find(x=>x.id===d.id);if(await act('rw_decide',{id:d.id,approve:d.v==='approve'})){if(state.sheet?.type==='rwaward')state.sheet=null;render();toast(d.v==='approve'?`Approved${a.type==='money'?`. ${usd(a.cents,1)} added to ${esc(memOr(a.to).name)}’s balance`:''}.`:'Declined. The chore stays done.')}}),
- rwret:d=>adminDo(async()=>{if(await act('rw_return',{id:d.id})){render();toast('Chore sent back. The reward comes back when it’s redone.')}}),
+ rwret:d=>adminDo(()=>{const a=rw.awards.find(x=>x.id===d.id);if(!a.occ||!occs[a.occ])return toast('That chore isn’t on the schedule anymore.');openSheet({type:'chore',id:a.occ,mode:'return'})}),
  rwrev:d=>adminDo(async()=>{if(await act('rw_review',{id:d.id,keep:true})){if(state.sheet?.type==='rwaward')state.sheet=null;render();toast('Kept. Noted in the history.')}}),
  rwpay:d=>adminDo(()=>openSheet({type:'rwpay',to:d.id,draft:{date:TODAY,dollars:'',note:''}})),
  rwadj:d=>adminDo(()=>{const a=d.aw&&rw.awards.find(x=>x.id===d.aw);openSheet({type:'rwpay',adj:true,to:d.id,aw:d.aw,draft:{kind:a?'sub':'bonus',date:TODAY,dollars:a?(a.cents/100).toFixed(2):'',note:a?`Taking back: ${a.name} (${a.why})`:''}})}),

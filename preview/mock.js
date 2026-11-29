@@ -14,6 +14,7 @@ const oneoff=(id,name,cat,min,who,date,claimable)=>({id,kind:'oneoff',name,cat,m
 
 S.chores.push(oneoff('car','Wash the car','outdoors',45,null,today,true),oneoff('garage','Clean the garage','maint',90,vince.id,add(today,1),false));
 S.occs.push({id:'occ-garage',cid:'garage',orig:add(today,1),due:add(today,1),who:vince.id,origWho:vince.id,status:'open',subs:[],snap:null,at:null,doneDate:null,by:null,onTime:null,vol:true,returned:null,pending:null,hist:[],version:1});
+S.occs.push({id:'occ-car-1',cid:'car',orig:'2026-11-28',due:'2026-11-28',who:vivi.id,origWho:vivi.id,status:'done',subs:[],snap:null,at:'2:40 pm',doneDate:'2026-11-28',by:vivi.id,onTime:true,vol:true,returned:null,pending:null,hist:[],version:2});
 let k=0;S.occs.filter(o=>o.due===today).forEach(o=>{if(k++%2===0&&o.status==='open'){o.status='done';o.subs=o.subs.map(()=>1);o.at='9:'+String(10+k*7).padStart(2,'0')+' am';o.doneDate=today;o.by=o.who;o.onTime=true}});
 
 const R={on:true,cfg:{money:true,goods:true,indiv:true,family:true,bonus:true,notes:true,peersAvail:true,peersEarned:true,peersMoney:false,onChores:true,upcoming:true,approval:'smart'},budget:4000,goal:{r10:{[vince.id]:14}}};
@@ -109,6 +110,8 @@ function action(a){const admin=me&&me.role==='admin';if(!me)return err('Enter yo
    for(const r of R.list.filter(r=>r.status==='active'&&r.trig.k==='chore'&&r.trig.chore===o.cid&&elig(r,o.who)))if(!R.awards.some(x=>x.occ===o.id)){const x=aw('n'+(++seq),r.id,o.who,today,r.approval==='auto'?'approved':'pending','Finished '+r.name+' today',{occ:o.id});R.awards.push(x);if(x.status==='approved')R.ledger.push(led(o.who,today,'award',x.cents,x.name,null,x.id))}
    return{completed:true,onTime:true}}
   case'uncomplete':{const o=S.occs.find(x=>x.id===a.id);Object.assign(o,{status:'open',doneDate:null,at:null,by:null,onTime:null});R.awards.filter(x=>x.occ===o.id&&x.status==='pending').forEach(x=>{x.status='canceled';hist(x,'Chore reopened')});break}
+  case'return':{need();const o=S.occs.find(q=>q.id===a.id);if(!o||o.status!=='done')throw err('Only completed chores can be sent back.',409);Object.assign(o,{status:'open',doneDate:null,at:null,by:null,onTime:null,subs:o.subs.map(()=>0),returned:String(a.reason).slice(0,120)});
+   R.awards.filter(x=>x.occ===o.id&&['pending','approved'].includes(x.status)).forEach(x=>{if(x.status==='approved'&&x.type==='money')R.ledger.push(led(x.to,today,'reversal',-x.cents,x.name+' · chore sent back',me.id,x.id));x.status='canceled';hist(x,'Chore sent back: '+a.reason)});break}
   case'claim':{const c=S.chores.find(x=>x.id===a.id);const r=R.list.find(r=>r.trig.chore===c.id&&r.status==='active');if(r&&!elig(r,me.id))throw err('This one is only for '+r.elig.ids.map(id=>S.members.find(m=>m.id===id).name).join(', ')+'.',403);
    c.who=me.id;c.claimable=false;S.occs.push({id:'occ-car-'+(++seq),cid:c.id,orig:today,due:today,who:me.id,origWho:me.id,status:'open',subs:[],snap:null,at:null,doneDate:null,by:null,onTime:null,vol:true,returned:null,pending:null,hist:[],version:1});break}
   default:throw err('This part of the app isn’t wired up in the preview. Rewards screens are.',400)}}
