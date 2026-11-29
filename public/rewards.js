@@ -222,7 +222,7 @@ function sRwConfirm(){const s=state.sheet,a=rw.awards.find(x=>x.id===s.id);if(!a
  <ul class="rw-what-happens">${pts.filter(Boolean).map(p=>`<li>${p}</li>`).join('')}</ul>
  ${ok?'':`<div class="field"><label for="rw-dn2">Reason <span class="small">(optional)</span></label><input id="rw-dn2" data-m="note" maxlength="120" placeholder="This one was already on your list"></div>`}
  <button class="btn ${ok?'pri':'danger'} big" data-a="rwdecgo">${ok?`Approve${money?` ${usd(a.cents,1)}`:''}`:'Decline'}</button>
- ${ok?`<button class="rw-skip" data-a="rwskip" aria-pressed="${!!s.skip}"><span class="box">${s.skip?icon('check'):''}</span>Don’t ask again for approvals</button>`:''}`}
+ ${ok?`<button class="rw-skip" data-a="rwskip" aria-pressed="${!!s.skip}"><span class="box">${s.skip?icon('tick'):''}</span>Don’t ask again for approvals</button>`:''}`}
 function rwSheet(s){return {rwconfirm:sRwConfirm,rwledger:sRwLedger,reward:sReward,rwtpl:sRwTemplates,rwpay:sRwPay,rwmanual:sRwManual,rwaward:sRwAward,rwdate:sRwDate}[s.type]?.()||''}
 
 /* ---------- actions ---------- */

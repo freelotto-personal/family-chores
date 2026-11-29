@@ -436,7 +436,7 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:3px solid c
 .rw-hero-stats b{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}.rw-hero-stats span{font-size:12px;color:var(--muted)}
 .rw-ledger td.bal{color:var(--muted);font-weight:700}
 .rw-two{margin-top:4px}
-@media(max-width:420px){.tools:has(.rw-chip) .who span:not(.lk){display:none}.rw-hero-stats b{font-size:16px}.rw-ledger th,.rw-ledger td{padding:10px 10px}}
+@media(max-width:420px){.tools:has(.rw-chip) .who>span:not(.lk):not(.av){display:none}.rw-hero-stats b{font-size:16px}.rw-ledger th,.rw-ledger td{padding:10px 10px}}
 .rw-ledger td:first-child{white-space:nowrap}
 .tag.money{background:var(--ok-bg);color:var(--ok);font-weight:800;font-variant-numeric:tabular-nums}.rw-name .tag,.rname .tag.money,.rname .tag.rw{margin-left:4px;vertical-align:2px}
 .rw-chip-e{font-size:17px;line-height:1}
@@ -467,3 +467,14 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:3px solid c
 .rw-skip[aria-pressed=true] .box{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .rw-skip .box .i{width:16px;height:16px}
 .rw-said{font-size:13px;color:var(--ink);margin-top:4px;line-height:1.4}
+
+/* ---------- emoji icons ---------- */
+.i.emo{display:inline-grid;place-items:center;flex:none;font-size:19px;line-height:1;width:1.2em;height:1.2em;font-style:normal;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.tag .i.emo{font-size:12px}.pill .i.emo{font-size:13px}.btn .i.emo{font-size:16px}.btn.sm .i.emo{font-size:14px}.chip .i.emo{font-size:15px}
+.cico .i.emo{font-size:21px}.shead .cico .i.emo{font-size:28px}.medal .i.emo{font-size:28px}.flame .i.emo{font-size:40px}
+.iconbtn .i.emo,.mi .ic .i.emo,.notif .ic .i.emo{font-size:20px}.grouphead .i.emo,.banner .i.emo,.note .i.emo,.redo .i.emo,.rw-flag .i.emo{font-size:16px}
+.nav .i.emo{font-size:22px;opacity:.55;filter:grayscale(.35);transition:opacity .15s,transform .15s}
+.nav button.on .i.emo{opacity:1;filter:none;transform:scale(1.08)}
+.badge:not(.on) .medal .i.emo{filter:grayscale(1);opacity:.45}
+.badge.on .medal{background:color-mix(in srgb,var(--c) 18%,var(--surface))}
+.who .lk .i.emo{font-size:16px}
