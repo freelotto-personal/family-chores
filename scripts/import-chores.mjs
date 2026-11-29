@@ -90,6 +90,9 @@ const sql = [];
 if (replace) {
   sql.push(`update occurrences set status = 'canceled', pending = NULL, hist = json_insert(hist, '$[#]', 'Replaced by the new chore schedule')
     where household_id = ${q(hh.id)} and status = 'open' and chore_id in (select id from chores where household_id = ${q(hh.id)} and kind = 'recurring' and status = 'active');`);
+  sql.push(`update occurrences set status = 'canceled', hist = json_insert(hist, '$[#]', 'Replaced by the new chore schedule')
+    where household_id = ${q(hh.id)} and status = 'excused' and due >= ${q(today)} and exists (select 1 from json_each(occurrences.hist) where value like 'Paused: %')
+    and chore_id in (select id from chores where household_id = ${q(hh.id)} and kind = 'recurring' and status = 'active');`);
   sql.push(`update trades set status = 'expired' where household_id = ${q(hh.id)} and status in ('requested','accepted');`);
   sql.push(`update chores set status = 'archived' where household_id = ${q(hh.id)} and kind = 'recurring' and status = 'active';`);
 }

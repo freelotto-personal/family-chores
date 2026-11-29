@@ -270,10 +270,13 @@ async function ensureOccurrences(ctx: Ctx) {
 }
 
 /** After a chore is edited, drop future occurrences nobody has touched and regenerate them from the new definition. */
+/** Upcoming to-dos nobody has touched: open, or excused only because of a pause. Safe to drop and rebuild from the current schedule. */
+const UNTOUCHED = `pending is null and not exists (select 1 from json_each(occurrences.subs) where value = 1)
+  and (status = 'open' or (status = 'excused' and exists (select 1 from json_each(occurrences.hist) where value like 'Paused: %')))`;
+
 async function regenerate(ctx: Ctx, choreId: string) {
   const { db, hh, today } = ctx;
-  await db.run(`delete from occurrences where chore_id = ? and status = 'open' and due >= ? and pending is null
-    and not exists (select 1 from json_each(occurrences.subs) where value = 1)`, choreId, today);
+  await db.run(`delete from occurrences where chore_id = ? and due >= ? and ${UNTOUCHED}`, choreId, today);
   await generate(db, hh, today, hh.gen_through || L.add(today, 14), choreId);
   await sweep(db, hh, today);
 }
@@ -604,6 +607,9 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
       if (a.mode === 'replace') {
         S.push(db.stmt(`update occurrences set status = 'canceled', pending = null, hist = json_insert(hist, '$[#]', 'Replaced by an imported schedule')
           where household_id = ? and status = 'open' and chore_id in (select id from chores where household_id = ? and kind = 'recurring' and status = 'active')`, hh.id, hh.id));
+        S.push(db.stmt(`update occurrences set status = 'canceled', hist = json_insert(hist, '$[#]', 'Replaced by an imported schedule')
+          where household_id = ? and status = 'excused' and due >= ? and exists (select 1 from json_each(occurrences.hist) where value like 'Paused: %')
+          and chore_id in (select id from chores where household_id = ? and kind = 'recurring' and status = 'active')`, hh.id, today, hh.id));
         S.push(db.stmt(`update trades set status = 'expired' where household_id = ? and status in ('requested','accepted')`, hh.id));
         S.push(db.stmt(`update chores set status = 'archived' where household_id = ? and kind = 'recurring' and status = 'active'`, hh.id));
       }
@@ -641,8 +647,7 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
         const who = ch.who ? (ms.find((m: any) => m.id === ch.who) || fail('Unknown family member.', 404)).id : c.who;
         S.push(db.stmt('update chores set rule = ?, who = ?, gen_from = ? where id = ?', rule, who, from, c.id));
         // drop upcoming to-dos nobody has touched yet; they are rebuilt from the new schedule below
-        S.push(db.stmt(`delete from occurrences where chore_id = ? and status = 'open' and due >= ? and pending is null
-          and not exists (select 1 from json_each(occurrences.subs) where value = 1)`, c.id, from));
+        S.push(db.stmt(`delete from occurrences where chore_id = ? and due >= ? and ${UNTOUCHED}`, c.id, from));
       }
       S.push(db.stmt('insert into activity (household_id, who, body, at) values (?, ?, ?, ?)', hh.id, me.id,
         `updated the schedule for ${list.length} chore${list.length === 1 ? '' : 's'}, from ${L.dayLabel(from)}`, now()));
@@ -745,9 +750,18 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
     case 'pause_delete': {
       needAdmin();
       const p = (await db.first('delete from pauses where id = ? and household_id = ? returning *', a.id, hh.id)) || fail('Pause not found.', 404);
-      await db.run(`update occurrences set status = 'open', hist = json_insert(hist, '$[#]', 'Pause removed'), version = version + 1
-        where household_id = ? and status = 'excused' and due between ? and ? and (? is null or who = ?)
-        and exists (select 1 from json_each(occurrences.hist) where value = ?)`, hh.id, p.from_date > today ? p.from_date : today, p.to_date, p.who, p.who, `Paused: ${p.label}`);
+      const from = p.from_date > today ? p.from_date : today, tag = `Paused: ${p.label}`;
+      const inPause = `household_id = ? and status = 'excused' and due between ? and ? and (? is null or who = ?)
+        and exists (select 1 from json_each(occurrences.hist) where value = ?)`;
+      const stale = `chore_id in (select c.id from chores c where c.household_id = occurrences.household_id
+        and (c.status <> 'active' or (c.kind = 'recurring' and c.who is not occurrences.orig_who)))`;
+      await db.batch([
+        // chores archived or given to someone else while paused: those days are rebuilt from the current schedule below
+        db.stmt(`delete from occurrences where ${inPause} and ${stale} and pending is null
+          and not exists (select 1 from json_each(occurrences.subs) where value = 1)`, hh.id, from, p.to_date, p.who, p.who, tag),
+        db.stmt(`update occurrences set status = 'open', hist = json_insert(hist, '$[#]', 'Pause removed'), version = version + 1
+          where ${inPause} and not ${stale}`, hh.id, from, p.to_date, p.who, p.who, tag)]);
+      await generate(db, hh, from, hh.gen_through || L.add(today, 14));
       await log(`removed the pause “${esc(p.label)}”`);
       return {};
     }
