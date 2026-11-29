@@ -32,7 +32,7 @@ dad,viv,ella=Dev(),Dev(),Dev()
 dad.pin('1111');viv.pin('3333');ella.pin('4444')
 st=viv.state();V=st['me']['id'];D=dad.state()['me']['id']
 check('off by default for family',st['rewards']['on']==False and st['rewards']['list']==[])
-check('badges from server',len(st['badges'])==13)
+check('badges from server',len([b for b in st['badges'] if b['scope']=='person'])==13)
 check('kid cannot turn on',viv.act('rw_settings',key='on',value=True)[0]==403)
 check('dad turns on',dad.act('rw_settings',key='on',value=True)[0]==200)
 def sql(q): subprocess.run(['npx','wrangler','d1','execute','family-chores','--local','--command',q],cwd='/home/claude/family-chores',capture_output=True,check=True)
