@@ -289,14 +289,14 @@ function vPrint(){const {ws,days,rows}=printData();
 
 /* admin */
 /* Admin › Overview: a spot check of recent work. Nothing needs approving; send back anything that isn't really done. */
-function recentWork(){const who=state.revWho||'all',since=add(TODAY,-2);
+function recentWork(){const who=state.revWho||'all',since=add(TODAY,-3);
  const L=all().filter(o=>o.status==='done'&&o.doneDate&&o.doneDate>=since&&(who==='all'||o.who===who)).sort((a,b)=>(b.doneDate+(b.at||'')).localeCompare(a.doneDate+(a.at||'')));
  const show=L.slice(0,state.revAll?99:8),people=active().filter(m=>all().some(o=>o.who===m.id&&o.status==='done'&&o.doneDate>=since));
- return `<div class="sh"><h2>Recently completed</h2><span class="meta">Last 2 days</span></div>
+ return `<div class="sh"><h2>Recently completed</h2><span class="meta">Last 3 days</span></div>
  ${people.length>1?`<div class="chips" style="margin-bottom:8px"><button class="chip ${who==='all'?'on':''}" data-a="revwho" data-id="all">Everyone</button>${people.map(m=>`<button class="chip ${who===m.id?'on':''}" data-a="revwho" data-id="${m.id}">${av(m)}${esc(m.name)}</button>`).join('')}</div>`:''}
  ${show.length?`<div class="list">${show.map(o=>{const c=oc(o),m=memOr(o.who),n=o.subs.length,d=o.subs.filter(Boolean).length;
   return `<div tabindex="0" role="button" class="row rev" data-a="open" data-id="${o.id}" style="--c:${m.color}"><span class="cico">${icon(c.cat)}</span><div class="rbody"><div class="rname">${esc(c.name)}</div><div class="rmeta">${metaLine([`${av(m)}${esc(m.name)}`,`${o.doneDate===TODAY?'Today':o.doneDate===add(TODAY,-1)?'Yesterday':DS[dow(o.doneDate)]}${o.at?` · ${String(o.at).toUpperCase()}`:''}`,n?`${d} of ${n} steps`:''])}${o.onTime?'':'<span class="tag late">Late</span>'}${o.by&&o.by!==o.who?`<span class="tag">Checked off by ${esc(memOr(o.by).name)}</span>`:''}</div></div><button class="btn sm" data-a="sendback" data-id="${o.id}">${icon('redo')}Send back</button></div>`}).join('')}</div>${L.length>8&&!state.revAll?`<button class="link" style="margin-top:8px" data-a="revall">Show all ${L.length}${icon('chev')}</button>`:''}`
- :'<div class="empty"><b>Nothing checked off lately</b>Completed chores show here for 2 days.</div>'}`}
+ :'<div class="empty"><b>Nothing checked off lately</b>Completed chores show here for 3 days.</div>'}`}
 function vAdmin(){const me=state.me&&mem(state.me);
  if(!me||me.role!=='admin')return head('Admin','')+`<div class="empty" style="padding:40px 20px"><b>Parents only</b><p>Unlock with a parent’s PIN to manage chores, people and settings.</p><button class="btn pri" data-a="admin">${icon('unlock')}Unlock as a parent</button></div>`;
  if(state.editor)return vEditor();
