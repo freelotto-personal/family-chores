@@ -59,7 +59,7 @@ function rwFamilyHome(){if(!rwOn()||!cfg().upcoming)return'';const L=rwList().fi
 function rwMemberStrip(id){if(!rwOn()||!cfg().upcoming)return'';const L=rwList().filter(r=>!isFam(r)&&r.trig.k!=='chore'&&eligible(r,id)&&(state.me===id||isAdmin(state.me)||cfg().peersAvail));
  const next=L.map(r=>({r,p:prog(r,id)})).filter(x=>x.p&&x.p.v<x.p.n).sort((a,b)=>(b.p.v/b.p.n)-(a.p.v/a.p.n))[0];
  const money=canMoney(id)?rw.money[id]:null;if(!next&&!money)return'';const m=mem(id);
- return `<button class="card rw-strip" data-a="rwgo" data-id="${id}" style="--c:${m.color}">${next?`<span class="rw-ic sm">${rwEmoji(next.r)}</span><div class="rw-body"><div class="rw-what"><b>Next reward:</b> ${esc(next.r.name)}${next.r.type==='money'?` · ${usd(next.r.cents)}`:''}</div>${bar(next.p.v/next.p.n,'rw-bar thin')}<div class="rw-prog">${esc(next.p.label||`${next.p.v} of ${next.p.n}`)}${next.p.hint?` · ${esc(next.p.hint)}`:''}</div></div>`:'<div class="rw-body"></div>'}${money?`<div class="rw-bal"><b>${usd(money.balance,1)}</b><span>${money.pending?`+${usd(money.pending)} waiting`:'to be paid'}</span></div>`:''}${icon('chev','chev')}</button>`}
+ return `<button class="card rw-strip" data-a="rwpage" data-id="${id}" style="--c:${m.color}">${next?`<span class="rw-ic sm">${rwEmoji(next.r)}</span><div class="rw-body"><div class="rw-what"><b>Next reward:</b> ${esc(next.r.name)}${next.r.type==='money'?` · ${usd(next.r.cents)}`:''}</div>${bar(next.p.v/next.p.n,'rw-bar thin')}<div class="rw-prog">${esc(next.p.label||`${next.p.v} of ${next.p.n}`)}${next.p.hint?` · ${esc(next.p.hint)}`:''}</div></div>`:'<div class="rw-body"></div>'}${money?`<div class="rw-bal"><b>${usd(money.balance,1)}</b><span>${money.pending?`+${usd(money.pending)} waiting`:'to be paid'}</span></div>`:''}${icon('chev','chev')}</button>`}
 function rwChoreTags(o){if(!rwOn()||!cfg().onChores)return'';return rwList().filter(r=>r.trig.k==='chore'&&r.trig.chore===o.cid&&(!r.trig.occ||r.trig.occ===o.id)&&eligible(r,o.who)&&r.showOnChore!==false).map(r=>`<span class="tag rw">${rwEmoji(r)} ${rwPrize(r)}</span>`).join('')}
 function rwGrabTags(v){if(!rwOn()||!cfg().onChores)return'';const L=rwList().filter(r=>r.trig.k==='chore'&&r.trig.chore===v.id&&r.showOnChore!==false);if(!L.length)return'';
  const only=L.find(r=>(r.elig||{}).k!=='all');return L.map(r=>`<span class="tag rw">${rwEmoji(r)} ${rwPrize(r)}</span>`).join('')+(only?`<span class="tag">Only ${eligText(only)}</span>`:'')}
@@ -78,7 +78,7 @@ function rwAchPerson(id){if(!rwOn())return'';const m=mem(id);const mine=state.me
  const coming=aw.filter(a=>a.status==='pending'||(a.status==='approved'&&a.type!=='money')||(a.type==='money'&&a.status==='approved'&&a.paid<a.cents));
  const got=aw.filter(a=>a.status==='fulfilled'||(a.type==='money'&&a.status==='approved'&&a.paid>=a.cents)).sort((a,b)=>a.earned<b.earned?1:-1);
  if(!working.length&&!bonus.length&&!(showAw&&aw.length)&&!canMoney(id))return'';
- let h=`<div class="sh"><h2>${esc(m.name)}’s rewards</h2>${!state.me&&cfg().money&&m.role!=='admin'?`<span class="meta">${icon('lock')}Enter your PIN to see money</span>`:''}</div>`;
+ let h=`<div class="sh"><h2>${esc(m.name)}’s rewards</h2><button class="link" data-a="rwpage" data-id="${id}">${canMoney(id)?'Money and history':'Rewards page'}${icon('chev')}</button></div>`;
  if(canMoney(id))h+=moneyTiles(id);
  if(working.length)h+=`<div class="grouphead">Working toward</div><div class="rw-grid">${working.sort((a,b)=>(b.p.v/b.p.n)-(a.p.v/a.p.n)).map(x=>rwCard(x.r,id)).join('')}</div>`;
  if(bonus.length)h+=`<div class="grouphead">Bonus chores with a reward</div><div class="list">${bonus.map(r=>`<div class="rw-aw"><span class="rw-ic sm">${rwEmoji(r)}</span><div class="rbody"><div class="rname">${esc(chore(r.trig.chore).name)} <span class="rw-amt">${rwPrize(r)}</span></div><div class="rmeta">${freqText(r)}${r.approval==='manual'?' · a parent checks it first':''}</div></div></div>`).join('')}</div>`;
@@ -119,7 +119,7 @@ function rwDefs(){const L=(rw.list||[]).filter(r=>state.rwShowArch||r.status!=='
 function rwMoney(){const L=active().filter(m=>rw.money[m.id]);const id=rw.money[state.rwFor]?state.rwFor:L[0]?.id;if(!id)return '<div class="empty"><b>No money rewards yet</b></div>';const m=mem(id);
  const led=(rw.ledger||[]).filter(e=>e.to===id).sort((a,b)=>a.at<b.at?1:-1);
  return `<div class="chips">${L.map(x=>`<button class="chip ${x.id===id?'on':''}" data-a="rwmoneyfor" data-id="${x.id}">${av(x)}${esc(x.name)}</button>`).join('')}</div>
- <div style="margin-top:12px">${moneyTiles(id)}</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"><button class="btn pri" data-a="rwpay" data-id="${id}" ${rw.money[id].balance>0?'':'disabled'}>${icon('coin')}Record a payment</button><button class="btn" data-a="rwadj" data-id="${id}">Bonus or correction</button></div>
+ <div style="margin-top:12px">${moneyTiles(id)}</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"><button class="btn pri" data-a="rwpay" data-id="${id}" ${rw.money[id].balance>0?'':'disabled'}>${icon('coin')}Record a payment</button><button class="btn" data-a="rwadj" data-id="${id}">Bonus or correction</button><button class="btn" data-a="rwpage" data-id="${id}">See ${esc(m.name)}’s page</button></div>
  <div class="sh"><h2>${esc(m.name)}’s ledger</h2><span class="meta">Every change is a new line. Nothing is edited.</span></div>
  <div class="card rw-ledger">${led.length?`<table><thead><tr><th>Date</th><th>What</th><th class="num">Amount</th></tr></thead><tbody>${led.map(e=>`<tr><td>${md(e.at)}</td><td>${esc(e.text)}${e.by?`<span class="small"> · ${esc(memOr(e.by).name)}</span>`:''}</td><td class="num ${e.cents<0?'neg':''}">${e.cents>0?'+':''}${usd(e.cents,1)}</td></tr>`).join('')}</tbody></table>`:'<div class="small" style="padding:12px">Nothing yet.</div>'}</div>`}
 function rwOwed(){const L=(rw.awards||[]).filter(a=>a.type!=='money'&&a.status==='approved').sort((a,b)=>(a.planned||'9')<(b.planned||'9')?-1:1);
@@ -262,3 +262,42 @@ document.addEventListener('input',e=>{const el=e.target,s=state.sheet;if(!s||!s.
  if(el.dataset.rf){s.draft.freq[el.dataset.rf]=el.value?+el.value:null}
  if(s.type==='reward'){const p=document.getElementById('rw-prev');if(p)p.innerHTML=rwPreview()}});
 document.addEventListener('change',e=>{if(e.target.id==='rw-b'){const v=Math.round(parseFloat(e.target.value||0)*100);act('rw_settings',{key:'budget',value:v||0}).then(r=>r&&toast(v?'Budget saved':'Budget removed'))}});
+
+/* ---------- personal Rewards page (state.tab 'rewards') ---------- */
+// Who the page is for: the person it was opened for, else whoever is unlocked, else the first child.
+const rwPageFor=()=>[state.rwPage,state.me].find(id=>id&&mem(id))||active().find(m=>m.role!=='admin')?.id;
+function rwHeaderChip(){if(!rwOn()||!state.me||!canMoney(state.me)||isAdmin(state.me))return'';const x=rw.money[state.me];
+ return `<button class="rw-chip" data-a="rwpage" data-id="${state.me}" aria-label="Your rewards: ${usd(x.balance,1)} to be paid">${icon('gift')}<b>${usd(x.balance)}</b></button>`}
+function vRewards(){const id=rwPageFor();const m=id&&mem(id);if(!m||!rwOn())return head('Rewards','')+'<div class="empty"><b>Rewards are off</b></div>';
+ const mine=state.me===id||isAdmin(state.me),see=mine||cfg().peersAvail,seeAw=mine||cfg().peersEarned;
+ const L=cfg().indiv&&see?rwList().filter(r=>!isFam(r)&&eligible(r,id)):[];
+ const working=L.filter(r=>r.trig.k!=='chore').map(r=>({r,p:prog(r,id)})).filter(x=>x.p&&!(x.p.v>=x.p.n&&(x.r.freq||{}).k==='once')).sort((a,b)=>(b.p.v/b.p.n)-(a.p.v/a.p.n));
+ const next=working[0],rest=working.slice(1);
+ const bonus=L.filter(r=>r.trig.k==='chore');
+ const aw=seeAw?(rw.awards||[]).filter(a=>a.to===id):[];
+ const coming=aw.filter(a=>a.status==='pending'||(a.status==='approved'&&(a.type!=='money'||a.paid<a.cents))).sort((a,b)=>a.earned<b.earned?1:-1);
+ const got=aw.filter(a=>a.status==='fulfilled'||(a.type==='money'&&a.status==='approved'&&a.paid>=a.cents)).sort((a,b)=>a.earned<b.earned?1:-1);
+ const money=canMoney(id)?rw.money[id]:null;const fams=cfg().family?rwList().filter(isFam):[];
+ const back=state.rwBack||'achievements';
+ let h=head(`${esc(m.name)}’s rewards`,mine?'Keep it up!':'Rewards and progress',`tab" data-t="${back}`);
+ // hero
+ h+=`<div class="card rw-hero" style="--c:${m.color}"><div class="rw-hero-main">${av(m,'xl')}<div>${money?`<div class="rw-big">${usd(money.balance,1)}</div><div class="rw-hero-l">Earned, ready to be paid${money.pending?` · <b>+${usd(money.pending,1)}</b> waiting for a parent`:''}</div>`
+  :`<div class="rw-big sm">${plural(aw.filter(a=>!['declined','reversed','canceled'].includes(a.status)).length,'reward')} earned</div><div class="rw-hero-l">${cfg().money&&!state.me?'Enter your PIN to see your money.':next?`Next up: ${esc(next.r.name)}`:'Keep going. Every perfect week counts.'}</div>`}</div></div>
+  ${money?`<div class="rw-hero-stats"><div><b>${usd(money.earned,1)}</b><span>Earned all-time</span></div><div><b>${usd(money.paid,1)}</b><span>Paid so far</span></div><div><b>${got.length+coming.filter(a=>a.status==='approved').length}</b><span>Rewards earned</span></div></div>`
+  :(cfg().money&&!state.me&&m.role!=='admin'?`<button class="btn pri" data-a="unlock">${icon('unlock')}Enter ${esc(m.name)}’s PIN</button>`:'')}</div>`;
+ const left=[],right=[];
+ if(next)left.push(`<div class="sh"><h2>Up next</h2></div>${rwCard(next.r,id,{big:true})}`);
+ if(rest.length)left.push(`<div class="sh"><h2>Also working toward</h2></div><div class="rw-grid">${rest.map(x=>rwCard(x.r,id)).join('')}</div>`);
+ if(bonus.length)left.push(`<div class="sh"><h2>Bonus chores</h2><span class="meta">Extra jobs with a reward</span></div><div class="list">${bonus.map(r=>{const c=chore(r.trig.chore);const v=vols.find(x=>x.id===c.id);const grab=v&&!v.by&&v.claimable;const mineTo=v&&v.by===id;
+  return `<div class="rw-aw" style="cursor:default"><span class="rw-ic sm">${rwEmoji(r)}</span><div class="rbody"><div class="rname">${esc(c.name)} <span class="rw-amt">${rwPrize(r)}</span></div><div class="rmeta">${metaLine([c.min?`${c.min} min`:'',grab?'Up for grabs':mineTo?`Yours · ${relLow(v.date)}`:v&&v.by?`${esc(memOr(v.by).name)} has it`:freqText(r),r.approval==='manual'?'a parent checks it first':''])}</div></div>${grab&&state.online?`<button class="btn sm" data-a="claim" data-id="${v.id}">${icon('hand')}Claim</button>`:''}</div>`}).join('')}</div>`);
+ if(fams.length)left.push(`<div class="sh"><h2>Family goals</h2><button class="link" data-a="rwgo" data-id="family">All${icon('chev')}</button></div><div class="rw-grid">${fams.slice(0,2).map(r=>rwCard(r,'family')).join('')}</div>`);
+ if(coming.length)right.push(`<div class="sh"><h2>Coming to you</h2></div><div class="list">${coming.map(a=>awRow(a)).join('')}</div>`);
+ if(money){const led=(rw.ledger||[]).filter(e=>e.to===id).sort((a,b)=>a.at<b.at?-1:a.at>b.at?1:0);let run=0;const rows=led.map(e=>({...e,run:run+=e.cents})).reverse();
+  right.push(`<div class="sh"><h2>Money history</h2></div><div class="card rw-ledger">${rows.length?`<table><thead><tr><th>Date</th><th>What</th><th class="num">Amount</th><th class="num">Balance</th></tr></thead><tbody>${rows.slice(0,state.rwAllLed?999:8).map(e=>`<tr><td>${md(e.at)}</td><td>${esc(e.kind==='payment'?`Paid by ${memOr(e.by).name}`:e.text)}</td><td class="num ${e.cents<0?'neg':''}">${e.cents>0?'+':''}${usd(e.cents,1)}</td><td class="num bal">${usd(e.run,1)}</td></tr>`).join('')}</tbody></table>`:'<div class="small" style="padding:14px">No money yet. Your first reward will show up here.</div>'}</div>${rows.length>8&&!state.rwAllLed?`<button class="link" data-a="rwallled">Show all ${rows.length}${icon('chev')}</button>`:''}`)}
+ if(got.length)right.push(`<div class="sh"><h2>Received</h2></div><div class="list">${got.slice(0,state.rwAll?99:4).map(a=>awRow(a)).join('')}</div>${got.length>4&&!state.rwAll?`<button class="link" style="margin-top:8px" data-a="rwall">Show all ${got.length}${icon('chev')}</button>`:''}`);
+ if(!left.length&&!right.length)left.push('<div class="empty" style="margin-top:20px"><b>No rewards yet</b>When a parent adds rewards, they’ll show up here.</div>');
+ return h+`<div class="two rw-two"><div>${left.join('')}</div><div>${right.join('')}</div></div>`}
+Object.assign(A,{
+ rwpage:d=>{state.rwBack=['family','mine','schedule','achievements','admin'].includes(state.tab)?state.tab:'achievements';state.rwPage=d.id||state.me;state.tab='rewards';state.member=null;state.rwAll=false;render();scrollTo(0,0)},
+ rwallled:()=>{state.rwAllLed=true;render()},
+});

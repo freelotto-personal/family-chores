@@ -89,7 +89,7 @@ const pct=(a,b)=>b?Math.round(a/b*100):0;
 function head(title,sub,back){return `<div class="top"><div>${back?`<button class="back" data-a="${back}">${icon('left')}Back</button>`:''}<h1>${title}</h1>${sub?`<div class="sub">${sub}</div>`:''}</div><div class="tools">${tools()}</div></div>${state.online?'':`<div class="offline" role="status">${icon('alert')}You’re offline. Checking off chores is paused until you reconnect.</div>`}`}
 const myNotes=()=>notes.filter(n=>!state.me?true:n.to===state.me||(n.to==='admins'&&isAdmin(state.me)));
 function tools(){const n=state.me?myNotes().filter(x=>x.unread).length:0;const me=state.me&&mem(state.me);
- return `<button class="iconbtn" data-a="tab" data-t="notifications" aria-label="Notifications">${icon('bell')}${n?`<span class="n">${n}</span>`:''}</button>`+
+ return rwHeaderChip()+`<button class="iconbtn" data-a="tab" data-t="notifications" aria-label="Notifications">${icon('bell')}${n?`<span class="n">${n}</span>`:''}</button>`+
  (me?`<button class="who" data-a="lock" aria-label="Lock ${esc(me.name)}">${av(me,'sm')}<span>${esc(me.name)}</span><span class="lk">${icon('lock')}</span></button>`:`<button class="who locked" data-a="unlock">${icon('unlock')}<span>Unlock</span></button>`)}
 function row(o,opt={}){const c=oc(o),m=memOr(o.who),done=o.status==='done',isLate=late(o);const n=o.subs.length,d=o.subs.filter(Boolean).length;const tags=[];
  if(isLate)tags.push(`<span class="tag late">${icon('clock')}${plural(daysLate(o),'day')} late</span>`);
@@ -99,7 +99,7 @@ function row(o,opt={}){const c=oc(o),m=memOr(o.who),done=o.status==='done',isLat
  if(o.due!==o.orig&&!isLate)tags.push(`<span class="tag">Moved from ${DS[dow(o.orig)]}</span>`);
  if(o.who!==o.origWho&&o.origWho)tags.push(`<span class="tag">Traded</span>`);
  if(o.pending)tags.push(`<span class="tag sun">Trade pending</span>`);
- if(o.vol)tags.push(`<span class="tag ok">Bonus</span>`);
+ if(o.vol&&!(o.status==='open'&&rwChoreTags(o)))tags.push(`<span class="tag ok" title="An extra chore. It counts toward badges and never against a streak.">Extra chore</span>`);
  if(o.returned&&!done)tags.push(`<span class="tag late">Redo: ${esc(o.returned)}</span>`);
  if(chore(o.cid).flex===false&&!o.vol&&!done)tags.push(`<span class="tag">${icon('lock')}Fixed</span>`);
  if(!done&&o.status==='open'){const rt=rwChoreTags(o);if(rt)tags.push(rt)}
@@ -383,13 +383,13 @@ function sOneOff(){const d=state.sheet.draft;const tgt=d.who==='grabs'?null:mem(
 
 /* ---------- render ---------- */
 const app=document.getElementById('app'),layer=document.getElementById('layer');
-function navBtn(t,ic,l,dot){const on=state.tab===t||(t==='more'&&['notifications','report','workload','print','admin'].includes(state.tab));return `<button class="${on?'on':''}" data-a="tab" data-t="${t}" aria-current="${on?'page':'false'}">${icon(ic)}<span>${l}</span>${dot?'<span class="dot"></span>':''}</button>`}
+function navBtn(t,ic,l,dot){const on=state.tab===t||(t==='achievements'&&state.tab==='rewards')||(t==='more'&&['notifications','report','workload','print','admin'].includes(state.tab));return `<button class="${on?'on':''}" data-a="tab" data-t="${t}" aria-current="${on?'page':'false'}">${icon(ic)}<span>${l}</span>${dot?'<span class="dot"></span>':''}</button>`}
 function render(){
  if(state.boot==='loading'){app.innerHTML=`<div class="splash">Loading…</div>`;return}
  if(state.boot==='setup'){app.innerHTML=vSetup();layer.innerHTML='';return}
  if(state.boot==='join'){app.innerHTML=vJoin();layer.innerHTML='';return}
  let v;
- switch(state.tab){case'family':v=state.member?vMember(state.member):vFamily();break;case'mine':v=state.member&&state.member!==state.me?vMember(state.member):vMine();break;case'schedule':v=vSchedule();break;case'achievements':v=vAch();break;case'more':v=vMore();break;case'notifications':v=vNotes();break;case'report':v=vReport();break;case'workload':v=vWorkload();break;case'print':v=vPrint();break;case'admin':v=vAdmin();break;default:v=vFamily()}
+ switch(state.tab){case'family':v=state.member?vMember(state.member):vFamily();break;case'mine':v=state.member&&state.member!==state.me?vMember(state.member):vMine();break;case'schedule':v=vSchedule();break;case'achievements':v=vAch();break;case'rewards':v=vRewards();break;case'more':v=vMore();break;case'notifications':v=vNotes();break;case'report':v=vReport();break;case'workload':v=vWorkload();break;case'print':v=vPrint();break;case'admin':v=vAdmin();break;default:v=vFamily()}
  const hasDot=state.me&&myNotes().some(n=>n.unread);
  app.innerHTML=`<div class="app"><nav class="nav" aria-label="Main"><div class="brand"><span class="logo"><img src="/icons/icon-192.png" alt=""></span>Homebase</div>${navBtn('family','home','Family')}${navBtn('mine','check','My Chores')}${navBtn('schedule','cal','Schedule')}${navBtn('achievements','trophy','Achievements')}${navBtn('more','more','More',hasDot)}<div class="navfoot">${esc(household.name)}</div></nav><main id="main">${v}</main></div>`;
  renderLayer();fixSeps()}

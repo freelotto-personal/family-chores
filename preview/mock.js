@@ -11,10 +11,10 @@ S.fam={streak:3,best:5,perfect:9};
 // two one-time chores to show chore rewards
 const add=(s,n)=>{const d=new Date(s+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
 const oneoff=(id,name,cat,min,who,date,claimable)=>({id,kind:'oneoff',name,cat,min,diff:'medium',ins:'',subs:[],rule:{k:'once',date},who,flex:true,policy:'keep',status:'active',start:date,end:'',claimable,required:false});
-S.chores=S.chores.filter(c=>c.kind!=='oneoff');
+
 S.chores.push(oneoff('car','Wash the car','outdoors',45,null,today,true),oneoff('garage','Clean the garage','maint',90,vince.id,add(today,1),false));
 S.occs.push({id:'occ-garage',cid:'garage',orig:add(today,1),due:add(today,1),who:vince.id,origWho:vince.id,status:'open',subs:[],snap:null,at:null,doneDate:null,by:null,onTime:null,vol:true,returned:null,pending:null,hist:[],version:1});
-let k=0;S.occs.filter(o=>o.due===today).forEach(o=>{if(k++%2===0&&o.status==='open'){o.status='done';o.subs=o.subs.map(()=>1);o.at='9:1'+k+' am';o.doneDate=today;o.by=o.who;o.onTime=true}});
+let k=0;S.occs.filter(o=>o.due===today).forEach(o=>{if(k++%2===0&&o.status==='open'){o.status='done';o.subs=o.subs.map(()=>1);o.at='9:'+String(10+k*7).padStart(2,'0')+' am';o.doneDate=today;o.by=o.who;o.onTime=true}});
 
 const R={on:true,cfg:{money:true,goods:true,indiv:true,family:true,bonus:true,notes:true,peersAvail:true,peersEarned:true,peersMoney:false,onChores:true,upcoming:true,approval:'smart'},budget:4000,goal:{r10:{[vince.id]:14}}};
 const kids={k:'children'};
