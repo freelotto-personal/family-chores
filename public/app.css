@@ -510,3 +510,14 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:3px solid c
 @media(min-width:760px){.bdbar{bottom:12px}}
 @media(max-width:420px){.bddays button{width:30px;height:32px}}
 @media(max-width:620px){.bdload{grid-template-columns:minmax(44px,1fr) repeat(7,minmax(0,1fr)) minmax(40px,auto);font-size:11px}.bdload>span .av{display:none}.bdbar .seg button{padding:8px 10px;font-size:13px}}
+/* spreadsheet import */
+.imp-steps{margin:0 0 14px;padding-left:20px;display:flex;flex-direction:column;gap:8px;line-height:1.45}
+.imp-btns{display:flex;gap:8px;flex-wrap:wrap}.imp-btns label{cursor:pointer}
+.imp-load{display:flex;flex-direction:column;gap:10px}
+.imp-l{display:grid;grid-template-columns:minmax(80px,140px) minmax(0,1fr) 64px;gap:10px;align-items:center}
+.imp-l>span{display:flex;gap:6px;align-items:center;font-weight:700;overflow:hidden;white-space:nowrap}
+.imp-l .bar{position:relative;height:10px;overflow:visible}.imp-l .bar>i{display:block;height:100%;border-radius:9px}
+.imp-l .bar>b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);border-radius:2px}
+.imp-l em{font-style:normal;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}.imp-l em small{color:var(--muted);font-weight:600}.imp-l em.over{color:var(--late)}
+.imp-bar .seg button{padding:8px 10px;font-size:13px}
+.toggle select{width:auto;min-height:38px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;padding:4px 8px}

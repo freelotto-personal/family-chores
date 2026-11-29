@@ -30,3 +30,6 @@ First live version.
 - Pauses and vacation mode. Profile photos. In-app notifications. Activity log for parents.
 - Installable PWA (manifest, icons, service worker that never caches household data). Light and dark mode.
 - Not yet: email (ZeptoMail), photo proof of chores.
+
+## Unreleased
+- Admin › Chores › Import spreadsheet: upload a CSV of chores (template in docs/homebase-chores-template.csv), match names to family members, get a one-time suggested fair split by weekly minutes targets, then add to or replace current chores from today or next Monday. Nothing is saved until Import; the suggestion never rotates chores later.

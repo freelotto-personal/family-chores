@@ -593,6 +593,37 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
       await regenerate(ctx, id);
       return { id };
     }
+    case 'chore_import': {
+      // Spreadsheet import (Admin › Chores › Import). Adds chores, or replaces the current ones (archived; history kept).
+      needAdmin();
+      const list = Array.isArray(a.chores) ? a.chores.slice(0, 300) : [];
+      if (!list.length) fail('There are no chores to import.');
+      const start = a.from === 'next' ? L.add(L.monday(today), 7) : today;
+      const ms = await db.all('select id from members where household_id = ? and active = 1', hh.id);
+      const S: D1PreparedStatement[] = [];
+      if (a.mode === 'replace') {
+        S.push(db.stmt(`update occurrences set status = 'canceled', pending = null, hist = json_insert(hist, '$[#]', 'Replaced by an imported schedule')
+          where household_id = ? and status = 'open' and chore_id in (select id from chores where household_id = ? and kind = 'recurring' and status = 'active')`, hh.id, hh.id));
+        S.push(db.stmt(`update trades set status = 'expired' where household_id = ? and status in ('requested','accepted')`, hh.id));
+        S.push(db.stmt(`update chores set status = 'archived' where household_id = ? and kind = 'recurring' and status = 'active'`, hh.id));
+      }
+      list.forEach((d: any, i: number) => {
+        const where = `Row ${i + 1}${d.name ? ` (${String(d.name).slice(0, 40)})` : ''}`;
+        const n = String(d.name || '').trim(); if (!n) fail(`${where}: needs a chore name.`);
+        if (!ms.some((m: any) => m.id === d.who)) fail(`${where}: pick who does it.`);
+        let rule: L.Rule; try { rule = L.cleanRule(d.rule, start); } catch (e: any) { return fail(`${where}: ${e.message}`); }
+        const subs = (Array.isArray(d.subs) ? d.subs : []).map((x: unknown) => String(x).trim().slice(0, 80)).filter(Boolean).slice(0, 20);
+        S.push(db.stmt(`insert into chores (id, household_id, kind, name, cat, min, diff, ins, subs, rule, who, flex, policy, start_date, gen_from, created_at)
+          values (?, ?, 'recurring', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'keep', ?, ?, ?)`, uuid(), hh.id, n.slice(0, 80), CATS.includes(d.cat) ? d.cat : 'misc',
+          Math.min(600, Math.max(1, Math.round(Number(d.min) || 15))), ['easy', 'medium', 'hard'].includes(d.diff) ? d.diff : 'easy', String(d.ins || '').slice(0, 2000),
+          subs, rule!, d.who, d.flex !== false, start, start, now()));
+      });
+      S.push(db.stmt('insert into activity (household_id, who, body, at) values (?, ?, ?, ?)', hh.id, me.id,
+        `${a.mode === 'replace' ? 'replaced the chore list with' : 'imported'} ${list.length} chore${list.length === 1 ? '' : 's'} from a spreadsheet`, now()));
+      await db.batch(S);
+      await generate(db, hh, start, hh.gen_through || L.add(today, 14));
+      return { count: list.length, from: start };
+    }
     case 'chore_bulk': {
       // Schedule board: new days and/or a new person for many chores at once, starting today or next Monday.
       needAdmin();
