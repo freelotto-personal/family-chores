@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 — 2026-11-29
+- **Rewards** (optional, off until a parent turns it on): money, experiences, privileges, items and custom rewards for streaks, perfect weeks, months, badges, bonus chores, chore counts, hand-tracked goals and family goals. Approval queue on the Admin overview, a money ledger with payments and corrections, "ready to use" rewards, a Rewards page per child with balance and money history, and reward tags on chores. See REWARDS.md.
+- Badges are now defined on the server (same thresholds and look).
+- Sending a chore back: write your own reason; the child sees who sent it back and why; a redo by Sunday still counts as on time.
+- Notifications: private to each person (none on a locked screen), buttons that go where the action is, old ones cleared after 30/60 days, and parents are only told about late or extra chores.
+- "Bonus" tag on extra chores renamed "Extra chore".
+- Preview workflow: the `rewards` branch deploys to a test copy running on a copy of the live database.
+
 ## 0.2.0 — 2026-11-29
 - Moved the database from Supabase Postgres to Cloudflare D1. Setup no longer needs a Supabase account or a DATABASE_URL secret, and the deploy creates the database automatically.
 - Idle screens only reload when something changed. Streak stats are cached between changes.

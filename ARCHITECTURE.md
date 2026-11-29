@@ -46,3 +46,6 @@ Action types: `complete`, `uncomplete`, `sub`, `move`, `swap`, `trade_request`, 
 ## Time
 
 All calendar logic uses local `date` strings in the household timezone (default America/Chicago), computed with `Intl` in `src/lib.ts`. That handles daylight saving correctly. Timestamps are stored in UTC.
+
+## Rewards
+`src/rewards.ts` (pure engine) and `src/rewards-db.ts` (D1, actions, visibility). The engine runs inside the cached stats step, so it costs nothing on idle refreshes and judges last week on the first request each Monday. Full details: REWARDS.md.

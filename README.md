@@ -63,6 +63,9 @@ From now on, every change merged into `main` deploys automatically.
 
 More detail: [ARCHITECTURE.md](ARCHITECTURE.md) · [BUSINESS-RULES.md](BUSINESS-RULES.md) · [CHANGELOG.md](CHANGELOG.md)
 
+## Rewards
+Optional and off by default. Turn them on in Admin › Rewards › Settings. How they work, and how to maintain them: [REWARDS.md](REWARDS.md).
+
 ## Costs
 
 Free. Workers free plan: 100,000 requests a day. D1 free plan: 5 GB storage, 5 million rows read and 100,000 written a day. A family uses a tiny fraction of that. Idle screens check "anything new?" each minute, and that check reads one row.
