@@ -59,6 +59,7 @@ R.ledger=[...older,
  led(ella.id,'2026-11-23','award',200,'Perfect week bonus',null,'a3'),
 ];
 const idem=new Set();let seq=100;
+const note=(to,kind,text)=>S.notes.unshift({id:'n'+(++seq),to,kind,text,trade:null,unread:true,when:'Just now'});
 
 function progFor(r,who){const s=who==='family'?null:S.stats[who];const t=r.trig,n=t.n;const hint=(left,w)=>left===1?`One more ${w}!`:`${left} more ${w}s`;
  switch(t.k){
@@ -93,10 +94,12 @@ const err=(m,code=400)=>({__s:code,error:m});
 function action(a){const admin=me&&me.role==='admin';if(!me)return err('Enter your PIN first.',401);
  const need=()=>{if(!admin)throw err('Only a parent can do that.',403)};const find=id=>R.awards.find(x=>x.id===id);const hist=(x,text)=>(x.hist=x.hist||[]).push({at:today,text,by:me.id});
  try{switch(a.type){
+  case'notes_read':S.notes.forEach(n=>{if(n.to===me.id)n.unread=false});break;
   case'rw_settings':need();if(a.key==='on')R.on=a.value;else if(a.key==='budget')R.budget=a.value;else R.cfg[a.key]=a.value;break;
   case'rw_save':{need();const d=a.reward;const r={...d};delete r.dollars;if(a.id){const i=R.list.findIndex(x=>x.id===a.id);R.list[i]={...R.list[i],...r,id:a.id}}else R.list.push({...r,id:'r'+(++seq),status:'active'});break}
   case'rw_status':need();R.list.find(x=>x.id===a.id).status=a.status;break;
-  case'rw_decide':{need();const x=find(a.id);if(x.to===me.id)throw err('You can’t approve your own reward.',403);if(x.status!=='pending')throw err('Already decided.',409);x.status=a.approve?'approved':'declined';if(a.note)x.note=a.note;hist(x,a.approve?'Approved':'Declined'+(a.note?': '+a.note:''));if(a.approve&&x.type==='money')R.ledger.push(led(x.to,today,'award',x.cents,x.name,null,x.id));break}
+  case'rw_decide':{need();const x=find(a.id);if(x.to===me.id)throw err('You can’t approve your own reward.',403);if(x.status!=='pending')throw err('Already decided.',409);x.status=a.approve?'approved':'declined';x.decided=today;x.decidedBy=me.id;if(a.note)x.note=a.note;
+   if(x.to!=='family'&&R.cfg.notes)note(x.to,'reward',a.approve?`<b>${me.name}</b> approved <b>${x.name}</b>${x.type==='money'?` · $${x.cents/100} added to your balance`:''}.`:`<b>${me.name}</b> didn’t approve <b>${x.name}</b>${a.note?`: “${a.note}”`:'.'}`);hist(x,a.approve?'Approved':'Declined'+(a.note?': '+a.note:''));if(a.approve&&x.type==='money')R.ledger.push(led(x.to,today,'award',x.cents,x.name,null,x.id));break}
   case'rw_return':{need();const x=find(a.id);x.status='canceled';hist(x,'Chore returned for a redo');break}
   case'rw_review':{need();const x=find(a.id);x.status='approved';hist(x,'Reviewed: kept');break}
   case'rw_pay':{need();if(idem.has(a.idem))break;const bal=R.ledger.filter(e=>e.to===a.to).reduce((s,e)=>s+e.cents,0);if(a.cents>bal)throw err('That’s more than is owed.',409);idem.add(a.idem);R.ledger.push(led(a.to,a.date,'payment',-a.cents,'Payment'+(a.note?` · ${a.note}`:''),me.id));break}
