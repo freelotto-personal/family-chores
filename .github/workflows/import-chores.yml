@@ -1,6 +1,6 @@
 name: Import family chore lists (one time)
 
-# Adds the chores from the family's paper lists (scripts/import-chores.mjs) to the live database.
+# Replaces the chore schedule with data/chores.csv (scripts/import-chores.mjs --replace) on the live database.
 # Run from the Actions tab. Running it again skips chores that already exist.
 on:
   workflow_dispatch:
@@ -22,4 +22,4 @@ jobs:
           [ -n "$id" ] || { echo "::error::No D1 database named family-chores. Deploy first."; exit 1; }
           sed -i "s/^database_id = .*/database_id = \"$id\"/" wrangler.toml
       - name: Import chores
-        run: node scripts/import-chores.mjs --remote
+        run: node scripts/import-chores.mjs data/chores.csv --remote --replace

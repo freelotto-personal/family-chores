@@ -1,7 +1,7 @@
-node_modules/
-.wrangler/
-.dev.vars
-.env
 *.log
 .DS_Store
+.dev.vars
+.env
+.wrangler/
 import-chores.sql
+node_modules/

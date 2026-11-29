@@ -25,6 +25,7 @@ export type Rule =
   | { k: 'weekly'; d: number[] }
   | { k: 'biweekly'; d: number[]; anchor: string }
   | { k: 'monthly'; day: number }
+  | { k: 'monthly'; nth: number; weekday: number } // e.g. first Saturday: nth 1, weekday 5; last = -1
   | { k: 'once'; date: string };
 
 /** Validates and normalises a rule from the client. Throws a readable message. */
@@ -39,7 +40,13 @@ export function cleanRule(r: any, start: string): Rule {
     case 'daily': return { k: 'daily' };
     case 'weekly': return { k: 'weekly', d: days(r.d) };
     case 'biweekly': return { k: 'biweekly', d: days(r.d), anchor: isDate(r.anchor) ? monday(r.anchor) : monday(start) };
-    case 'monthly': { const day = Number(r.day); if (!Number.isInteger(day) || day < 1 || day > 31) throw new Error('Pick a day of the month from 1 to 31'); return { k: 'monthly', day }; }
+    case 'monthly': {
+      if (r.weekday !== undefined && r.weekday !== null) {
+        const nth = Number(r.nth), wd = Number(r.weekday);
+        if (![1, 2, 3, 4, -1].includes(nth) || !Number.isInteger(wd) || wd < 0 || wd > 6) throw new Error('Pick which weekday of the month');
+        return { k: 'monthly', nth, weekday: wd };
+      }
+      const day = Number(r.day); if (!Number.isInteger(day) || day < 1 || day > 31) throw new Error('Pick a day of the month from 1 to 31'); return { k: 'monthly', day }; }
     case 'once': if (!isDate(r.date)) throw new Error('Pick a date'); return { k: 'once', date: r.date };
   }
   throw new Error('Choose how often it repeats');
@@ -56,8 +63,13 @@ export function matches(rule: Rule, date: string): boolean {
     }
     case 'monthly': {
       const d = D(date);
+      if ('weekday' in rule) {
+        if (i !== rule.weekday) return false;
+        const dom = d.getUTCDate(), last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+        return rule.nth === -1 ? dom + 7 > last : Math.ceil(dom / 7) === rule.nth;
+      }
       const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
-      return d.getUTCDate() === Math.min(rule.day, last); // the 31st falls on the last day of shorter months
+      return d.getUTCDate() === Math.min((rule as { day: number }).day, last); // the 31st falls on the last day of shorter months
     }
     case 'once': return rule.date === date;
   }

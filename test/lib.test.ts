@@ -73,3 +73,15 @@ describe('streaks', () => {
     expect(L.familyStats(fam, today).streak).toBe(0);
   });
 });
+
+describe('monthly by weekday', () => {
+  it('first Saturday and first Sunday of each month', () => {
+    const sat = L.cleanRule({ k: 'monthly', nth: 1, weekday: 5 }, '2026-11-29');
+    expect(L.datesFor(sat, '2026-11-29', '2027-02-28')).toEqual(['2026-12-05', '2027-01-02', '2027-02-06']);
+    const sun = L.cleanRule({ k: 'monthly', nth: 1, weekday: 6 }, '2026-11-29');
+    expect(L.datesFor(sun, '2026-11-29', '2027-01-31')).toEqual(['2026-12-06', '2027-01-03']);
+  });
+  it('last weekday of the month', () => {
+    expect(L.datesFor({ k: 'monthly', nth: -1, weekday: 4 }, '2026-12-01', '2027-01-31')).toEqual(['2026-12-25', '2027-01-29']);
+  });
+});

@@ -58,7 +58,7 @@ const active=()=>members.filter(m=>m.active);
 const isAdmin=id=>mem(id)?.role==='admin';
 const perWeek=r=>r.k==='daily'?7:r.k==='weekly'?r.d.length:r.k==='biweekly'?r.d.length/2:r.k==='monthly'?12/52:0;
 const ord=n=>n+(['th','st','nd','rd'][(n%100-20)%10]||['th','st','nd','rd'][n%100]||'th');
-const ruleText=r=>r.k==='daily'?'Every day':r.k==='weekly'?(r.d.length===7?'Every day':r.d.map(i=>DS[i]).join(', ')):r.k==='biweekly'?'Every other '+r.d.map(i=>DL[i]).join(', '):r.k==='monthly'?`Monthly on the ${ord(r.day)}`:`Once, ${md(r.date||TODAY)}`;
+const ruleText=r=>r.k==='daily'?'Every day':r.k==='weekly'?(r.d.length===7?'Every day':r.d.map(i=>DS[i]).join(', ')):r.k==='biweekly'?'Every other '+r.d.map(i=>DL[i]).join(', '):r.k==='monthly'?(r.weekday!=null?`${{1:'First',2:'Second',3:'Third',4:'Fourth','-1':'Last'}[r.nth]} ${DL[r.weekday]} of each month`:`Monthly on the ${ord(r.day)}`):`Once, ${md(r.date||TODAY)}`;
 const all=()=>Object.values(occs);
 const live=o=>!['excused','canceled'].includes(o.status);
 const late=o=>o.status==='open'&&o.due<TODAY;
@@ -301,7 +301,7 @@ function vEditor(){const e=state.editor,d=e.draft;const load=weeklyLoad(e.id);
  <div class="sh"><h2>Steps</h2><span class="meta">${d.subs.length?`${d.subs.length} steps`:'Optional'}</span></div><div class="card">${d.subs.map((s,i)=>`<div class="subrow"><input data-sub="${i}" value="${esc(s)}" aria-label="Step ${i+1}"><button class="iconbtn" data-a="edelsub" data-id="${i}" aria-label="Remove step ${i+1}">${icon('x')}</button></div>`).join('')}<button class="btn sm" data-a="eaddsub">${icon('plus')}Add a step</button></div>
  <div class="sh"><h2>When</h2></div><div class="card"><div class="field"><div class="seg">${[['daily','Daily'],['weekly','Weekly'],['biweekly','Every other week'],['monthly','Monthly']].map(([k,l])=>`<button class="${d.rule.k===k?'on':''}" data-a="ekind" data-id="${k}">${l}</button>`).join('')}</div><span class="small">For a one-time chore, use “One-time chore” on the Chores list.</span></div>
  ${['weekly','biweekly'].includes(d.rule.k)?`<div class="field"><label>On these days</label><div class="daypick">${DS.map((n,i)=>`<button class="${d.rule.d.includes(i)?'on':''}" data-a="eday" data-id="${i}" aria-pressed="${d.rule.d.includes(i)}">${n.slice(0,2)}</button>`).join('')}</div></div>`:''}
- ${d.rule.k==='monthly'?`<div class="field"><label for="f-day">Day of the month</label><input id="f-day" type="number" min="1" max="31" data-rule="day" value="${d.rule.day||1}"></div>`:''}
+ ${d.rule.k==='monthly'?`<div class="field"><div class="seg"><button class="${d.rule.weekday==null?'on':''}" data-a="emmode" data-id="date">By date</button><button class="${d.rule.weekday!=null?'on':''}" data-a="emmode" data-id="weekday">By weekday</button></div></div>${d.rule.weekday!=null?`<div class="frow"><div class="field"><label for="f-nth">Which</label><select id="f-nth" data-rule="nth">${[[1,'First'],[2,'Second'],[3,'Third'],[4,'Fourth'],[-1,'Last']].map(([v,l])=>`<option value="${v}" ${d.rule.nth===v?'selected':''}>${l}</option>`).join('')}</select></div><div class="field"><label for="f-wd">Day</label><select id="f-wd" data-rule="weekday">${DL.map((l,v)=>`<option value="${v}" ${d.rule.weekday===v?'selected':''}>${l}</option>`).join('')}</select></div></div>`:`<div class="field"><label for="f-day">Day of the month</label><input id="f-day" type="number" min="1" max="31" data-rule="day" value="${d.rule.day||1}"></div>`}`:''}
  <div class="frow"><div class="field"><label for="f-s">Starts</label><input id="f-s" type="date" data-f="start" value="${d.start}"></div><div class="field"><label for="f-e">Ends (optional)</label><input id="f-e" type="date" data-f="end" value="${d.end||''}"></div></div></div>
  <div class="sh"><h2>Who</h2><span class="meta">You choose. The app never assigns on its own.</span></div><div class="card"><div class="chips" style="flex-wrap:wrap">${active().map(m=>`<button class="chip ${d.who===m.id?'on':''}" data-a="ewho" data-id="${m.id}">${av(m)}${esc(m.name)} · ${load[m.id]||0}m</button>`).join('')}</div></div>
  <div class="sh"><h2>Rules</h2></div><div class="card" style="padding:4px 16px"><div class="toggle"><div><b>Flexible</b><span>Can be moved, swapped or traded</span></div><button class="sw ${d.flex?'on':''}" data-a="eflag" data-id="flex"></button></div>
@@ -479,6 +479,7 @@ const A={
  edit:d=>auth(adminOnly,()=>{const c=chores.find(x=>x.id===d.id);if(!c)return;state.sheet=null;state.tab='admin';state.editor={id:c.id,draft:JSON.parse(JSON.stringify({name:c.name,cat:c.cat,min:c.min,diff:c.diff,ins:c.ins,subs:c.subs,rule:c.rule,who:c.who,flex:c.flex,policy:c.policy,start:c.start,end:c.end}))};render();scrollTo(0,0)},'to edit chores'),
  closeeditor:()=>{state.editor=null;render()},
  ediff:d=>{state.editor.draft.diff=d.id;render()},
+ emmode:d=>{const r=state.editor.draft.rule;if(d.id==='weekday'){r.nth=r.nth||1;r.weekday=r.weekday??dow(TODAY);delete r.day}else{delete r.nth;delete r.weekday;r.day=r.day||D(TODAY).getUTCDate()}render()},
  ekind:d=>{const r=state.editor.draft.rule;r.k=d.id;if((d.id==='weekly'||d.id==='biweekly')&&!(r.d&&r.d.length))r.d=[dow(TODAY)];if(d.id==='monthly')r.day=r.day||D(TODAY).getUTCDate();render()},
  eday:d=>{const r=state.editor.draft.rule,i=+d.id;r.d=r.d.includes(i)?r.d.filter(x=>x!==i):[...r.d,i].sort();render()},
  ewho:d=>{state.editor.draft.who=d.id;render()},
@@ -508,7 +509,7 @@ document.addEventListener('input',e=>{const el=e.target;
  if(el.dataset.s&&state.setupForm){state.setupForm[el.dataset.s]=el.type==='checkbox'?el.checked:el.value}
  if(el.dataset.j&&state.joinForm){state.joinForm[el.dataset.j]=el.type==='checkbox'?el.checked:el.value}
  if(el.dataset.f&&state.editor){state.editor.draft[el.dataset.f]=el.type==='number'?+el.value:el.value;if(el.dataset.f==='min'){const im=document.getElementById('impact');if(im)im.innerHTML=impactRows(weeklyLoad(),draftLoad())}}
- if(el.dataset.rule&&state.editor){state.editor.draft.rule[el.dataset.rule]=el.type==='number'?+el.value:el.value}
+ if(el.dataset.rule&&state.editor){state.editor.draft.rule[el.dataset.rule]=(el.type==='number'||el.tagName==='SELECT')?+el.value:el.value}
  if(el.dataset.sub!==undefined&&state.editor)state.editor.draft.subs[+el.dataset.sub]=el.value;
  if(el.dataset.m&&state.sheet?.draft)state.sheet.draft[el.dataset.m]=el.type==='number'?+el.value:el.value;
  if(el.hasAttribute('data-search')){state.search=el.value;const pos=el.selectionStart;render();const s=document.querySelector('[data-search]');s.focus();s.setSelectionRange(pos,pos)}});
