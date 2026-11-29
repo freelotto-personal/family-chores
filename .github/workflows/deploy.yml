@@ -44,7 +44,7 @@ jobs:
           if [ ${#PIN_PEPPER} -lt 32 ]; then echo "::error::PIN_PEPPER must be at least 32 characters."; exit 1; fi
       - name: Find or create the D1 database
         run: |
-          find_id() { npx wrangler d1 list --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>{try{const d=JSON.parse(s).find(x=>x.name==="family-chores");process.stdout.write(d?d.uuid:"")}catch{}})'; }
+          find_id() { npx wrangler d1 list --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>{try{const d=JSON.parse(s.slice(s.search(/^[\[{]/m))).find(x=>x.name==="family-chores");process.stdout.write(d?d.uuid:"")}catch{}})'; }
           id=$(find_id)
           if [ -z "$id" ]; then echo "Creating D1 database family-chores"; npx wrangler d1 create family-chores; id=$(find_id); fi
           if [ -z "$id" ]; then echo "::error::Couldn't find or create the D1 database. Check that the API token includes D1 Edit (README step 1)."; exit 1; fi

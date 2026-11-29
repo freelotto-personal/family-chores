@@ -20,7 +20,7 @@ jobs:
       - run: npm ci
       - name: Export
         run: |
-          id=$(npx wrangler d1 list --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>{try{const d=JSON.parse(s).find(x=>x.name==="family-chores");process.stdout.write(d?d.uuid:"")}catch{}})')
+          id=$(npx wrangler d1 list --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>{try{const d=JSON.parse(s.slice(s.search(/^[\[{]/m))).find(x=>x.name==="family-chores");process.stdout.write(d?d.uuid:"")}catch{}})')
           [ -n "$id" ] || { echo "::error::No D1 database named family-chores yet. Deploy first."; exit 1; }
           sed -i "s/^database_id = .*/database_id = \"$id\"/" wrangler.toml
           npx wrangler d1 export family-chores --remote --output "homebase-$(date -u +%Y-%m-%d).sql"
