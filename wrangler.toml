@@ -18,3 +18,14 @@ migrations_dir = "migrations"
 
 [observability]
 enabled = true
+
+# A throwaway test copy, deployed from the "rewards" branch by .github/workflows/preview.yml.
+# It runs on a copy of the live database, so the live site is never touched.
+[env.preview]
+name = "family-chores-preview"
+
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "family-chores-preview"
+database_id = "00000000-0000-0000-0000-000000000001"
+migrations_dir = "migrations"
