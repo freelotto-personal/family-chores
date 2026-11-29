@@ -96,7 +96,7 @@ function payload(){const admin=me&&me.role==='admin',c=R.cfg;
  const list=R.list.filter(r=>admin||r.status==='active').map(r=>({...r,earned:R.awards.filter(a=>a.rid===r.id).length}));
  const prog={};for(const r of list){if(r.trig.k==='chore')continue;prog[r.id]={};if(r.scope==='family')prog[r.id].family=progFor(r,'family');else S.members.filter(m=>elig(r,m.id)).forEach(m=>prog[r.id][m.id]=progFor(r,m.id))}
  return{on:R.on,cfg:c,list:R.on||admin?list:[],awards:visAw,money,ledger:admin?R.ledger:R.ledger.filter(e=>me&&e.to===me.id),prog,budget:admin?{cents:R.budget,ahead:1800}:null}}
-function state(){return{...S,me:me?{id:me.id,name:me.name,role:me.role}:null,rewards:R.on||(me&&me.role==='admin')?payload():{on:false,cfg:R.cfg,list:[],awards:[],money:{},ledger:[],prog:{}},household:{...S.household,version:++seq}}}
+function state(){return{...S,notes:me?S.notes.filter(n=>n.to===me.id||(n.to==='admins'&&me.role==='admin')):[],me:me?{id:me.id,name:me.name,role:me.role}:null,rewards:R.on||(me&&me.role==='admin')?payload():{on:false,cfg:R.cfg,list:[],awards:[],money:{},ledger:[],prog:{}},household:{...S.household,version:++seq}}}
 const err=(m,code=400)=>({__s:code,error:m});
 function action(a){const admin=me&&me.role==='admin';if(!me)return err('Enter your PIN first.',401);
  const need=()=>{if(!admin)throw err('Only a parent can do that.',403)};const find=id=>R.awards.find(x=>x.id===id);const hist=(x,text)=>(x.hist=x.hist||[]).push({at:today,text,by:me.id});

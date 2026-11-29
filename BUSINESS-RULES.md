@@ -44,6 +44,6 @@ These are the household rules the Worker enforces. The client mirrors some of th
 Calculated from records: total chores (1/25/50/100/250/500), first perfect week, best streak 4/8/12, perfect calendar month, team player (5 trades or bonus chores), early bird (10 chores done a day or more early). No leaderboards.
 
 ## Notifications
-- In-app only (push comes later). Each person loads only their own notifications; on a locked shared screen everyone's show, as before.
+- In-app only (push comes later). Notifications are private: each person sees only their own after entering their PIN, and a locked screen shows none.
 - Parents are told about late and extra-chore completions only; on-time regular chores go to the activity feed.
 - Read notifications are deleted after 30 days, unread ones after 60, during the daily cleanup.

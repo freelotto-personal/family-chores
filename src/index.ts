@@ -305,7 +305,7 @@ async function buildState(ctx: Ctx) {
     db.all(`select * from occurrences where household_id = ? and status = 'open' and due < ?`, hh.id, from),
     db.all(`select * from trades where household_id = ? and (created_at > ? or status in ('requested','accepted'))`, hh.id, ago(45 * 86400000)),
     me ? db.all('select * from notes where household_id = ? and (to_id = ? or (to_id is null and ?)) order by created_at desc limit 60', hh.id, me.id, admin ? 1 : 0)
-      : db.all('select * from notes where household_id = ? order by created_at desc limit 60', hh.id),
+      : Promise.resolve([] as any[]), // locked screens show no notifications; each person unlocks to see their own
     admin ? db.all('select who, body, at from activity where household_id = ? order by at desc limit 150', hh.id) : Promise.resolve([] as any[]),
     db.all('select * from pauses where household_id = ? and to_date >= ? order by from_date', hh.id, L.add(today, -7)),
     db.all(`select from_id, to_id from trades where household_id = ? and status = 'applied'`, hh.id),
