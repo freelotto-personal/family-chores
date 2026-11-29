@@ -1,0 +1,25 @@
+exec(open('api_rewards.py').read().split('dad,viv,ella=Dev(),Dev(),Dev()')[0])
+def sql(q): subprocess.run(['npx','wrangler','d1','execute','family-chores','--local','--command',q],cwd='/home/claude/family-chores',capture_output=True,check=True)
+sql("delete from occurrences where chore_id in (select id from chores where name like 'Redo:%'); delete from chores where name like 'Redo:%'; update occurrences set status='done', returned=null, returned_by=null, on_time=1, done_date=orig, completed_by=who where id like 'seed-%'")
+dad,viv=Dev(),Dev();dad.pin('1111');viv.pin('3333');V=viv.state()['me']['id']
+dad.act('rw_settings',key='on',value=True)
+sql("update households set reward_cfg = json_set(reward_cfg, '$.since', '2026-11-01'), stats_key=null, version=version+1")
+c,r=dad.act('rw_save',reward={'type':'money','name':'PW','cents':200,'scope':'individual','elig':{'k':'children'},'trig':{'k':'week'},'freq':{'k':'period'},'approval':'auto'})
+sql("update rewards set start_date='2026-11-01', track_from=null where name='PW'"); sql("update households set stats_key=null, version=version+1")
+st=viv.state();pw=lambda s:sorted(a['status'] for a in s['rewards']['awards'] if a['name']=='PW')
+before=st['stats'][V];check('3 perfect-week awards',pw(st)==['approved']*3,pw(st))
+c,r=dad.act('return',id='seed-2026-11-18',reason='Missed a spot')
+check('finished-week send-back makes a redo',c==200 and r['result'].get('redo'),r.get('error') or r.get('result'))
+st=viv.state();o=[x for x in st['occs'] if x['id']=='seed-2026-11-18'][0]
+check('original stays done',o['status']=='done',o['status'])
+check('week keeps results',st['stats'][V]['perfect']==before['perfect'] and st['stats'][V]['streak']==before['streak'],(before,st['stats'][V]))
+check('rewards unchanged',pw(st)==['approved']*3,pw(st))
+redo=[x for x in st['occs'] if x['id']==r['result']['redo']][0]
+check('redo is an extra chore for Vivi today',redo['vol'] and redo['who']==V and redo['status']=='open' and redo['returned']=='Missed a spot' and redo['returnedBy'],redo)
+check('second send-back refused',dad.act('return',id='seed-2026-11-18',reason='again')[0]==409)
+check('Vivi notified',any('from last week' in n['text'] for n in st['notes']))
+c,r=viv.act('complete',id=redo['id']);check('redo completes',c==200)
+c,r=dad.act('return',id='seed-2026-11-11',reason='Not done',missed=True);check('count as missed',c==200 and not (r.get('result') or {}).get('redo'))
+st=viv.state();check('that week now missed: one reward taken back',pw(st)==['approved','approved','reversed'],pw(st))
+check('streak/perfect weeks reduced',st['stats'][V]['perfect']==before['perfect']-1,(before['perfect'],st['stats'][V]['perfect']))
+print(f'{ok} passed, {len(bad)} failed');[print(' FAIL',b) for b in bad]

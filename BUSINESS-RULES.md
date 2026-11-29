@@ -17,6 +17,7 @@ These are the household rules the Worker enforces. The client mirrors some of th
 ## Overdue and "replace with the next one"
 - Overdue is calculated, not stored: `status = open` and `due < today`.
 - **Sent back to redo:** when a parent returns a completed chore (with a quick or written reason the child sees), it can be redone on time until the end of its original week (Sunday), as long as the first try was on time. It isn't overdue, and isn't replaced by the next one, until that Sunday has passed. Reopening without a reason does not get this grace.
+- **Sending back a chore from a finished week** (after its Sunday): that week keeps its results (streak, perfect weeks, badges, rewards). The child gets a separate redo as an extra chore today, with the reason and who sent it. A parent can choose "Also count that week as missed" instead, which reopens the original chore: the week becomes missed, unpaid rewards from it are taken back and paid ones are flagged for review. A chore can only be sent back once this way.
 - Per chore, a parent chooses **Keep both** (default) or **Replace**. With Replace, an overdue occurrence becomes `superseded` once a newer one of the same chore is due. It stays in history.
 
 ## Schedule changes (defaults in brackets, all set in Admin → Settings)

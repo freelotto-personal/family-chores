@@ -495,6 +495,24 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
       needAdmin(); const o = await occ(a.id);
       if (o.status !== 'done') fail('Only completed chores can be reopened.');
       const reason = a.type === 'return' ? String(a.reason || 'Please redo it').slice(0, 120) : null;
+      // A finished week (after its Sunday) keeps its results: the chore stays done for streaks, badges and rewards,
+      // and the child gets a separate redo as an extra chore. A parent can choose to count the week as missed instead.
+      if (reason && today > L.redoBy(o.orig) && !a.missed) {
+        if (o.returned) fail('This one was already sent back. Its redo is on their list.', 409);
+        const snap = o.snap?.name ? o.snap : { name: o.cname, min: 10, diff: 'medium', cat: 'misc', ins: '', subs: [] };
+        const c = { id: uuid(), name: `Redo: ${snap.name}`.slice(0, 80), cat: snap.cat || 'misc', min: snap.min || 10, diff: snap.diff || 'medium', ins: snap.ins || '', subs: snap.subs || [] };
+        const oid = uuid();
+        await db.batch([
+          db.stmt(`insert into chores (id, household_id, kind, name, cat, min, diff, ins, subs, rule, who, start_date, gen_from, claimable, required, created_at)
+            values (?, ?, 'oneoff', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)`, c.id, hh.id, c.name, c.cat, c.min, c.diff, c.ins, c.subs, { k: 'once', date: today }, o.who, today, today, now()),
+          db.stmt(`insert into occurrences (id, household_id, chore_id, orig, due, who, orig_who, vol, snap, subs, returned, returned_by, hist) values (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`,
+            oid, hh.id, c.id, today, today, o.who, o.who, c, c.subs.map(() => 0), reason, me.id, [`Sent back by ${me.name}: ${reason}. ${L.dayLabel(o.orig)}'s week keeps its results.`]),
+          db.stmt('update occurrences set returned = ?, returned_by = ? where id = ?', reason, me.id, o.id),
+          addHist(o.id, `Sent back by ${me.name}: ${reason} (redo added; the week keeps its results)`)]);
+        await note(o.who, 'redo', `${b(me.name)} sent back ${b(name(o))} from last week: “${esc(reason)}”. It’s on your list as an extra chore.`, null, `occ:${oid}`);
+        await log(`sent ${b(name(o))} back to ${esc(await nameOf(o.who))} as a redo: “${esc(reason)}”`);
+        return { redo: oid };
+      }
       await db.batch([db.stmt(`update occurrences set status = 'open', completed_at = null, done_date = null, completed_by = null, on_time = case when ? is null then null else on_time end, subs = ?, returned = ?, returned_by = ? where id = ?`,
         reason, reason ? o.subs.map(() => 0) : o.subs, reason, reason ? me.id : null, o.id), addHist(o.id, reason ? `Sent back by ${me.name}: ${reason}` : `Reopened by ${me.name}`)]);
       if (reason) await note(o.who, 'redo', `${b(me.name)} sent back ${b(name(o))}: “${esc(reason)}”`, null, `occ:${o.id}`);
