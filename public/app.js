@@ -180,20 +180,20 @@ function vMember(id){const m=mem(id);if(!m)return vFamily();const t=todayOf(id),
 function vMine(){if(state.me)return vMember(state.me);
  return head('Who’s doing chores?','Pick your name. You’ll only need your PIN when you check something off.')+`<div class="mgrid">${active().map(m=>`<button class="mcard" data-a="member" data-id="${m.id}" style="--c:${m.color};align-items:center;text-align:center;padding:24px 16px">${av(m,'xl')}<div class="mname">${esc(m.name)}</div><div class="mrole">${todayOf(m.id).total-todayOf(m.id).done} left today</div></button>`).join('')}</div>`}
 
-function vSchedule(){const ws=add(WS,state.wk*7);const days=[...Array(7)].map((_,i)=>add(ws,i));
+function vSchedule(){const ws=add(TODAY,state.wk*7); /* rolling 7 days starting today */const days=[...Array(7)].map((_,i)=>add(ws,i));
  const f=state.filter;const L=all().filter(o=>o.due>=ws&&o.due<=add(ws,6)&&(f==='all'||o.who===f)&&o.status!=='canceled');
  const order=id=>members.findIndex(m=>m.id===id);
  const byDay=d=>L.filter(o=>o.due===d).sort((a,b)=>order(a.who)-order(b.who));
  const loads=days.map(d=>byDay(d).filter(live).reduce((s,o)=>s+minOf(o),0)),mx=Math.max(30,...loads);
  const ex=pauses.filter(p=>p.from<=add(ws,6)&&p.to>=ws);
- let html=head('Schedule',state.wk===0?'This week':state.wk>0?`${plural(state.wk,'week')} ahead`:`${plural(-state.wk,'week')} ago`);
- html+=`<div class="wkbar"><h2>${md(ws)} – ${md(add(ws,6))}</h2><button class="iconbtn" data-a="wk" data-d="-1" aria-label="Previous week" ${state.wk<=-8?'disabled':''}>${icon('left')}</button>${state.wk?`<button class="btn sm" data-a="wk" data-d="0">This week</button>`:''}<button class="iconbtn" data-a="wk" data-d="1" aria-label="Next week" ${state.wk>=2?'disabled':''}>${icon('chev')}</button></div>`;
+ let html=head('Schedule',state.wk===0?'Today and the next 6 days':state.wk>0?'The 7 days after that':`${plural(-state.wk,'week')} ago`);
+ html+=`<div class="wkbar"><h2>${md(ws)} – ${md(add(ws,6))}</h2><button class="iconbtn" data-a="wk" data-d="-1" aria-label="Previous 7 days" ${state.wk<=-8?'disabled':''}>${icon('left')}</button>${state.wk?`<button class="btn sm" data-a="wk" data-d="0">Today</button>`:''}<button class="iconbtn" data-a="wk" data-d="1" aria-label="Next 7 days" ${state.wk>=1?'disabled':''}>${icon('chev')}</button></div>`;
  html+=`<div class="chips" style="margin-top:12px"><button class="chip ${f==='all'?'on':''}" data-a="filter" data-id="all">${icon('users')}Everyone</button>${active().map(m=>`<button class="chip ${f===m.id?'on':''}" data-a="filter" data-id="${m.id}">${av(m)}${esc(m.name)}</button>`).join('')}</div>`;
  if(ex.length)html+=`<div class="banner" style="margin-top:12px">${icon('pause')}${ex.map(p=>`${esc(p.label)}: ${esc(p.scope)} paused ${md(p.from)}–${md(p.to)}`).join(' · ')}</div>`;
- html+=`<div class="load" aria-label="Minutes of chores per day">${days.map((d,i)=>`<div class="${d===TODAY?'today':''}"><div class="col"><i style="height:${loads[i]/mx*100}%"></i></div>${DS[i]} · ${loads[i]}m</div>`).join('')}</div>`;
+ html+=`<div class="load" aria-label="Minutes of chores per day">${days.map((d,i)=>`<div class="${d===TODAY?'today':''}"><div class="col"><i style="height:${loads[i]/mx*100}%"></i></div>${DS[dow(d)]} · ${loads[i]}m</div>`).join('')}</div>`;
  html+=`<div class="agenda">${days.map(d=>{const it=byDay(d);return `<div class="dayh ${d===TODAY?'today':''}"><b>${DL[dow(d)]}, ${md(d)}</b><small>${it.length?`${plural(it.length,'chore')} · ${it.filter(live).reduce((s,o)=>s+minOf(o),0)} min`:'Nothing scheduled'}</small></div>${it.length?`<div class="list">${it.map(o=>row(o,{who:f==='all'})).join('')}</div>`:''}`}).join('')}</div>`;
  html+=`<div class="wgrid">${days.map(d=>{const it=byDay(d);return `<div class="wcol ${d===TODAY?'today':''}"><h4><b>${DS[dow(d)]} ${D(d).getUTCDate()}</b><span>${it.filter(live).reduce((s,o)=>s+minOf(o),0)}m</span></h4>${it.map(o=>{const c=oc(o),m=memOr(o.who);return `<button class="wi ${o.status==='done'?'done':''} ${late(o)?'late':''}" data-a="open" data-id="${o.id}" style="--c:${m.color}"><span>${esc(c.name)}</span><small>${esc(m.name)} · ${c.min}m${late(o)?` · ${daysLate(o)}d late`:''}${o.due!==o.orig?' · moved':''}${o.pending?' · trade pending':''}</small></button>`}).join('')||'<div class="small" style="padding:4px">—</div>'}</div>`}).join('')}</div>`;
- return html+`<p class="small" style="margin-top:16px">To move a chore, tap it and choose <b>Move</b>.${state.wk>=2?' Chores are scheduled two weeks ahead.':''}</p>`}
+ return html+`<p class="small" style="margin-top:16px">To move a chore, tap it and choose <b>Move</b>.${state.wk>=1?' Chores are scheduled two weeks ahead.':''}</p>`}
 
 const BADGES=[{k:'first',name:'First chore',ic:'check',t:s=>[s.total,1]},{k:'c25',name:'25 chores',ic:'check',t:s=>[s.total,25]},{k:'c50',name:'50 chores',ic:'check',t:s=>[s.total,50]},{k:'c100',name:'100 chores',ic:'star',t:s=>[s.total,100]},{k:'c250',name:'250 chores',ic:'star',t:s=>[s.total,250]},{k:'c500',name:'500 chores',ic:'trophy',t:s=>[s.total,500]},{k:'pw',name:'First perfect week',ic:'star',t:s=>[s.perfect,1]},{k:'s4',name:'4-week streak',ic:'flame',t:s=>[s.best,4]},{k:'s8',name:'8-week streak',ic:'flame',t:s=>[s.best,8]},{k:'s12',name:'12-week streak',ic:'flame',t:s=>[s.best,12]},{k:'pm',name:'Perfect month',ic:'cal',t:s=>[s.months,1]},{k:'team',name:'Team player',ic:'hand',d:'Trades or bonus chores',t:s=>[s.team,5]},{k:'early',name:'Early bird',ic:'sun',d:'Done a day early',t:s=>[s.early,10]}];
 const badgesFor=id=>BADGES.map(b=>{const[v,n]=b.t(stats[id]||ZERO);return{...b,v:Math.min(v,n),n,on:v>=n,c:memOr(id).color}});
@@ -443,7 +443,7 @@ const A={
  key:d=>pinKey(d.k),
  pincancel:()=>{state.pin=null;renderLayer()},
  undo:()=>{const u=state.toast&&state.toast.undo;state.toast=null;renderLayer();u&&u()},
- wk:d=>{state.wk=d.d==='0'?0:Math.max(-8,Math.min(2,state.wk+(+d.d)));render()},
+ wk:d=>{state.wk=d.d==='0'?0:Math.max(-8,Math.min(1,state.wk+(+d.d)));render()},
  filter:d=>{state.filter=d.id;render()},
  ach:d=>{state.tab='achievements';state.member=null;state.achFor=d.id;render();scrollTo(0,0)},
  report:d=>{state.report=+d.d;render()},
