@@ -1,0 +1,120 @@
+/* PREVIEW ONLY. Never deployed. Stands in for the Worker so the real app.js + rewards.js can run with sample data.
+   The reward numbers here are hand-made sample data, not the real engine. */
+(()=>{
+const S=JSON.parse(JSON.stringify(BASE));const today=S.household.today;
+const byName=n=>S.members.find(m=>m.name===n);const [dad,mom,vivi,ella,vince]=['Dad','Mom','Vivi','Ella','Vince'].map(byName);
+const PINS={'1111':dad,'2222':mom,'3333':vivi,'4444':ella,'5555':vince};
+let me=null;S.members.forEach(m=>{m.email=null});S.log=[];S.notes=[];S.household.personal=false;S.household.name='The Demo Family';
+const st=(streak,best,perfect,total,ontime,hours,months)=>({streak,best,perfect,total,ontime,hours,months,team:3,early:6});
+S.stats={[dad.id]:st(2,6,14,212,93,61,2),[mom.id]:st(7,9,20,340,98,96,3),[vivi.id]:st(3,5,9,87,95,22,1),[ella.id]:st(1,4,7,64,90,16,1),[vince.id]:st(6,6,8,71,92,19,1)};
+S.fam={streak:3,best:5,perfect:9};
+// two one-time chores to show chore rewards
+const add=(s,n)=>{const d=new Date(s+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+const oneoff=(id,name,cat,min,who,date,claimable)=>({id,kind:'oneoff',name,cat,min,diff:'medium',ins:'',subs:[],rule:{k:'once',date},who,flex:true,policy:'keep',status:'active',start:date,end:'',claimable,required:false});
+S.chores=S.chores.filter(c=>c.kind!=='oneoff');
+S.chores.push(oneoff('car','Wash the car','outdoors',45,null,today,true),oneoff('garage','Clean the garage','maint',90,vince.id,add(today,1),false));
+S.occs.push({id:'occ-garage',cid:'garage',orig:add(today,1),due:add(today,1),who:vince.id,origWho:vince.id,status:'open',subs:[],snap:null,at:null,doneDate:null,by:null,onTime:null,vol:true,returned:null,pending:null,hist:[],version:1});
+let k=0;S.occs.filter(o=>o.due===today).forEach(o=>{if(k++%2===0&&o.status==='open'){o.status='done';o.subs=o.subs.map(()=>1);o.at='9:1'+k+' am';o.doneDate=today;o.by=o.who;o.onTime=true}});
+
+const R={on:true,cfg:{money:true,goods:true,indiv:true,family:true,bonus:true,notes:true,peersAvail:true,peersEarned:true,peersMoney:false,onChores:true,upcoming:true,approval:'smart'},budget:4000,goal:{r10:{[vince.id]:14}}};
+const kids={k:'children'};
+R.list=[
+ {id:'r1',type:'money',name:'Perfect week bonus',emoji:'⭐',cents:200,scope:'individual',elig:kids,trig:{k:'week'},freq:{k:'period'},approval:'auto',status:'active',start:'2026-11-01'},
+ {id:'r2',type:'money',name:'Four-week streak',emoji:'🔥',cents:500,scope:'individual',elig:kids,trig:{k:'streak',n:4},freq:{k:'every'},approval:'auto',status:'active',start:'2026-11-01'},
+ {id:'r3',type:'money',name:'Century Club',emoji:'💯',cents:1000,scope:'individual',elig:{k:'all'},trig:{k:'badge',badge:'c100'},freq:{k:'once'},approval:'auto',status:'active',start:'2026-11-01'},
+ {id:'r4',type:'money',name:'Wash the car',emoji:'🚗',cents:500,scope:'individual',elig:{k:'some',ids:[vivi.id,ella.id,vince.id]},trig:{k:'chore',chore:'car'},freq:{k:'each'},approval:'manual',status:'active',start:'2026-11-01',showOnChore:true},
+ {id:'r5',type:'money',name:'Clean the garage',emoji:'🧰',cents:1500,scope:'individual',elig:{k:'some',ids:[vince.id]},trig:{k:'chore',chore:'garage'},freq:{k:'once'},approval:'manual',status:'active',start:'2026-11-20',showOnChore:true},
+ {id:'r6',type:'privilege',name:'Choose the family movie',emoji:'🎬',scope:'individual',elig:kids,trig:{k:'month'},freq:{k:'period'},approval:'auto',status:'active',start:'2026-10-01'},
+ {id:'r10',type:'item',name:'New basketball',emoji:'🏀',scope:'individual',elig:{k:'some',ids:[vince.id]},trig:{k:'goal',n:20,label:'Help with 20 yard jobs'},freq:{k:'once'},approval:'auto',status:'active',start:'2026-10-15'},
+ {id:'r7',type:'experience',name:'Family ice cream night',emoji:'🍦',scope:'family',trig:{k:'fam_streak',n:4},freq:{k:'every'},approval:'auto',status:'active',start:'2026-10-01',desc:'Dairy Queen, everyone picks a Blizzard'},
+ {id:'r8',type:'experience',name:'Water park weekend',emoji:'🌊',scope:'family',trig:{k:'fam_total',n:12},freq:{k:'once'},approval:'auto',status:'active',start:'2026-09-01',desc:'A Saturday at the indoor water park'},
+ {id:'r9',type:'experience',name:'Family getaway',emoji:'🏕️',scope:'family',trig:{k:'fam_total',n:25},freq:{k:'once'},approval:'auto',status:'active',start:'2026-09-01',desc:'A weekend at the lake cabin next summer'},
+ {id:'r11',type:'money',name:'Holiday helper',emoji:'🎄',cents:300,scope:'individual',elig:kids,trig:{k:'count',n:40,count:'all'},freq:{k:'once'},approval:'auto',status:'paused',start:'2026-11-25'},
+];
+const aw=(id,rid,to,earned,status,why,x={})=>{const r=R.list.find(r=>r.id===rid);return {id,rid,to,name:r.name,type:r.type,emoji:r.emoji,cents:r.cents||0,earned,status,why,hist:[{at:earned,text:'Earned'},...(status!=='pending'?[{at:earned,text:r.approval==='auto'?'Approved automatically':'Approved',by:r.approval==='auto'?null:dad.id}]:[])],...x}};
+R.awards=[
+ aw('a1','r2',vince.id,'2026-11-17','approved','4 perfect weeks in a row, Oct 20 to Nov 16'),
+ aw('a6','r1',vince.id,'2026-11-16','approved','Perfect week of Nov 9'),
+ aw('a5','r1',vivi.id,'2026-11-16','approved','Perfect week of Nov 9'),
+ aw('a2','r1',vivi.id,'2026-11-23','approved','Perfect week of Nov 16'),
+ aw('a3','r1',ella.id,'2026-11-23','approved','Perfect week of Nov 16'),
+ aw('a4','r1',vince.id,'2026-11-23','approved','Perfect week of Nov 16'),
+ aw('a7','r4',vivi.id,'2026-11-28','pending','Finished Wash the car on Sat, Nov 28',{occ:'occ-car-1'}),
+ aw('a8','r6',ella.id,'2026-11-03','approved','Perfect month: October',{planned:'2026-12-05'}),
+ aw('a9','r7','family','2026-11-03','fulfilled','4 perfect family weeks in a row, Oct 6 to Nov 2',{fulfilled:'2026-11-08',note:'Dairy Queen after church'}),
+ aw('a10','r1',ella.id,'2026-11-09','review','Perfect week of Nov 2',{flag:'A chore from the week of Nov 2 was reopened, so that week is no longer perfect.'}),
+];
+R.awards.find(a=>a.id==='a9').hist.push({at:'2026-11-08',text:'Received',by:mom.id});
+R.awards.find(a=>a.id==='a10').hist.push({at:'2026-11-15',text:'Paid'},{at:'2026-11-27',text:'Flagged: week no longer perfect'});
+const led=(to,at,kind,cents,text,by,award)=>({id:'l'+Math.random().toString(36).slice(2),to,at,kind,cents,text,by,award});
+R.ledger=[
+ led(vince.id,'2026-11-16','award',200,'Perfect week bonus',null,'a6'),led(vince.id,'2026-11-17','award',500,'Four-week streak',null,'a1'),
+ led(vince.id,'2026-11-22','payment',-700,'Payment · cash',dad.id),led(vince.id,'2026-11-23','award',200,'Perfect week bonus',null,'a4'),
+ led(vivi.id,'2026-11-16','award',200,'Perfect week bonus',null,'a5'),led(vivi.id,'2026-11-23','award',200,'Perfect week bonus',null,'a2'),
+ led(vivi.id,'2026-11-25','bonus',300,'Bonus · raked leaves with Dad',dad.id),
+ led(ella.id,'2026-11-09','award',200,'Perfect week bonus',null,'a10'),led(ella.id,'2026-11-15','payment',-200,'Payment · Venmo',mom.id),
+ led(ella.id,'2026-11-23','award',200,'Perfect week bonus',null,'a3'),
+];
+const idem=new Set();let seq=100;
+
+function progFor(r,who){const s=who==='family'?null:S.stats[who];const t=r.trig,n=t.n;const hint=(left,w)=>left===1?`One more ${w}!`:`${left} more ${w}s`;
+ switch(t.k){
+  case'streak':{const v=r.freq.k==='every'?s.streak%n:Math.min(s.streak,n);return{v,n,weeks:[...Array(v)].map(()=>'perfect').concat('track'),label:`${v} of ${n} weeks`,hint:hint(n-v,'perfect week')}}
+  case'fam_streak':{const v=r.freq.k==='every'?S.fam.streak%n:Math.min(S.fam.streak,n);return{v,n,weeks:[...Array(v)].map(()=>'perfect').concat('track'),label:`${v} of ${n} weeks`,hint:hint(n-v,'perfect family week')}}
+  case'perfect_total':return{v:Math.min(s.perfect,n),n,label:`${s.perfect} of ${n} perfect weeks`};
+  case'fam_total':return{v:Math.min(S.fam.perfect,n),n,label:`${S.fam.perfect} of ${n} perfect family weeks`,hint:n-S.fam.perfect<=3?'Almost there!':'Every perfect week counts. A missed one never erases progress.'};
+  case'week':{const L=S.occs.filter(o=>o.who===who&&o.orig>='2026-11-23'&&o.orig<=today&&!o.vol&&o.status!=='excused');const d=L.filter(o=>o.status==='done'&&o.onTime!==false).length;return{v:d,n:L.length||1,label:`${d} of ${L.length} chores this week`,hint:d===L.length?'Perfect so far!':'Finish them all by Sunday'}}
+  case'month':return{v:who===vivi.id?3:who===ella.id?2:who===vince.id?3:1,n:4,label:`${who===ella.id?2:3} of 4 weeks perfect in November`,hint:'Counted after the month ends'};
+  case'badge':return{v:Math.min(s.total,100),n:100,label:`${s.total} of 100 chores`,hint:s.total>=100?'Earned':`${100-s.total} to go`};
+  case'count':return{v:Math.min(s.total%n,n),n,label:`${s.total%n} of ${n} chores`};
+  case'goal':{const v=(R.goal[r.id]||{})[who]||0;return{v,n,label:`${v} of ${n}`,hint:esc2(t.label)}}
+ }return null}
+const esc2=s=>s||'';
+function elig(r,mid){const e=r.elig||{k:'all'},m=S.members.find(x=>x.id===mid);return r.scope==='family'||e.k==='all'||(e.k==='children'&&m.role!=='admin')||(e.k==='some'&&(e.ids||[]).includes(mid))}
+function payload(){const admin=me&&me.role==='admin',c=R.cfg;
+ const canMoney=mid=>c.money&&(admin||(me&&me.id===mid)||(me&&c.peersMoney));
+ const money={},paidMap={};
+ for(const m of S.members.filter(m=>m.role!=='admin')){const L=R.ledger.filter(e=>e.to===m.id);const bal=L.reduce((s,e)=>s+e.cents,0);
+  const pend=R.awards.filter(a=>a.to===m.id&&a.type==='money'&&a.status==='pending').reduce((s,a)=>s+a.cents,0);
+  const earned=L.filter(e=>e.cents>0).reduce((s,e)=>s+e.cents,0)+L.filter(e=>e.kind==='adjust'&&e.cents<0).reduce((s,e)=>s+e.cents,0);
+  const paid=-L.filter(e=>e.kind==='payment').reduce((s,e)=>s+e.cents,0);paidMap[m.id]=paid;
+  if(canMoney(m.id))money[m.id]={balance:bal,pending:pend,earned,paid}}
+ const awards=R.awards.map(a=>({...a})).sort((a,b)=>a.earned<b.earned?-1:1);
+ for(const id in paidMap){let left=paidMap[id];for(const a of awards.filter(a=>a.to===id&&a.type==='money'&&['approved','review'].includes(a.status))){a.paid=Math.min(a.cents,Math.max(0,left));left-=a.paid}}
+ const visAw=awards.filter(a=>admin||a.to==='family'||(me&&me.id===a.to)||c.peersEarned).filter(a=>a.type!=='money'||canMoney(a.to)||admin);
+ const list=R.list.filter(r=>admin||r.status==='active').map(r=>({...r,earned:R.awards.filter(a=>a.rid===r.id).length}));
+ const prog={};for(const r of list){if(r.trig.k==='chore')continue;prog[r.id]={};if(r.scope==='family')prog[r.id].family=progFor(r,'family');else S.members.filter(m=>elig(r,m.id)).forEach(m=>prog[r.id][m.id]=progFor(r,m.id))}
+ return{on:R.on,cfg:c,list:R.on||admin?list:[],awards:visAw,money,ledger:admin?R.ledger:R.ledger.filter(e=>me&&e.to===me.id),prog,budget:admin?{cents:R.budget,ahead:1800}:null}}
+function state(){return{...S,me:me?{id:me.id,name:me.name,role:me.role}:null,rewards:R.on||(me&&me.role==='admin')?payload():{on:false,cfg:R.cfg,list:[],awards:[],money:{},ledger:[],prog:{}},household:{...S.household,version:++seq}}}
+const err=(m,code=400)=>({__s:code,error:m});
+function action(a){const admin=me&&me.role==='admin';if(!me)return err('Enter your PIN first.',401);
+ const need=()=>{if(!admin)throw err('Only a parent can do that.',403)};const find=id=>R.awards.find(x=>x.id===id);const hist=(x,text)=>(x.hist=x.hist||[]).push({at:today,text,by:me.id});
+ try{switch(a.type){
+  case'rw_settings':need();if(a.key==='on')R.on=a.value;else if(a.key==='budget')R.budget=a.value;else R.cfg[a.key]=a.value;break;
+  case'rw_save':{need();const d=a.reward;const r={...d};delete r.dollars;if(a.id){const i=R.list.findIndex(x=>x.id===a.id);R.list[i]={...R.list[i],...r,id:a.id}}else R.list.push({...r,id:'r'+(++seq),status:'active'});break}
+  case'rw_status':need();R.list.find(x=>x.id===a.id).status=a.status;break;
+  case'rw_decide':{need();const x=find(a.id);if(x.to===me.id)throw err('You can’t approve your own reward.',403);if(x.status!=='pending')throw err('Already decided.',409);x.status=a.approve?'approved':'declined';hist(x,a.approve?'Approved':'Declined');if(a.approve&&x.type==='money')R.ledger.push(led(x.to,today,'award',x.cents,x.name,null,x.id));break}
+  case'rw_return':{need();const x=find(a.id);x.status='canceled';hist(x,'Chore returned for a redo');break}
+  case'rw_review':{need();const x=find(a.id);x.status='approved';hist(x,'Reviewed: kept');break}
+  case'rw_pay':{need();if(idem.has(a.idem))break;const bal=R.ledger.filter(e=>e.to===a.to).reduce((s,e)=>s+e.cents,0);if(a.cents>bal)throw err('That’s more than is owed.',409);idem.add(a.idem);R.ledger.push(led(a.to,a.date,'payment',-a.cents,'Payment'+(a.note?` · ${a.note}`:''),me.id));break}
+  case'rw_adjust':{need();if(idem.has(a.idem))break;idem.add(a.idem);R.ledger.push(led(a.to,a.date,a.kind,a.cents,(a.kind==='bonus'?'Bonus':'Correction')+` · ${a.note}`,me.id));if(a.award){const x=find(a.award);x.status='approved';hist(x,'Reviewed: correction recorded')}break}
+  case'rw_manual':{need();if(idem.has(a.idem))break;idem.add(a.idem);const id='m'+(++seq);const x={id,rid:null,to:a.to,name:a.type==='money'?'Bonus from '+me.name:a.name,type:a.type,emoji:a.type==='money'?'💵':({experience:'🎉',privilege:'⭐',item:'🎁',custom:'✨'})[a.type],cents:a.cents,earned:today,status:'approved',why:a.why||'Given by '+me.name,hist:[{at:today,text:'Given',by:me.id}]};R.awards.push(x);if(a.type==='money')R.ledger.push(led(a.to,today,'award',a.cents,x.name,me.id,id));break}
+  case'rw_fulfill':{need();const x=find(a.id);x.status='fulfilled';x.fulfilled=a.date;if(a.note)x.note=a.note;hist(x,'Received');break}
+  case'rw_plan':{need();const x=find(a.id);x.planned=a.date;if(a.note)x.note=a.note;hist(x,'Planned for '+a.date);break}
+  case'complete':{const o=S.occs.find(x=>x.id===a.id);if(!o||o.status!=='open')throw err('Already done.',409);if(me.id!==o.who&&!admin)throw err('Only '+(S.members.find(m=>m.id===o.who)||{}).name+' or a parent can do that.',403);
+   Object.assign(o,{status:'done',subs:o.subs.map(()=>1),doneDate:today,at:new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).toLowerCase(),by:me.id,onTime:true});
+   for(const r of R.list.filter(r=>r.status==='active'&&r.trig.k==='chore'&&r.trig.chore===o.cid&&elig(r,o.who)))if(!R.awards.some(x=>x.occ===o.id)){const x=aw('n'+(++seq),r.id,o.who,today,r.approval==='auto'?'approved':'pending','Finished '+r.name+' today',{occ:o.id});R.awards.push(x);if(x.status==='approved')R.ledger.push(led(o.who,today,'award',x.cents,x.name,null,x.id))}
+   return{completed:true,onTime:true}}
+  case'uncomplete':{const o=S.occs.find(x=>x.id===a.id);Object.assign(o,{status:'open',doneDate:null,at:null,by:null,onTime:null});R.awards.filter(x=>x.occ===o.id&&x.status==='pending').forEach(x=>{x.status='canceled';hist(x,'Chore reopened')});break}
+  case'claim':{const c=S.chores.find(x=>x.id===a.id);const r=R.list.find(r=>r.trig.chore===c.id&&r.status==='active');if(r&&!elig(r,me.id))throw err('This one is only for '+r.elig.ids.map(id=>S.members.find(m=>m.id===id).name).join(', ')+'.',403);
+   c.who=me.id;c.claimable=false;S.occs.push({id:'occ-car-'+(++seq),cid:c.id,orig:today,due:today,who:me.id,origWho:me.id,status:'open',subs:[],snap:null,at:null,doneDate:null,by:null,onTime:null,vol:true,returned:null,pending:null,hist:[],version:1});break}
+  default:throw err('This part of the app isn’t wired up in the preview. Rewards screens are.',400)}}
+ catch(e){if(e.__s)return e;throw e}return{ok:true}}
+const json=(o,code)=>Promise.resolve(new Response(JSON.stringify(o),{status:code||o.__s||200,headers:{'content-type':'application/json'}}));
+window.fetch=(url,opt={})=>{const p=String(url).replace(/^.*\/api\//,'');const body=opt.body?JSON.parse(opt.body):{};
+ if(p.startsWith('state'))return json(state());
+ if(p==='unlock'){const m=PINS[body.pin];if(!m)return json({error:'That PIN didn’t match. Try again.'},401);me=m;return json(state())}
+ if(p==='lock'){me=null;return json(state())}
+ if(p==='action'){const r=action(body);if(r.__s)return json({error:r.error},r.__s);return json({...state(),result:r})}
+ return json({error:'Not available in the preview.'},404)};
+})();

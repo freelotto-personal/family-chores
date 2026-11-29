@@ -1,7 +1,7 @@
 /* Homebase front end. Plain JavaScript, no build step.
    All data comes from the Worker (/api/*); every change goes through POST /api/action, which returns the fresh state.
    The server enforces every rule. The browser only hides buttons and gives friendly messages. */
-{
+/* Shared top-level scope: rewards.js (loaded after this file) uses these helpers. */
 /* ---------- helpers ---------- */
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const P={home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',trophy:'<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3.5 4M17 6h3a3 3 0 0 1-3.5 4M12 14v4M8 21h8M10 18h4"/>',more:'<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',unlock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>',bell:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',chev:'<path d="M9 6l6 6-6 6"/>',left:'<path d="M15 6l-6 6 6 6"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',swap:'<path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',move:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15h6M13 13l2 2-2 2"/>',trade:'<circle cx="8" cy="8" r="3"/><circle cx="16" cy="16" r="3"/><path d="M14 4h4a2 2 0 0 1 2 2v4M18 8l2 2 2-2M10 20H6a2 2 0 0 1-2-2v-4M6 16l-2-2-2 2"/>',plus:'<path d="M12 5v14M5 12h14"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',flame:'<path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 1.6 1 2.6 2 3C12 8 12 5 12 3z"/>',star:'<path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 17l-5.4 2.8 1.1-6.1-4.5-4.3 6.1-.8z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',chart:'<path d="M3 21h18M6 17v-6M11 17V5M16 17V9"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6 6 0 0 1 3.5 5.5"/>',pause:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M10 9v6M14 9v6"/>',print:'<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',alert:'<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/>',hand:'<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 10.5V4a1.5 1.5 0 0 1 3 0v7M14 10V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-1a5 5 0 0 1-4.2-2.3L3.6 13.6a1.6 1.6 0 0 1 2.6-1.9L8 14"/>',undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',sliders:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',excuse:'<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',redo:'<path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/>',person:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',phone:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',camera:'<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',archive:'<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>',
@@ -42,14 +42,14 @@ const plural=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
 
 /* ---------- data from the server ---------- */
 let TODAY=new Date().toISOString().slice(0,10),WS=monday(TODAY);
-let household={name:'',rules:{}},members=[],stats={},fam={streak:0,best:0,perfect:0},chores=[],vols=[],occs={},trades=[],notes=[],log=[],pauses=[];
+let household={name:'',rules:{}},members=[],stats={},fam={streak:0,best:0,perfect:0},chores=[],vols=[],occs={},trades=[],notes=[],log=[],pauses=[],rw=null;
 const ZERO={streak:0,best:0,perfect:0,total:0,ontime:100,hours:0,months:0,team:0,early:0};
 const state={boot:'loading',tab:'family',member:null,me:null,sheet:null,pin:null,toast:null,wk:0,filter:'all',admin:'overview',editor:null,achFor:null,report:0,online:navigator.onLine,rules:{},coolUntil:0,search:'',cat:'all',busy:false};
 function applyState(s){household=s.household;TODAY=s.household.today;WS=monday(TODAY);state.rules=s.household.rules;members=s.members;stats=s.stats||{};fam=s.fam||fam;
  chores=s.chores.filter(c=>c.kind==='recurring');vols=s.chores.filter(c=>c.kind==='oneoff').map(c=>({...c,date:c.rule.date,by:c.who,flex:true}));
  occs=Object.fromEntries(s.occs.map(o=>[o.id,o]));trades=s.trades;notes=s.notes;log=s.log;
  pauses=s.pauses.map(p=>({...p,scope:p.who?`${mem(p.who)?.name||'Someone'}’s chores`:'Whole family'}));
- state.me=s.me?s.me.id:null;state.boot='ready';if(state.member&&!mem(state.member))state.member=null;touch()}
+ rw=s.rewards||null;state.me=s.me?s.me.id:null;state.boot='ready';if(state.member&&!mem(state.member))state.member=null;touch()}
 const chore=id=>chores.find(c=>c.id===id)||vols.find(v=>v.id===id)||{name:'Chore',cat:'misc',min:0,subs:[],flex:true};
 const oc=o=>({...chore(o.cid),...(o.snap||{})});
 const mem=id=>members.find(m=>m.id===id);
@@ -102,6 +102,7 @@ function row(o,opt={}){const c=oc(o),m=memOr(o.who),done=o.status==='done',isLat
  if(o.vol)tags.push(`<span class="tag ok">Bonus</span>`);
  if(o.returned&&!done)tags.push(`<span class="tag late">Redo: ${esc(o.returned)}</span>`);
  if(chore(o.cid).flex===false&&!o.vol&&!done)tags.push(`<span class="tag">${icon('lock')}Fixed</span>`);
+ if(!done&&o.status==='open'){const rt=rwChoreTags(o);if(rt)tags.push(rt)}
  const meta=metaLine([opt.who?`${av(m)}${esc(m.name)}`:'',opt.date?rel(o.due):'',`${c.min} min`,n&&!done?`${d} of ${n} steps`:'',done&&o.at?`Completed ${doneWhen(o)}`:'']);
  return `<div tabindex="0" role="button" class="row ${done?'is-done':''} ${isLate?'is-late':''} ${['excused','superseded','canceled'].includes(o.status)?'is-muted':''} ${opt.next?'next':''}" data-a="open" data-id="${o.id}" style="--c:${m.color}">
  <button class="check" data-a="check" data-id="${o.id}" aria-label="${done?'Open':'Complete'} ${esc(c.name)}" ${!state.online&&!done?'disabled':''}>${done?icon('check'):''}</button>
@@ -147,6 +148,7 @@ function vFamily(){
  else html+=`<div class="card hero"><div class="herotop">${ring(T.length?td/T.length:1,132,14,'var(--ink)',`<div class="big">${T.length?pct(td,T.length):100}%</div><div class="sm">today</div>`)}</div>
  <div><p class="herotext"><b>${td} of ${T.length}</b> of today’s chores are done. ${onTrack===act.length?'Everyone is on track for a perfect week.':`<b>${onTrack} of ${act.length}</b> are still on track for a perfect week.`}</p>
  <div class="tiles"><div class="tile"><b>${W.length?pct(wd,W.length):0}%</b><span>This week</span></div><div class="tile"><b>${left}</b><span>Left today</span></div><div class="tile ${od.length?'warn':''}"><b>${od.length}</b><span>Overdue</span></div><div class="tile sun"><b>${fam.streak} wk${fam.streak===1?'':'s'}</b><span>Family streak</span></div></div></div></div>`;
+ html+=rwFamilyHome();
  html+=`<div class="sh"><h2>Everyone</h2><span class="meta">Tap a person to see their chores</span></div><div class="mgrid">`;
  act.forEach(m=>{const t=todayOf(m.id),w=weekOf(m.id),o=overdueOf(m.id),hs=stats[m.id]||ZERO;
   html+=`<button class="mcard" data-a="member" data-id="${m.id}" style="--c:${m.color}"><div class="mhead">${av(m,'lg')}<div><div class="mname">${esc(m.name)}</div><div class="mrole">${m.role==='admin'?'Parent':'Child'}</div></div></div>
@@ -156,7 +158,7 @@ function vFamily(){
  html+=`</div>`;
  const open=vols.filter(v=>!v.by&&v.claimable&&v.status==='active');
  html+=`<div class="sh"><h2>Up for grabs</h2>${admin?`<button class="btn sm" data-a="oneoff">${icon('plus')}Add one</button>`:'<span class="meta">Bonus chores anyone can claim</span>'}</div>`;
- html+=open.length?`<div class="list">${open.map(v=>`<div class="row" style="--c:var(--ink)"><span class="cico" style="--c:var(--sun)">${icon(v.cat)}</span><div class="rbody"><div class="rname">${esc(v.name)}</div><div class="rmeta">${v.min} min · ${DIFF[v.diff]}${v.date>TODAY?` · from ${rel(v.date)}`:''} · counts toward badges, never against a streak</div></div><button class="btn sm" data-a="claim" data-id="${v.id}">${icon('hand')}Claim</button></div>`).join('')}</div>`:`<div class="empty"><b>Nothing up for grabs</b>Parents can post bonus chores here.</div>`;
+ html+=open.length?`<div class="list">${open.map(v=>`<div class="row" style="--c:var(--ink)"><span class="cico" style="--c:var(--sun)">${icon(v.cat)}</span><div class="rbody"><div class="rname">${esc(v.name)}</div><div class="rmeta">${v.min} min · ${DIFF[v.diff]}${v.date>TODAY?` · from ${rel(v.date)}`:''} · counts toward badges, never against a streak${rwGrabTags(v)?`<div class="rmeta" style="margin-top:4px">${rwGrabTags(v)}</div>`:''}</div></div><button class="btn sm" data-a="claim" data-id="${v.id}">${icon('hand')}Claim</button></div>`).join('')}</div>`:`<div class="empty"><b>Nothing up for grabs</b>Parents can post bonus chores here.</div>`;
  return html}
 
 function vMember(id){const m=mem(id);if(!m)return vFamily();const t=todayOf(id),w=weekOf(id),hs=stats[id]||ZERO,od=overdueOf(id);
@@ -169,6 +171,7 @@ function vMember(id){const m=mem(id);if(!m)return vFamily();const t=todayOf(id),
  html+=`<div class="card phead" style="--c:${m.color}">${ring(t.total?t.done/t.total:1,92,10,m.color,canEdit?`<button class="avbtn" data-a="photo" data-id="${id}" aria-label="Change ${esc(m.name)}’s photo">${av(m,'xl')}<span class="cam">${icon('camera')}</span></button>`:av(m,'xl'))}<div><div style="font-size:19px;font-weight:800;letter-spacing:-.01em">${t.total-t.done?`${plural(t.total-t.done,'chore')} to go today`:t.total?'All done for today!':'No chores today'}${od.length?` · <b style="color:var(--late)">${od.length} late</b>`:''}</div><div class="mfoot" style="margin-top:8px"><span class="pill ${hs.streak?'':'mute'}">${icon('flame')}${hs.streak?`${hs.streak}-week streak`:'Start a streak this week'}</span>${hs.streak&&hs.streak>=hs.best?'<span class="tag sun">Personal best</span>':''}</div></div>
  <div class="pstats"><div class="tile"><b>${t.done}/${t.total}</b><span>Today</span></div><div class="tile"><b>${Math.round(w.pct*100)}%</b><span>This week</span></div><div class="tile"><b>${hs.best} wk</b><span>Best streak</span></div><div class="tile"><b>${hs.ontime}%</b><span>On time</span></div><div class="tile"><b>${leftMin(id)} min</b><span>Left</span></div></div></div>`;
  if(!canEdit)html+=`<div class="note">${icon('lock')}<div>${state.me?`You’re unlocked as <b>${esc(mem(state.me).name)}</b>. You can look, but only ${esc(m.name)} or a parent can check these off.`:`Anyone can look. To check off a chore, tap it and enter ${esc(m.name)}’s PIN.`}</div></div>`;
+ html+=rwMemberStrip(id);
  html+=`<div class="two"><div>`;
  if(next)html+=`<div class="sh" style="margin-bottom:6px"><h2>Up next</h2></div>${row(next,{next:true,date:next.due!==TODAY})}`;
  const odRest=od.filter(o=>o!==next);if(odRest.length)html+=`<div class="grouphead late">${icon('alert')}Also overdue <span class="count">${odRest.length}</span></div><div class="list">${odRest.map(o=>row(o,{date:true})).join('')}</div>`;
@@ -201,17 +204,19 @@ function vSchedule(){const ws=add(TODAY,state.wk*7); /* rolling 7 days starting 
  return html+`<p class="small" style="margin-top:16px">To move a chore, tap it and choose <b>Move</b>.${state.wk>=1?' Chores are scheduled two weeks ahead.':''}</p>`}
 
 const BADGES=[{k:'first',name:'First chore',ic:'check',t:s=>[s.total,1]},{k:'c25',name:'25 chores',ic:'check',t:s=>[s.total,25]},{k:'c50',name:'50 chores',ic:'check',t:s=>[s.total,50]},{k:'c100',name:'100 chores',ic:'star',t:s=>[s.total,100]},{k:'c250',name:'250 chores',ic:'star',t:s=>[s.total,250]},{k:'c500',name:'500 chores',ic:'trophy',t:s=>[s.total,500]},{k:'pw',name:'First perfect week',ic:'star',t:s=>[s.perfect,1]},{k:'s4',name:'4-week streak',ic:'flame',t:s=>[s.best,4]},{k:'s8',name:'8-week streak',ic:'flame',t:s=>[s.best,8]},{k:'s12',name:'12-week streak',ic:'flame',t:s=>[s.best,12]},{k:'pm',name:'Perfect month',ic:'cal',t:s=>[s.months,1]},{k:'team',name:'Team player',ic:'hand',d:'Trades or bonus chores',t:s=>[s.team,5]},{k:'early',name:'Early bird',ic:'sun',d:'Done a day early',t:s=>[s.early,10]}];
-const badgesFor=id=>BADGES.map(b=>{const[v,n]=b.t(stats[id]||ZERO);return{...b,v:Math.min(v,n),n,on:v>=n,c:memOr(id).color}});
-const badgeCard=b=>`<div class="badge ${b.on?'on':''}" style="--c:${b.c}"><span class="medal">${icon(b.ic)}</span><b>${b.name}</b>${b.on?`<small>Earned</small>`:`${bar(b.v/b.n)}<small>${b.v} of ${b.n}${b.d?` · ${b.d}`:''}</small>`}</div>`;
+const badgesFor=id=>BADGES.map(b=>{const[v,n]=b.t(stats[id]||ZERO);const r=rewardFor(b);return{...b,rw:r&&eligible(r,id)?r:null,v:Math.min(v,n),n,on:v>=n,c:memOr(id).color}});
+const badgeCard=b=>`<div class="badge ${b.on?'on':''}" style="--c:${b.c}"><span class="medal">${icon(b.ic)}</span><b>${b.name}</b>${b.rw?`<span class="tag rw">${rwEmoji(b.rw)} ${rwPrize(b.rw)}</span>`:''}${b.on?`<small>Earned</small>`:`${bar(b.v/b.n)}<small>${b.v} of ${b.n}${b.d?` · ${b.d}`:''}</small>`}</div>`;
 function vAch(){const act=active();const id=mem(state.achFor)?state.achFor:state.me||act[0]?.id;if(!id)return head('Achievements','');
  const hs=stats[id]||ZERO;const tot=act.reduce((s,x)=>s+(stats[x.id]||ZERO).total,0),hrs=act.reduce((s,x)=>s+(stats[x.id]||ZERO).hours,0);
  let html=head('Achievements','Celebrating progress, never ranking people.');
  html+=`<div class="card fhero"><span class="flame">${icon('flame')}</span><div><h2>${fam.streak}-week family streak</h2><div class="sub statlines">Longest: ${plural(fam.best,'week')}<br>${plural(fam.perfect,'perfect family week')}<br>${plural(tot,'chore').replace(/^\d+/,tot.toLocaleString())} and ${plural(hrs,'hour')} together</div>
  <div class="wkstat">${act.map(x=>{const s=weekOf(x.id).status;return `<span>${av(x)}${esc(x.name)}: ${s==='track'?'on track':s==='missed'?'not this week':'no chores'}</span>`}).join('')}</div></div></div>`;
+ html+=`<div class="rw-famsec">${rwAchFamily()}</div>`;
  html+=`<div class="sh"><h2>Family milestones</h2></div><div class="badges">${[[100,'100 chores together','check',tot],[1000,'1,000 chores together','trophy',tot],[100,'100 hours of help','clock',hrs],[1,'First perfect family week','star',fam.perfect],[12,'12 perfect family weeks','flame',fam.perfect]].map(([n,name,ic,v])=>badgeCard({name,ic,v:Math.min(v,n),n,on:v>=n,c:'var(--ink)'})).join('')}</div>`;
  html+=`<div class="sh"><h2>Personal</h2></div><div class="chips">${act.map(x=>`<button class="chip ${x.id===id?'on':''}" data-a="ach" data-id="${x.id}">${av(x)}${esc(x.name)}</button>`).join('')}</div>`;
  html+=`<div class="tiles" style="margin:12px 0 16px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"><div class="tile sun"><b>${hs.streak} wk</b><span>Current streak</span></div><div class="tile"><b>${hs.best} wk</b><span>Longest streak</span></div><div class="tile"><b>${hs.perfect}</b><span>Perfect weeks</span></div><div class="tile"><b>${hs.total}</b><span>Chores done</span></div><div class="tile"><b>${hs.ontime}%</b><span>On time</span></div><div class="tile"><b>${hs.hours} h</b><span>Time contributed</span></div></div>`;
- return html+`<div class="badges">${badgesFor(id).map(badgeCard).join('')}</div>`}
+ html+=rwAchPerson(id);
+ return html+`${rwOn()?`<div class="sh"><h2>Badges</h2></div>`:''}<div class="badges">${badgesFor(id).map(badgeCard).join('')}</div>`}
 
 function vMore(){const me=state.me&&mem(state.me);const item=(a,ic,t,s)=>`<button class="mi" ${a}><span class="ic">${icon(ic)}</span><span>${t}<small>${s}</small></span>${icon('chev','chev')}</button>`;
  const th=document.documentElement.dataset.theme;
@@ -228,7 +233,7 @@ function vMore(){const me=state.me&&mem(state.me);const item=(a,ic,t,s)=>`<butto
  </div><p class="sample">${esc(household.name)} · ${household.personal?'Personal device':'Shared device'} · times in ${esc(household.tz||'')}</p>`}
 
 let notesTimer;
-function vNotes(){const L=myNotes();const ic={trade:'trade',done:'check',late:'clock',badge:'star',redo:'redo',info:'bell'};
+function vNotes(){const L=myNotes();const ic={trade:'trade',done:'check',late:'clock',badge:'star',reward:'gift',redo:'redo',info:'bell'};
  if(state.me&&L.some(n=>n.unread)){clearTimeout(notesTimer);notesTimer=setTimeout(()=>{api('action',{type:'notes_read'},{quiet:true}).catch(()=>{})},1500)}
  return head('Notifications',state.me?`For ${esc(mem(state.me).name)}`:'Everyone’s, while the app is locked')+(L.length?L.map(n=>{const t=n.trade&&trades.find(x=>x.id===n.trade);const forAdmins=n.to==='admins';
   return `<div class="notif ${n.unread&&state.me?'unread':''}"><span class="ic">${icon(ic[n.kind]||'bell')}</span><div style="flex:1"><div>${n.text}</div><small>${forAdmins?'Parents':esc(memOr(n.to).name)} · ${esc(n.when)}</small>${t&&t.status==='requested'&&!forAdmins?`<div class="acts2"><button class="btn sm pri" data-a="tradeok" data-id="${t.id}">Accept trade</button><button class="btn sm" data-a="tradeno" data-id="${t.id}">Decline</button></div>`:t&&t.status==='accepted'&&forAdmins?`<div class="acts2"><button class="btn sm pri" data-a="tapprove" data-id="${t.id}">Approve</button><button class="btn sm" data-a="tdeny" data-id="${t.id}">Don’t approve</button></div>`:t?`<div class="acts2"><span class="tag ${t.status==='applied'?'ok':''}">${{applied:'Done',declined:'Declined',expired:'Canceled',accepted:'Waiting for a parent',requested:'Waiting'}[t.status]}</span></div>`:''}</div></div>`}).join(''):`<div class="empty"><b>All caught up</b>Trade requests and notes from parents show up here.</div>`)}
@@ -265,7 +270,7 @@ function vPrint(){const days=[...Array(7)].map((_,i)=>add(WS,i));
 function vAdmin(){const me=state.me&&mem(state.me);
  if(!me||me.role!=='admin')return head('Admin','')+`<div class="empty" style="padding:40px 20px"><b>Parents only</b><p>Unlock with a parent’s PIN to manage chores, people and settings.</p><button class="btn pri" data-a="admin">${icon('unlock')}Unlock as a parent</button></div>`;
  if(state.editor)return vEditor();
- const tabs=[['overview','Overview'],['members','Members'],['chores','Chores'],['pauses','Pauses'],['settings','Settings'],['activity','Activity']];
+ const tabs=[['overview','Overview'],['members','Members'],['chores','Chores'],['rewards','Rewards'],['pauses','Pauses'],['settings','Settings'],['activity','Activity']];
  let html=head('Admin',`Signed in as ${esc(me.name)}`)+`<div class="chips">${tabs.map(([k,l])=>`<button class="chip ${state.admin===k?'on':''}" data-a="atab" data-id="${k}">${l}</button>`).join('')}</div><div style="margin-top:14px">`;
  const s=state.admin;
  if(s==='overview'){const T=all().filter(o=>o.due===TODAY&&live(o)),od=all().filter(late),pend=trades.filter(t=>t.status==='accepted');
@@ -286,6 +291,7 @@ function vAdmin(){const me=state.me&&mem(state.me);
   <div><div class="sh" style="margin-top:0"><h2>Household</h2></div><div class="card"><div class="field"><label for="hn">Household name</label><input id="hn" value="${esc(household.name)}"></div><div class="field"><label>Timezone</label><input value="${esc(household.tz)}" disabled></div>
   <div class="field"><label>Lock a shared device after</label><div class="seg">${[2,5,10,30].map(n=>`<button class="${R.timeout===n?'on':''}" data-a="timeout" data-id="${n}">${n} min</button>`).join('')}</div><span class="small">Personal phones stay unlocked for 2 hours.</span></div><div class="small">PINs are ${R.pinLength} digits.</div></div>
   <div class="sh"><h2>Email</h2></div><div class="card"><p class="small" style="margin:0">Email reminders and reports are coming in a later update. In-app notifications work now.</p></div></div></div>`}
+ if(s==='rewards')html+=rwAdmin();
  if(s==='activity')html+=`<div class="card feed" style="padding:4px 16px">${feed(log)||'<div class="small">Nothing yet.</div>'}</div>`;
  return html+'</div>'}
 const feed=L=>L.map(e=>{const m=memOr(e.who);return `<div>${av(m,'sm')}<span><b>${esc(m.name)}</b> ${e.text}<small>${esc(e.when)}</small></span></div>`}).join('');
@@ -314,6 +320,7 @@ function draftLoad(){const e=state.editor,d=e.draft,r=weeklyLoad(e.id);if(d.who&
 function sChore(){const o=occs[state.sheet.id];if(!o)return'<p>This chore is gone. It may have been changed.</p>';const c=oc(o),m=memOr(o.who),mode=state.sheet.mode||'detail';const done=o.status==='done';
  const n=o.subs.length,dn=o.subs.filter(Boolean).length;const me=state.me&&mem(state.me);const admin=me&&me.role==='admin';const stepNames=c.subs||[];
  let h=`<div class="shead" style="--c:${m.color}"><span class="cico">${icon(c.cat)}</span><div><h3>${esc(c.name)}</h3><div class="smeta">${esc(m.name)} · ${rel(o.due)} · ${c.min} min · ${DIFF[c.diff]||''}</div></div><button class="iconbtn x" data-a="close" aria-label="Close">${icon('x')}</button></div>`;
+ if(mode==='detail')h+=rwChoreDetail(o);
  if(mode==='move'){const why=moveBlock(o);const end=state.rules.crossWeek?add(TODAY,13):add(monday(o.orig),6);const days=[];for(let d=TODAY;d<=end;d=add(d,1))days.push(d);
   h+=`<h3 style="margin:0">Move to which day?</h3><p class="small">${state.rules.crossWeek?'':'Only days left in this chore’s week are shown, so moving it can’t affect a streak. '}Minutes are ${esc(m.name)}’s load that day.</p>`;
   h+=why?`<div class="note">${icon('lock')}<div>${why}</div></div>`:days.length?`<div class="days" style="--c:${m.color}">${days.map(d=>`<button class="day ${d===o.due?'on':''}" data-a="domove" data-d="${d}" ${d===o.due?'disabled':''}>${d===TODAY?'Today':DS[dow(d)]}<small>${md(d)} · ${all().filter(x=>x.who===o.who&&x.due===d&&live(x)).reduce((s,x)=>s+minOf(x),0)}m</small></button>`).join('')}</div>`:'<div class="empty"><b>No days left this week</b></div>';
@@ -387,7 +394,7 @@ function render(){
  app.innerHTML=`<div class="app"><nav class="nav" aria-label="Main"><div class="brand"><span class="logo"><img src="/icons/icon-192.png" alt=""></span>Homebase</div>${navBtn('family','home','Family')}${navBtn('mine','check','My Chores')}${navBtn('schedule','cal','Schedule')}${navBtn('achievements','trophy','Achievements')}${navBtn('more','more','More',hasDot)}<div class="navfoot">${esc(household.name)}</div></nav><main id="main">${v}</main></div>`;
  renderLayer();fixSeps()}
 function renderLayer(){let h='';const s=state.sheet;
- if(s){const body=s.type==='chore'?sChore():s.type==='member'?sMemberEdit():s.type==='templates'?sTemplates():s.type==='install'?sInstall():s.type==='pause'?sPause():s.type==='oneoff'?sOneOff():s.type==='photo'?sPhoto():'';h+=`<div class="scrim ${s.enter?'enter':''}" data-a="scrim"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div></div>`;s.enter=false}
+ if(s){const body=s.type==='chore'?sChore():s.type==='member'?sMemberEdit():s.type==='templates'?sTemplates():s.type==='install'?sInstall():s.type==='pause'?sPause():s.type==='oneoff'?sOneOff():s.type==='photo'?sPhoto():rwSheet(s);h+=`<div class="scrim ${s.enter?'enter':''}" data-a="scrim"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div></div>`;s.enter=false}
  if(state.pin){h+=`<div class="scrim ${state.pin.enter?'enter':''}" data-a="scrim" style="z-index:70"><div class="sheet" role="dialog" aria-modal="true" aria-label="Enter PIN" style="max-width:420px">${sPin()}</div></div>`;state.pin.enter=false;state.pin.shake=false}
  if(state.toast)h+=`<div class="toast" role="status"><span>${state.toast.msg}</span>${state.toast.undo?`<button data-a="undo">Undo</button>`:''}</div>`;
  layer.innerHTML=h;fixSeps()}
@@ -532,6 +539,5 @@ setInterval(()=>{if(document.visibilityState==='visible'&&idle())refresh(true)},
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&idle())refresh(true)});
 try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch{}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
-api('state').then(()=>render()).catch(e=>{app.innerHTML=`<div class="boot"><div class="bootcard"><h1>Can’t reach Homebase</h1><p>${esc(e.message)}</p><button class="btn pri big" onclick="location.reload()">Try again</button></div></div>`});
+addEventListener('DOMContentLoaded',()=>api('state').then(()=>render()).catch(e=>{app.innerHTML=`<div class="boot"><div class="bootcard"><h1>Can’t reach Homebase</h1><p>${esc(e.message)}</p><button class="btn pri big" onclick="location.reload()">Try again</button></div></div>`}));
 render();
-}
