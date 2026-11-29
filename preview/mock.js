@@ -40,7 +40,7 @@ R.awards=[
  aw('a3','r1',ella.id,'2026-11-23','approved','Perfect week of Nov 16'),
  aw('a4','r1',vince.id,'2026-11-23','approved','Perfect week of Nov 16'),
  aw('a7','r4',vivi.id,'2026-11-28','pending','Finished Wash the car on Sat, Nov 28',{occ:'occ-car-1'}),
- aw('a8','r6',ella.id,'2026-11-03','approved','Perfect month: October',{planned:'2026-12-05'}),
+ aw('a8','r6',ella.id,'2026-11-03','approved','Perfect month: October'),
  aw('a9','r7','family','2026-11-03','fulfilled','4 perfect family weeks in a row, Oct 6 to Nov 2',{fulfilled:'2026-11-08',note:'Dairy Queen after church'}),
  aw('a10','r1',ella.id,'2026-11-09','review','Perfect week of Nov 2',{flag:'A chore from the week of Nov 2 was reopened, so that week is no longer perfect.'}),
 ];
@@ -101,7 +101,8 @@ function action(a){const admin=me&&me.role==='admin';if(!me)return err('Enter yo
   case'rw_pay':{need();if(idem.has(a.idem))break;const bal=R.ledger.filter(e=>e.to===a.to).reduce((s,e)=>s+e.cents,0);if(a.cents>bal)throw err('That’s more than is owed.',409);idem.add(a.idem);R.ledger.push(led(a.to,a.date,'payment',-a.cents,'Payment'+(a.note?` · ${a.note}`:''),me.id));break}
   case'rw_adjust':{need();if(idem.has(a.idem))break;idem.add(a.idem);R.ledger.push(led(a.to,a.date,a.kind,a.cents,(a.kind==='bonus'?'Bonus':'Correction')+` · ${a.note}`,me.id));if(a.award){const x=find(a.award);x.status='reversed';hist(x,'Taken back with a correction')}break}
   case'rw_manual':{need();if(idem.has(a.idem))break;idem.add(a.idem);const id='m'+(++seq);const x={id,rid:null,to:a.to,name:a.type==='money'?'Bonus from '+me.name:a.name,type:a.type,emoji:a.type==='money'?'💵':({experience:'🎉',privilege:'⭐',item:'🎁',custom:'✨'})[a.type],cents:a.cents,earned:today,status:'approved',why:a.why||'Given by '+me.name,hist:[{at:today,text:'Given',by:me.id}]};R.awards.push(x);if(a.type==='money')R.ledger.push(led(a.to,today,'award',a.cents,x.name,me.id,id));break}
-  case'rw_fulfill':{need();const x=find(a.id);x.status='fulfilled';x.fulfilled=a.date;if(a.note)x.note=a.note;hist(x,'Received');break}
+  case'rw_request':{const x=find(a.id);if(x.to!==me.id&&!admin)throw err('Only '+(S.members.find(q=>q.id===x.to)||{}).name+' can use this one.',403);if(x.status!=='approved'||x.requested)break;x.requested=today;hist(x,'Asked to use it');break}
+  case'rw_fulfill':{need();const x=find(a.id);x.status='fulfilled';x.requested=null;x.fulfilled=a.date;if(a.note)x.note=a.note;hist(x,'Received');break}
   case'rw_plan':{need();const x=find(a.id);x.planned=a.date;if(a.note)x.note=a.note;hist(x,'Planned for '+a.date);break}
   case'complete':{const o=S.occs.find(x=>x.id===a.id);if(!o||o.status!=='open')throw err('Already done.',409);if(me.id!==o.who&&!admin)throw err('Only '+(S.members.find(m=>m.id===o.who)||{}).name+' or a parent can do that.',403);
    Object.assign(o,{status:'done',subs:o.subs.map(()=>1),doneDate:today,at:new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).toLowerCase(),by:me.id,onTime:true});
