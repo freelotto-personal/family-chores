@@ -489,3 +489,4 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:3px solid c
  .print table{width:100%!important;table-layout:fixed;border-collapse:collapse;font-size:10.5px}.print th:first-child{width:11%}.print td{height:1.05in}.print tr{break-inside:avoid}
 }
 .print table{border-right:1px solid #ddd}
+.row.rev .btn{flex:none}@media(max-width:420px){.row.rev .btn{padding:0 10px}}
