@@ -265,6 +265,8 @@ function vReport(){const r=state.report;const ws=add(WS,r*7);const per=weekSumma
  <div><div class="sh"><h2>Completion, last 8 weeks</h2></div><div class="card"><div class="trend">${trend.map((t,i)=>`<div class="${i===7?'cur':''}"><span>${t.v===null?'–':t.v+'%'}</span><i style="height:${t.v||0}%"></i>${i===7?'Now':md(t.w).replace(' ',' ')}</div>`).join('')}</div></div></div></div>`;
  return html}
 
+const wlNames=l=>l.length<3?l.map(m=>m.name).join(' and '):l.slice(0,-1).map(m=>m.name).join(', ')+' and '+l[l.length-1].name;
+const wlSay=(act,l,w)=>!l.length?'':esc(l.length===act.length?`Everyone is ${w} target. `:`${wlNames(l)} ${l.length===1?'is':'are'} ${w} target. `);
 function vWorkload(){const adminView=state.me&&isAdmin(state.me);const load=weeklyLoad();const act=active();const mx=Math.max(30,...act.map(m=>Math.max(load[m.id],m.target)))*1.12;
  let html=head('Workload balance','Weekly minutes per person. Informational only: nothing is ever assigned automatically.','tab" data-t="more');
  html+=act.length?`<div class="card"><div class="wl">${act.map(m=>{const w=weekOf(m.id),L=chores.filter(c=>c.who===m.id&&c.status==='active');const dc={easy:0,medium:0,hard:0};L.forEach(c=>dc[c.diff]+=perWeek(c.rule));
@@ -272,8 +274,8 @@ function vWorkload(){const adminView=state.me&&isAdmin(state.me);const load=week
   <div><div class="wlbar"><i class="all" style="width:${load[m.id]/mx*100}%"></i><i class="done" style="width:${w.dmin/mx*100}%"></i>${m.target?`<span class="tgt" style="left:${m.target/mx*100}%" title="Target ${m.target} min"></span>`:''}</div><div class="diffs">${['easy','medium','hard'].filter(k=>dc[k]).map(k=>`<span class="tag">${Math.round(dc[k])} ${k}</span>`).join('')}<span class="tag">${Math.round(load[m.id]/7)} min/day</span></div></div>
   <div class="wlnum"><b>${load[m.id]} min</b>${m.target?`${pct(load[m.id],m.target)}% of ${m.target}`:'no target'}</div></div>`}).join('')}</div>
  <div class="legend"><span><i style="opacity:1"></i>Done this week</span><span><i style="opacity:.35"></i>Scheduled per week</span><span><i style="width:3px;height:14px"></i>Target</span></div></div>`:'';
- const list=chores.filter(c=>c.status==='active');
- html+=`<div class="sh"><h2>Assignments</h2><span class="meta">${adminView?'Change an owner and watch the bars move':'Parents can reassign chores here'}</span></div>${list.length?`<div class="card" style="padding:6px 10px"><table><thead><tr><th>Chore</th><th>Schedule</th><th class="n">Min/wk</th><th>Owner</th></tr></thead><tbody>${list.map(c=>`<tr><td><b>${esc(c.name)}</b><div class="small">${DIFF[c.diff]} · ${c.min} min</div></td><td class="small">${ruleText(c.rule)}</td><td class="n">${Math.round(c.min*perWeek(c.rule))}</td><td>${adminView?`<select data-reassign="${c.id}" aria-label="Owner of ${esc(c.name)}">${act.map(m=>`<option value="${m.id}" ${c.who===m.id?'selected':''}>${esc(m.name)}</option>`).join('')}</select>`:`<span class="who-cell">${av(memOr(c.who),'sm')}${esc(memOr(c.who).name)}</span>`}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><b>No chores yet</b></div>'}`;
+ const over=act.filter(m=>m.target&&load[m.id]>m.target*1.15),under=act.filter(m=>m.target&&load[m.id]<m.target*0.85);
+ if(adminView&&chores.some(c=>c.status==='active'))html+=`<div class="card wl-cta"><div class="wl-ic">${icon('cal')}</div><div><b>Rebalance on the schedule board</b><p class="small">${wlSay(act,over,'over')}${wlSay(act,under,'under')}Change who does each chore and which days, see everyone’s minutes update, then save once.</p><button class="btn pri" data-a="board">Open the schedule board</button></div></div>`;
  return html}
 
 /* Printable weekly chart. Phones and installed apps get a PDF (share sheet: Print or Save to Files);

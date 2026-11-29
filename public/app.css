@@ -521,3 +521,5 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:3px solid c
 .imp-l em{font-style:normal;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}.imp-l em small{color:var(--muted);font-weight:600}.imp-l em.over{color:var(--late)}
 .imp-bar .seg button{padding:8px 10px;font-size:13px}
 .toggle select{width:auto;min-height:38px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;padding:4px 8px}
+.wl-cta{display:flex;gap:14px;align-items:flex-start;margin-top:12px}.wl-cta .wl-ic{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--soft,rgba(0,0,0,.05))}
+.wl-cta p{margin:4px 0 12px;line-height:1.45}
