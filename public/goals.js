@@ -92,7 +92,7 @@ function sGoalWiz(){const s=state.sheet,d=s.d,m=mem(d.who),adm=state.me&&isAdmin
   ${K.q?`<div class="field"><input data-gw="what" value="${esc(d.what||'')}" maxlength="30" placeholder="${esc(K.ph||'')}" style="font-size:18px" autofocus></div>`:''}
   <div class="gprev"><span class="gemo lg">${esc(d.emoji)}</span><b data-gwname>${esc(d.name)}</b></div><div class="small" style="margin-bottom:6px">Pick an emoji</div>${emojiGroups(d.emoji,'gwemo',d.kind)}${nav(!K.q||String(d.what||'').trim())}`;
  if(s.step===3){const labels=['A little','Some','A lot'];return top+`<h2 class="gw-q">How much each week?</h2>
-  <div class="gpre">${K.pre.map((n,i)=>`<button class="gkind ${+d.target===n?'on':''}" data-a="gwpre" data-id="${n}"><b>${labels[i]}</b><span class="small">${gAmt(d,n)}</span></button>`).join('')}</div>
+  <div class="gpre">${(d.unit===K.unit?K.pre:{min:[60,120,180],session:[2,3,5],page:[50,100,200]}[d.unit]).map((n,i)=>`<button class="gkind ${+d.target===n?'on':''}" data-a="gwpre" data-id="${n}"><b>${labels[i]}</b><span class="small">${gAmt(d,n)}</span></button>`).join('')}</div>
   <div class="glogrow" style="margin-top:12px"><div class="field" style="max-width:120px"><label for="gw-t">Or exactly</label><input id="gw-t" type="number" inputmode="numeric" min="1" data-gw="target" value="${d.target||''}"></div>
   <div class="field"><label>Count it in</label><div class="seg"><button class="${d.unit==='min'?'on':''}" data-a="gwunit" data-id="min">Minutes</button><button class="${d.unit==='session'?'on':''}" data-a="gwunit" data-id="session">Sessions</button></div></div></div>
   ${d.unit==='session'?`<div class="field"><label>A session is at least</label><div class="chips">${[10,15,20,30,45,60].map(n=>`<button class="chip ${+d.smin===n?'on':''}" data-a="gwsmin" data-id="${n}">${n} min</button>`).join('')}<button class="chip ${!d.smin?'on':''}" data-a="gwsmin" data-id="0">Any</button></div></div>`:''}
@@ -107,7 +107,7 @@ Object.assign(A,{
  gwkind:d=>{const s=state.sheet,K=GKINDS.find(x=>x.k===d.id);Object.assign(s.d,{kind:K.k,emoji:K.e,unit:K.unit,target:K.pre[1],smin:K.smin||0,ask:K.ask,what:'',name:K.name('')});s.step=2;renderLayer()},
  gwemo:d=>{state.sheet.d.emoji=d.id;renderLayer()},
  gwpre:d=>{state.sheet.d.target=+d.id;renderLayer()},
- gwunit:d=>{const x=state.sheet.d;x.unit=d.id;x.target=d.id==='min'?60:2;x.smin=d.id==='session'?(x.smin||20):0;renderLayer()},
+ gwunit:d=>{const x=state.sheet.d;x.unit=d.id;const K=GKINDS.find(k=>k.k===x.kind);x.target=K&&K.unit===d.id?K.pre[1]:d.id==='min'?120:3;x.smin=d.id==='session'?(x.smin||20):0;renderLayer()},
  gwsmin:d=>{state.sheet.d.smin=+d.id;renderLayer()},
  gwnext:()=>{state.sheet.step++;renderLayer()},
  gwback:()=>{state.sheet.step--;renderLayer()},
