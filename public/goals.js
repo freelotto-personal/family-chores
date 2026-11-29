@@ -38,17 +38,18 @@ const gLogs=g=>GLOGS.filter(l=>l.gid===g.id);
 const gTotal=g=>gLogs(g).reduce((t,l)=>t+l.amt,0);
 const gLast=g=>gLogs(g).map(l=>l.date).sort().at(-1)||null;
 /* a goal nobody has logged for 2 weeks has probably quietly stalled */
-const gStale=g=>g.status==='active'&&g.created<=add(TODAY,-14)&&(!gLast(g)||gLast(g)<=add(TODAY,-14));
+const gStale=g=>g.status==='active'&&g.created<=add(TODAY,-14)&&!(g.pauses||[]).some(p=>p.to>=add(TODAY,-14))&&(!gLast(g)||gLast(g)<=add(TODAY,-14));
 function gBest(g){let best=0,run=0;for(let ws=monday(g.created||TODAY);ws<=monday(TODAY);ws=add(ws,7)){if(gPausedIn(g,ws))continue;if(gWeek(g,ws)>=g.target){run++;best=Math.max(best,run)}else if(ws<monday(TODAY))run=0}return best}
 const gLifetime=g=>{const t=gTotal(g);return g.unit==='min'?`${t.toLocaleString()} minutes${t>=60?` (${Math.round(t/60*10)/10} hours)`:''}`:gAmt(g,t)};
 const gSince=g=>md(g.created).replace(/^\w+, /,'');
 
 /* ---------- parents' Overview: a light weekly check-in, never a ranking ---------- */
-function goalsOverview(){if(!GOALS)return'';const kids=active().filter(m=>goalsOf(m.id).some(g=>g.status==='active'));if(!kids.length)return'';
+function goalsOverview(){if(!GOALS)return'';const live=g=>g.status==='active'||g.status==='paused';const kids=active().filter(m=>goalsOf(m.id).some(live));if(!kids.length)return'';
  const stale=GOALS.filter(gStale);
- return `<div class="sh"><h2>Goals this week</h2><span class="meta">Tap one to see notes</span></div><div class="card gov">${kids.map(m=>`<div class="gov-k"><span class="who-cell">${av(m,'sm')}<b>${esc(m.name)}</b></span>${goalsOf(m.id).filter(g=>g.status==='active').map(g=>{const d=gWeek(g,monday(TODAY));
-  return `<button class="gov-g" data-a="goalopen" data-id="${g.id}"><span>${esc(g.emoji)} ${esc(g.name)}</span><span class="gov-bar"><i style="width:${Math.min(100,d/g.target*100)}%;background:${m.color}"></i></span><em>${d}/${g.target}${GUNIT[g.unit].short==='min'?' min':''}</em></button>`}).join('')}</div>`).join('')}
- ${stale.map(g=>`<div class="gov-stale">${icon('alert')}<span><b>${esc(memOr(g.who).name)}</b> hasn’t logged <b>${esc(g.name)}</b> in ${gLast(g)?`over 2 weeks`:'the 2 weeks since it started'}. Pause it for now, or check in?</span><button class="btn sm" data-a="goalpause" data-id="${g.id}">Pause</button></div>`).join('')}</div>`}
+ const row=(g,m)=>{if(gPaused(g))return `<div class="gov-g gov-p"><span>${esc(g.emoji)} ${esc(g.name)}</span><span class="small">⏸ Paused${g.until?` until ${md(g.until).replace(/^\w+, /,'')}`:''}</span><button class="btn sm" data-a="goalresume" data-id="${g.id}">Resume</button></div>`;
+  const d=gWeek(g,monday(TODAY));return `<button class="gov-g" data-a="goalopen" data-id="${g.id}"><span>${esc(g.emoji)} ${esc(g.name)}</span><span class="gov-bar"><i style="width:${Math.min(100,d/g.target*100)}%;background:${m.color}"></i></span><em>${d}/${g.target}${GUNIT[g.unit].short==='min'?' min':''}</em></button>`};
+ return `<div class="sh"><h2>Goals this week</h2><span class="meta">Tap one to see notes</span></div><div class="card gov">${kids.map(m=>`<div class="gov-k" style="--c:${m.color}"><span class="who-cell">${av(m,'sm')}<b>${esc(m.name)}</b></span>${goalsOf(m.id).filter(g=>g.status==='active').map(g=>row(g,m)).join('')}${goalsOf(m.id).filter(gPaused).map(g=>row(g,m)).join('')}
+  ${stale.filter(g=>g.who===m.id).map(g=>`<div class="gov-stale">${icon('alert')}<span>Nothing logged for <b>${esc(g.name)}</b> in over 2 weeks. Pause it for now, or check in?</span><button class="btn sm" data-a="goalpause" data-id="${g.id}">Pause</button></div>`).join('')}</div>`).join('')}</div>`}
 
 /* ---------- on a person's page (My Chores, or a parent looking at a kid) ---------- */
 function goalsSection(id){if(!GOALS)return'';const m=mem(id),me=state.me,adm=me&&isAdmin(me),self=me===id,L=goalsOf(id);

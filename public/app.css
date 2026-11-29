@@ -581,3 +581,9 @@ textarea[data-gw]{width:100%;font:inherit;font-size:16px;border:1px solid var(--
 .gweeks{overflow-x:auto}
 .gjournal{display:flex;flex-direction:column;gap:10px;padding:14px}.gjournal>div{display:flex;flex-direction:column}.gjournal small{color:var(--muted);font-size:12px}.gjournal span{font-style:italic}
 .gpast{margin-top:12px}.gpast summary{cursor:pointer;font-weight:700}
+.gov{gap:0;padding:4px 14px}
+.gov-k{padding:14px 0 14px 12px;border-left:4px solid var(--c);margin:10px 0}.gov-k+.gov-k{border-top:0}
+.gov-k:not(:last-child){margin-bottom:6px;position:relative}.gov-k:not(:last-child)::after{content:"";position:absolute;left:-16px;right:0;bottom:-8px;height:1px;background:var(--line)}
+.gov-k .who-cell{margin-bottom:4px}
+.gov-p{cursor:default}.gov-p .small{color:var(--muted)}
+.gov-k .gov-stale{margin-top:6px}
