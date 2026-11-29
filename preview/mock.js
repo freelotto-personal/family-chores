@@ -96,7 +96,7 @@ function action(a){const admin=me&&me.role==='admin';if(!me)return err('Enter yo
   case'rw_settings':need();if(a.key==='on')R.on=a.value;else if(a.key==='budget')R.budget=a.value;else R.cfg[a.key]=a.value;break;
   case'rw_save':{need();const d=a.reward;const r={...d};delete r.dollars;if(a.id){const i=R.list.findIndex(x=>x.id===a.id);R.list[i]={...R.list[i],...r,id:a.id}}else R.list.push({...r,id:'r'+(++seq),status:'active'});break}
   case'rw_status':need();R.list.find(x=>x.id===a.id).status=a.status;break;
-  case'rw_decide':{need();const x=find(a.id);if(x.to===me.id)throw err('You can’t approve your own reward.',403);if(x.status!=='pending')throw err('Already decided.',409);x.status=a.approve?'approved':'declined';hist(x,a.approve?'Approved':'Declined');if(a.approve&&x.type==='money')R.ledger.push(led(x.to,today,'award',x.cents,x.name,null,x.id));break}
+  case'rw_decide':{need();const x=find(a.id);if(x.to===me.id)throw err('You can’t approve your own reward.',403);if(x.status!=='pending')throw err('Already decided.',409);x.status=a.approve?'approved':'declined';if(a.note)x.note=a.note;hist(x,a.approve?'Approved':'Declined'+(a.note?': '+a.note:''));if(a.approve&&x.type==='money')R.ledger.push(led(x.to,today,'award',x.cents,x.name,null,x.id));break}
   case'rw_return':{need();const x=find(a.id);x.status='canceled';hist(x,'Chore returned for a redo');break}
   case'rw_review':{need();const x=find(a.id);x.status='approved';hist(x,'Reviewed: kept');break}
   case'rw_pay':{need();if(idem.has(a.idem))break;const bal=R.ledger.filter(e=>e.to===a.to).reduce((s,e)=>s+e.cents,0);if(a.cents>bal)throw err('That’s more than is owed.',409);idem.add(a.idem);R.ledger.push(led(a.to,a.date,'payment',-a.cents,'Payment'+(a.note?` · ${a.note}`:''),me.id));break}
