@@ -19,6 +19,8 @@ class Dev:
 import subprocess
 RESET='''delete from reward_ledger; delete from reward_awards; delete from rewards; delete from notes; delete from activity;
 delete from occurrences where chore_id in (select id from chores where name='Wash the car'); delete from chores where name='Wash the car';
+delete from occurrences where chore_id in (select id from chores where name like 'Redo:%'); delete from chores where name like 'Redo:%';
+update occurrences set status='done', returned=null, returned_by=null, on_time=1, done_date=orig, completed_by=who where id like 'seed-%';
 update households set reward_cfg = null, stats_key = null, version = version + 1;'''
 subprocess.run(['npx','wrangler','d1','execute','family-chores','--local','--command',RESET],cwd='/home/claude/family-chores',capture_output=True,check=True)
 ok=0;bad=[]
