@@ -34,7 +34,8 @@ export const FREQS: Record<string, string[]> = {
 };
 
 // ---------- badges (moved here from the browser so the server can reward them; thresholds unchanged) ----------
-export type Badge = { k: string; name: string; emoji: string; d?: string; scope: 'person' | 'family'; stat: string; n: number; cat?: string; chore?: string };
+export type Badge = { k: string; name: string; emoji: string; d?: string; scope: 'person' | 'family'; stat: string; n: number; cat?: string; chore?: string;
+  /** 'every' milestones: the personal measure everyone has to reach, and who counts */ of?: string; who?: 'kids' | 'all' };
 /** What an achievement can count. Person measures are per family member; family ones are for everyone together. */
 export const MEASURES: Record<string, { scope: 'person' | 'family'; label: string; unit: string }> = {
   total: { scope: 'person', label: 'Chores done', unit: 'chores' },
@@ -51,8 +52,11 @@ export const MEASURES: Record<string, { scope: 'person' | 'family'; label: strin
   fhours: { scope: 'family', label: 'Hours of help together', unit: 'hours together' },
   fperfect: { scope: 'family', label: 'Perfect family weeks', unit: 'perfect family weeks' },
   fbest: { scope: 'family', label: 'Family streak', unit: 'weeks in a row' },
+  every: { scope: 'family', label: 'Everyone reaches…', unit: '' },
 };
 const P = 'person' as const, F = 'family' as const;
+/** What makes an 'every' milestone the same milestone (name, emoji and number can change without losing an earned date). */
+export const everySig = (b: Badge) => [b.of, b.who, b.cat || '', (b.chore || '').toLowerCase()].join('|');
 export const DEFAULT_BADGES: Badge[] = [
   { k: 'first', name: 'First chore', emoji: '🌟', scope: P, stat: 'total', n: 1 },
   { k: 'c25', name: '25 chores', emoji: '🧽', scope: P, stat: 'total', n: 25 },
@@ -89,8 +93,11 @@ export function cleanBadge(d: any, list: Badge[], cats: string[]): Badge {
   const n = Math.round(Number(d?.n)); if (!(n >= 1 && n <= 100000)) throw new Error('Enter how many it takes (1 or more)');
   const b: Badge = { k: '', name, emoji, scope: m.scope, stat, n };
   const desc = String(d?.d || '').trim().slice(0, 80); if (desc) b.d = desc;
-  if (stat === 'cat') { if (!cats.includes(d?.cat)) throw new Error('Pick an area'); b.cat = d.cat; }
-  if (stat === 'chore') { const c = String(d?.chore || '').trim().slice(0, 80); if (!c) throw new Error('Pick a chore'); b.chore = c; }
+  // "Everyone reaches…": a personal measure every counted person must reach (kids only, or everyone)
+  const inner = stat === 'every' ? String(d?.of || '') : stat;
+  if (stat === 'every') { if (MEASURES[inner]?.scope !== 'person') throw new Error('Pick what everyone has to reach'); b.of = inner; b.who = d?.who === 'all' ? 'all' : 'kids'; }
+  if (inner === 'cat') { if (!cats.includes(d?.cat)) throw new Error('Pick an area'); b.cat = d.cat; }
+  if (inner === 'chore') { const c = String(d?.chore || '').trim().slice(0, 80); if (!c) throw new Error('Pick a chore'); b.chore = c; }
   const k = String(d?.k || ''); b.k = k && list.some(x => x.k === k) ? k : 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   return b;
 }

@@ -24,7 +24,7 @@ export const rewardRow = (r: any) => ({
 } as RW.Reward & { descr: string; img: string | null; showOnChore: boolean; version: number });
 
 /** A notification, written at most once (the id says what it is about). */
-const noteStmt = (db: Q, hhId: string, id: string, to: string | null, text: string, link: string | null, kind = 'reward') =>
+export const noteStmt = (db: Q, hhId: string, id: string, to: string | null, text: string, link: string | null, kind = 'reward') =>
   db.stmt('insert or ignore into notes (id, household_id, to_id, kind, body, link, created_at) values (?, ?, ?, ?, ?, ?, ?)', id, hhId, to, kind, text, link, now());
 
 /** How much of each money award has been paid: payments are applied to the oldest money first. */

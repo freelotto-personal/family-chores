@@ -50,7 +50,7 @@ function applyState(s){household=s.household;TODAY=s.household.today;WS=monday(T
  chores=s.chores.filter(c=>c.kind==='recurring');vols=s.chores.filter(c=>c.kind==='oneoff').map(c=>({...c,date:c.rule.date,by:c.who,flex:true}));
  occs=Object.fromEntries(s.occs.map(o=>[o.id,o]));trades=s.trades;notes=s.notes;log=s.log;
  pauses=s.pauses.map(p=>({...p,scope:p.who?`${mem(p.who)?.name||'Someone'}’s chores`:'Whole family'}));
- rw=s.rewards||null;if(s.badges)BADGES=s.badges;if(s.measures)MEASURES=s.measures;BV=s.bv||{};FBV=s.fbv||{};state.me=s.me?s.me.id:null;state.boot='ready';if(state.member&&!mem(state.member))state.member=null;touch()}
+ rw=s.rewards||null;if(s.badges)BADGES=s.badges;if(s.measures)MEASURES=s.measures;BV=s.bv||{};FBV=s.fbv||{};FEV=s.fev||{};state.me=s.me?s.me.id:null;state.boot='ready';if(state.member&&!mem(state.member))state.member=null;touch()}
 const chore=id=>chores.find(c=>c.id===id)||vols.find(v=>v.id===id)||{name:'Chore',cat:'misc',min:0,subs:[],flex:true};
 const oc=o=>({...chore(o.cid),...(o.snap||{})});
 const mem=id=>members.find(m=>m.id===id);
@@ -207,11 +207,16 @@ function vSchedule(){const ws=add(TODAY,state.wk*7); /* rolling 7 days starting 
  return html+`<p class="small" style="margin-top:16px">To move a chore, tap it and choose <b>Move</b>.${state.wk>=1?' Chores are scheduled two weeks ahead.':''}</p>`}
 
 /* Achievements: the household's own list (parents edit it in Admin › Achievements); progress is worked out on the server. */
-let BADGES=[],MEASURES={},BV={},FBV={};
-const badgeHint=b=>b.d||(b.stat==='cat'?`${CATS[b.cat]||'Other'} chores`:b.stat==='chore'?esc(b.chore):'');
+let BADGES=[],MEASURES={},BV={},FBV={},FEV={};
+function andList(l){return l.length<3?l.join(' and '):l.slice(0,-1).join(', ')+' and '+l[l.length-1]}
+const badgeHint=b=>{if(b.stat==='every'){const x=FEV[b.k]||{},left=x.ok&&!x.d?active().filter(m=>(b.who==='all'||m.role!=='admin')&&!x.ok.includes(m.id)).map(m=>m.name):[];
+  return `${b.d?esc(b.d):everyText(b)}${left.length?` · waiting on ${esc(andList(left))}`:''}`}
+ return b.d?esc(b.d):b.stat==='cat'?`${CATS[b.cat]||'Other'} chores`:b.stat==='chore'?esc(b.chore):''};
+const everyText=b=>`${b.who==='all'?'Everyone':'Every kid'}: ${typeof measureText==='function'?measureText({...b,stat:b.of,n:b.goal??b.n}):''}`;
 const badgesFor=id=>BADGES.filter(b=>b.scope!=='family').map(b=>{const v=(BV[id]||{})[b.k]||0,r=rewardFor(b);return{...b,rw:r&&eligible(r,id)?r:null,v:Math.min(v,b.n),on:v>=b.n,c:memOr(id).color}});
-const famBadges=()=>BADGES.filter(b=>b.scope==='family').map(b=>{const v=FBV[b.k]||0;return{...b,v:Math.min(v,b.n),on:v>=b.n,c:'var(--sun)'}});
-const badgeCard=b=>`<div class="badge ${b.on?'on':''}" style="--c:${b.c}"><span class="medal"><span class="bemo">${esc(b.emoji||'🏅')}</span></span><b>${esc(b.name)}</b>${b.rw?`<span class="tag rw">${rwEmoji(b.rw)} ${rwPrize(b.rw)}</span>`:''}${b.on?`<small>Earned${badgeHint(b)?` · ${badgeHint(b)}`:''}</small>`:`${bar(b.v/b.n)}<small>${b.v.toLocaleString()} of ${b.n.toLocaleString()}${badgeHint(b)?` · ${badgeHint(b)}`:''}</small>`}</div>`;
+const famBadges=()=>BADGES.filter(b=>b.scope==='family').map(b=>{if(b.stat==='every'){const x=FEV[b.k]||{r:0,t:0};return{...b,goal:b.n,v:x.r,n:Math.max(1,x.t),on:!!x.d,there:true,c:'var(--sun)'}}
+ const v=FBV[b.k]||0;return{...b,v:Math.min(v,b.n),on:v>=b.n,c:'var(--sun)'}});
+const badgeCard=b=>`<div class="badge ${b.on?'on':''}" style="--c:${b.c}"><span class="medal"><span class="bemo">${esc(b.emoji||'🏅')}</span></span><b>${esc(b.name)}</b>${b.rw?`<span class="tag rw">${rwEmoji(b.rw)} ${rwPrize(b.rw)}</span>`:''}${b.on?`<small>Earned${badgeHint(b)?` · ${badgeHint(b)}`:''}</small>`:`${bar(b.v/b.n)}<small>${b.v.toLocaleString()} of ${b.n.toLocaleString()}${b.there?' there':''}${badgeHint(b)?` · ${badgeHint(b)}`:''}</small>`}</div>`;
 function vAch(){const act=active();const id=mem(state.achFor)?state.achFor:state.me||act[0]?.id;if(!id)return head('Achievements','');
  const hs=stats[id]||ZERO;const tot=act.reduce((s,x)=>s+(stats[x.id]||ZERO).total,0),hrs=act.reduce((s,x)=>s+(stats[x.id]||ZERO).hours,0);
  let html=head('Achievements','Celebrating progress, never ranking people.');

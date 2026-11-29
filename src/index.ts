@@ -306,7 +306,24 @@ async function statsFor(ctx: Ctx, members: any[], applied: any[]) {
   const allDone = [...byMember.values()].flat().filter(o => o.status === 'done');
   const fv: Record<string, number> = { ftotal: allDone.length, fhours: Math.floor(allDone.reduce((t, o) => t + (o.min || 0), 0) / 60), fperfect: out.fam.perfect, fbest: out.fam.best };
   out.bv = Object.fromEntries([...bfacts].map(([id, x]) => [id, Object.fromEntries(Object.entries(x).map(([k, y]) => [k, y.v]))]));
-  out.fbv = Object.fromEntries(defs.filter(b => b.scope === 'family').map(b => [b.k, fv[b.stat] || 0]));
+  out.fbv = Object.fromEntries(defs.filter(b => b.scope === 'family' && b.stat !== 'every').map(b => [b.k, fv[b.stat] || 0]));
+  // "Everyone reaches…" milestones: earned the day the last counted person gets there, then kept (badge_won) even if someone joins later.
+  const won: Record<string, string> = parse(hh.badge_won, {}); const fresh: RW.Badge[] = []; out.fev = {};
+  for (const bd of defs.filter(x => x.stat === 'every' && x.of)) {
+    const ppl = members.filter((m: any) => m.active && (bd.who === 'all' || m.role !== 'admin'));
+    const inner: RW.Badge = { ...bd, k: 'x', scope: 'person', stat: bd.of! };
+    const res = ppl.map((m: any) => { const f = RW.badgeFacts(byMember.get(m.id) || [], weeks.get(m.id) || [], today,
+      applied.filter((t: any) => t.from_id === m.id || t.to_id === m.id).length, [inner]).x; return { id: m.id as string, ok: f.v >= bd.n, d: f.d }; });
+    let d: string | null = won[bd.k] || null;
+    if (!d && ppl.length && res.every(r => r.ok)) { d = res.map(r => r.d || today).sort().at(-1)!; won[bd.k] = d; fresh.push(bd); }
+    out.fev[bd.k] = { r: d ? ppl.length : res.filter(r => r.ok).length, t: ppl.length, d, ok: res.filter(r => r.ok).map(r => r.id) };
+  }
+  if (fresh.length) {
+    await db.run('update households set badge_won = ? where id = ?', JSON.stringify(won), hh.id);
+    const S = fresh.filter(bd => won[bd.k] >= L.add(today, -1)).flatMap(bd => members.filter((m: any) => m.active).map((m: any) =>
+      RDB.noteStmt(db, hh.id, `fam:${bd.k}:${m.id}`, m.id, `${b('Family milestone!')} Everyone reached ${b(bd.name)}.`, 'achievements', 'badge')));
+    if (S.length) await db.batch(S);
+  }
   // Rewards read the very same records and week rules, then the engine brings awards up to date (see rewards-db.ts).
   const rewards = (await db.all('select * from rewards where household_id = ?', hh.id)).map(RDB.rewardRow);
   if (rewards.length || hh.reward_cfg) {
@@ -341,7 +358,7 @@ async function buildState(ctx: Ctx) {
   ]);
   const when = (iso: string) => { const d = L.localDate(tz, new Date(iso)); return (d === today ? '' : (d === L.add(today, -1) ? 'Yesterday' : L.dayLabel(d)) + ' · ') + clock(iso, tz); };
   for (const m of members) m.active = !!m.active;
-  const { stats, fam, prog, bv, fbv } = await statsFor(ctx, members, applied);
+  const { stats, fam, prog, bv, fbv, fev } = await statsFor(ctx, members, applied);
   let rewards: any = { on: false, list: [], awards: [], money: {}, ledger: [], prog: {} };
   try { rewards = await RDB.rewardsState(ctx, members, prog); } catch (e) { console.error('rewards state', e); }
   const visible = (n: any) => !me || n.to_id === me.id || (!n.to_id && admin);
@@ -359,7 +376,9 @@ async function buildState(ctx: Ctx) {
     notes: notes.filter(visible).map((n: any) => ({ id: n.id, to: n.to_id || 'admins', kind: n.kind, text: n.body, trade: n.trade_id, link: n.link, unread: !!n.unread, when: when(n.created_at) })),
     log: activity.map((a: any) => ({ who: a.who, text: a.body, when: when(a.at) })),
     pauses: pauses.map((p: any) => ({ id: p.id, who: p.who, label: p.label, from: p.from_date, to: p.to_date })),
-    badges: RW.badgeList(hh.badge_cfg), measures: RW.MEASURES, bv: bv || {}, fbv: fbv || {}, rewards,
+    badges: RW.badgeList(hh.badge_cfg), measures: RW.MEASURES, bv: bv || {}, fbv: fbv || {},
+    // who has reached an 'everyone' milestone is for parents only; kids just see how many are there
+    fev: Object.fromEntries(Object.entries(fev || {}).map(([k, x]: [string, any]) => [k, admin ? x : { ...x, ok: undefined }])), rewards,
   };
 }
 
@@ -638,7 +657,11 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
         }
       }
       if (list.length > 60) fail('Too many achievements.');
-      await db.run('update households set badge_cfg = ? where id = ?', JSON.stringify(list), hh.id);
+      // an 'everyone' milestone keeps its earned day unless what it measures changes, or it's removed
+      const won: Record<string, string> = parse(hh.badge_won, {}), before = RW.badgeList(hh.badge_cfg);
+      for (const k of Object.keys(won)) { const nb = list.find(x => x.k === k), ob = before.find(x => x.k === k);
+        if (!nb || nb.stat !== 'every' || !ob || RW.everySig(nb) !== RW.everySig(ob)) delete won[k]; }
+      await db.run('update households set badge_cfg = ?, badge_won = ? where id = ?', JSON.stringify(list), JSON.stringify(won), hh.id);
       if (text) await log(text);
       return {};
     }

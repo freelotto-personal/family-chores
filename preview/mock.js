@@ -103,7 +103,7 @@ function action(a){const admin=me&&me.role==='admin';if(!me)return err('Enter yo
  try{switch(a.type){
   case'notes_read':S.notes.forEach(n=>{if(n.to===me.id)n.unread=false});break;
   case'badge_save':{need();const b=a.badge;if(!b.name)return err('Give it a name');const ms=S.measures[b.stat];const nb={...b,scope:ms.scope,n:+b.n};const i=S.badges.findIndex(x=>x.k===b.k);
-   if(i>=0)S.badges[i]=nb;else{nb.k='b'+(++seq);S.badges.push(nb)}for(const id in S.bv)S.bv[id][nb.k]=S.bv[id][nb.k]||Math.min(nb.n,3);if(nb.scope==='family')S.fbv[nb.k]=S.fbv[nb.k]||1;return{}}
+   if(i>=0)S.badges[i]=nb;else{nb.k='b'+(++seq);S.badges.push(nb)}for(const id in S.bv)S.bv[id][nb.k]=S.bv[id][nb.k]||Math.min(nb.n,3);if(nb.stat==='every'){S.fev=S.fev||{};const kids=S.members.filter(q=>q.active&&(nb.who==='all'||q.role!=='admin'));S.fev[nb.k]={r:kids.length-1,t:kids.length,d:null,ok:kids.slice(1).map(q=>q.id)}}if(nb.scope==='family')S.fbv[nb.k]=S.fbv[nb.k]||1;return{}}
   case'badge_delete':{need();S.badges=S.badges.filter(b=>b.k!==a.k);return{}}
   case'badge_move':{need();const i=S.badges.findIndex(b=>b.k===a.k),st=a.dir==='up'?-1:1;let j=i+st;while(j>=0&&j<S.badges.length&&S.badges[j].scope!==S.badges[i].scope)j+=st;if(j>=0&&j<S.badges.length)[S.badges[i],S.badges[j]]=[S.badges[j],S.badges[i]];return{}}
   case'chore_import':{need();if(a.mode==='replace')S.chores.forEach(c=>{if(c.kind==='recurring'&&c.status==='active')c.status='archived'});
