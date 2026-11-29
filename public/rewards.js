@@ -267,7 +267,7 @@ document.addEventListener('change',e=>{if(e.target.id==='rw-b'){const v=Math.rou
 // Who the page is for: the person it was opened for, else whoever is unlocked, else the first child.
 const rwPageFor=()=>[state.rwPage,state.me].find(id=>id&&mem(id))||active().find(m=>m.role!=='admin')?.id;
 function rwHeaderChip(){if(!rwOn()||!state.me||!canMoney(state.me)||isAdmin(state.me))return'';const x=rw.money[state.me];
- return `<button class="rw-chip" data-a="rwpage" data-id="${state.me}" aria-label="Your rewards: ${usd(x.balance,1)} to be paid">${icon('gift')}<b>${usd(x.balance)}</b></button>`}
+ return `<button class="rw-chip" data-a="rwpage" data-id="${state.me}" aria-label="Your rewards: ${usd(x.balance,1)} to be paid"><b>${usd(x.balance,1)}</b></button>`}
 function vRewards(){const id=rwPageFor();const m=id&&mem(id);if(!m||!rwOn())return head('Rewards','')+'<div class="empty"><b>Rewards are off</b></div>';
  const mine=state.me===id||isAdmin(state.me),see=mine||cfg().peersAvail,seeAw=mine||cfg().peersEarned;
  const L=cfg().indiv&&see?rwList().filter(r=>!isFam(r)&&eligible(r,id)):[];
