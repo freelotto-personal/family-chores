@@ -1,13 +1,20 @@
 name = "family-chores"
 main = "src/index.ts"
 compatibility_date = "2024-11-27"
-compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 
 [assets]
 directory = "./public"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
+
+# The deploy workflow finds (or creates) the D1 database named "family-chores" in your
+# Cloudflare account and writes its real ID here before deploying. Leave this placeholder as is.
+[[d1_databases]]
+binding = "DB"
+database_name = "family-chores"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
 
 [observability]
 enabled = true

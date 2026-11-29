@@ -1,156 +1,149 @@
--- Homebase: initial schema.
+-- Homebase: initial schema (Cloudflare D1 / SQLite).
 -- One household per deployment today; household_id is kept on every table so more could be added later.
--- Calendar dates are plain `date` values in the household's local timezone. Moments are timestamptz (UTC).
--- The Worker connects as the database owner. Row Level Security is enabled with no policies, so Supabase's
--- public anon/authenticated API keys can read nothing.
+-- Calendar dates are 'YYYY-MM-DD' text in the household's local timezone. Moments are ISO-8601 UTC text.
+-- JSON columns are TEXT holding JSON. Booleans are INTEGER 0/1. IDs are UUIDs made by the Worker.
 
-create table households (
-  id uuid primary key default gen_random_uuid(),
-  name text not null,
-  tz text not null default 'America/Chicago',
-  passphrase_hmac text not null,
-  rules jsonb not null default '{}'::jsonb,
-  gen_through date,                       -- occurrences have been generated through this local date
-  created_at timestamptz not null default now()
+CREATE TABLE households (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  tz TEXT NOT NULL DEFAULT 'America/Chicago',
+  passphrase_hmac TEXT NOT NULL,
+  rules TEXT NOT NULL DEFAULT '{}',
+  gen_through TEXT,                 -- occurrences have been generated through this local date
+  swept TEXT,                       -- last local date the "replace with the next one" sweep ran
+  version INTEGER NOT NULL DEFAULT 0, -- bumped on every change; lets idle screens skip reloading
+  stats_cache TEXT,                 -- JSON of streaks/badge counts, valid for stats_key
+  stats_key TEXT,
+  created_at TEXT NOT NULL
 );
 
-create table members (
-  id uuid primary key default gen_random_uuid(),
-  household_id uuid not null references households(id) on delete cascade,
-  name text not null check (length(name) between 1 and 40),
-  role text not null default 'member' check (role in ('admin','member')),
-  color text not null default '#2F6BD8',
-  email text,
-  target int not null default 60 check (target >= 0),
-  active boolean not null default true,
-  photo text,                              -- small JPEG data URL (about 30 KB), cropped in the browser
-  pin_hmac text not null,                  -- HMAC-SHA256(PIN_PEPPER, household + PIN). Unique per household.
-  sort int not null default 0,
-  created_at timestamptz not null default now(),
-  unique (household_id, pin_hmac)
+CREATE TABLE members (
+  id TEXT PRIMARY KEY,
+  household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+  name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 40),
+  role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin','member')),
+  color TEXT NOT NULL DEFAULT '#2F6BD8',
+  email TEXT,
+  target INTEGER NOT NULL DEFAULT 60,
+  active INTEGER NOT NULL DEFAULT 1,
+  photo TEXT,                       -- small JPEG data URL (about 30 KB), cropped in the browser
+  pin_hmac TEXT NOT NULL,           -- HMAC-SHA256(PIN_PEPPER, household + PIN); unique per household
+  sort INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  UNIQUE (household_id, pin_hmac)
 );
 
-create table devices (
-  token_hash text primary key,             -- SHA-256 of the HttpOnly device cookie
-  household_id uuid not null references households(id) on delete cascade,
-  personal boolean not null default false, -- personal phones lock after 2 hours, shared devices per household rule
-  created_at timestamptz not null default now(),
-  last_seen timestamptz not null default now()
+CREATE TABLE devices (
+  token_hash TEXT PRIMARY KEY,      -- SHA-256 of the HttpOnly device cookie
+  household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+  personal INTEGER NOT NULL DEFAULT 0, -- personal phones lock after 2 hours, shared devices per household rule
+  created_at TEXT NOT NULL,
+  last_seen TEXT NOT NULL
 );
 
-create table sessions (
-  token_hash text primary key,             -- SHA-256 of the HttpOnly session cookie
-  device_hash text not null references devices(token_hash) on delete cascade,
-  member_id uuid not null references members(id) on delete cascade,
-  last_seen timestamptz not null default now()
+CREATE TABLE sessions (
+  token_hash TEXT PRIMARY KEY,      -- SHA-256 of the HttpOnly session cookie
+  device_hash TEXT NOT NULL REFERENCES devices(token_hash) ON DELETE CASCADE,
+  member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+  last_seen TEXT NOT NULL
 );
 
-create table auth_attempts (
-  id bigserial primary key,
-  scope text not null,                     -- 'pin-device' | 'pin-household' | 'passphrase'
-  key text not null,
-  at timestamptz not null default now()
+CREATE TABLE auth_attempts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  scope TEXT NOT NULL,              -- 'pin-device' | 'pin-household' | 'passphrase'
+  key TEXT NOT NULL,
+  at TEXT NOT NULL
 );
-create index auth_attempts_lookup on auth_attempts (scope, key, at);
+CREATE INDEX auth_attempts_lookup ON auth_attempts (scope, key, at);
 
-create table chores (
-  id uuid primary key default gen_random_uuid(),
-  household_id uuid not null references households(id) on delete cascade,
-  kind text not null default 'recurring' check (kind in ('recurring','oneoff')),
-  name text not null check (length(name) between 1 and 80),
-  cat text not null default 'misc',
-  min int not null default 10 check (min between 1 and 600),
-  diff text not null default 'easy' check (diff in ('easy','medium','hard')),
-  ins text not null default '',
-  subs jsonb not null default '[]'::jsonb,  -- current list of step names
-  rule jsonb not null,                      -- {k:'daily'} | {k:'weekly',d:[0..6]} | {k:'biweekly',d,anchor} | {k:'monthly',day} | {k:'once',date}
-  who uuid references members(id) on delete set null,  -- manual assignment only; null = up for grabs (one-off)
-  flex boolean not null default true,       -- false = fixed day, can't be moved, swapped or traded by members
-  policy text not null default 'keep' check (policy in ('keep','supersede')),
-  status text not null default 'active' check (status in ('active','archived')),
-  start_date date not null,
-  end_date date,
-  gen_from date not null,                   -- never generate occurrences before this date (set on create/edit)
-  claimable boolean not null default false, -- one-offs: anyone may claim
-  required boolean not null default true,   -- one-offs given to someone: counts toward their streak
-  created_at timestamptz not null default now()
-);
-
-create table occurrences (
-  id uuid primary key default gen_random_uuid(),
-  household_id uuid not null references households(id) on delete cascade,
-  chore_id uuid not null references chores(id) on delete cascade,
-  orig date not null,                       -- original scheduled date (decides the streak week)
-  due date not null,                        -- current effective due date
-  who uuid references members(id) on delete set null,
-  orig_who uuid references members(id) on delete set null,
-  status text not null default 'open' check (status in ('open','done','excused','canceled','superseded')),
-  subs jsonb not null default '[]'::jsonb,  -- step progress, 0/1 per step
-  snap jsonb not null,                      -- snapshot of name, min, diff, cat, ins, subs at generation time
-  completed_at timestamptz,
-  done_date date,
-  completed_by uuid references members(id) on delete set null,
-  on_time boolean,
-  vol boolean not null default false,       -- bonus chore: never counts against a streak
-  returned text,                            -- reason when a parent sent it back
-  pending uuid,                             -- trade waiting on an answer
-  hist jsonb not null default '[]'::jsonb,  -- human-readable history lines
-  version int not null default 0,
-  unique (chore_id, orig)
-);
-create index occurrences_window on occurrences (household_id, due);
-create index occurrences_who on occurrences (household_id, who, orig);
-
-create table trades (
-  id uuid primary key default gen_random_uuid(),
-  household_id uuid not null references households(id) on delete cascade,
-  from_id uuid not null references members(id) on delete cascade,
-  to_id uuid not null references members(id) on delete cascade,
-  a uuid not null references occurrences(id) on delete cascade,
-  b uuid not null references occurrences(id) on delete cascade,
-  status text not null default 'requested' check (status in ('requested','accepted','applied','declined','expired')),
-  created_at timestamptz not null default now()
+CREATE TABLE chores (
+  id TEXT PRIMARY KEY,
+  household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL DEFAULT 'recurring' CHECK (kind IN ('recurring','oneoff')),
+  name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
+  cat TEXT NOT NULL DEFAULT 'misc',
+  min INTEGER NOT NULL DEFAULT 10 CHECK (min BETWEEN 1 AND 600),
+  diff TEXT NOT NULL DEFAULT 'easy' CHECK (diff IN ('easy','medium','hard')),
+  ins TEXT NOT NULL DEFAULT '',
+  subs TEXT NOT NULL DEFAULT '[]',  -- current list of step names
+  rule TEXT NOT NULL,               -- {k:'daily'} | {k:'weekly',d} | {k:'biweekly',d,anchor} | {k:'monthly',day} | {k:'once',date}
+  who TEXT REFERENCES members(id),  -- manual assignment only; NULL = up for grabs (one-off)
+  flex INTEGER NOT NULL DEFAULT 1,  -- 0 = fixed day: members can't move, swap or trade it
+  policy TEXT NOT NULL DEFAULT 'keep' CHECK (policy IN ('keep','supersede')),
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','archived')),
+  start_date TEXT NOT NULL,
+  end_date TEXT,
+  gen_from TEXT NOT NULL,           -- never generate occurrences before this date (set on create/edit)
+  claimable INTEGER NOT NULL DEFAULT 0,
+  required INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
 );
 
-create table notes (
-  id uuid primary key default gen_random_uuid(),
-  household_id uuid not null references households(id) on delete cascade,
-  to_id uuid references members(id) on delete cascade,  -- null = all administrators
-  kind text not null,
-  body text not null,                       -- small HTML fragment, values escaped by the server
-  trade_id uuid references trades(id) on delete set null,
-  unread boolean not null default true,
-  created_at timestamptz not null default now()
+CREATE TABLE occurrences (
+  id TEXT PRIMARY KEY,
+  household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+  chore_id TEXT NOT NULL REFERENCES chores(id) ON DELETE CASCADE,
+  orig TEXT NOT NULL,               -- original scheduled date (decides the streak week)
+  due TEXT NOT NULL,                -- current effective due date
+  who TEXT REFERENCES members(id),
+  orig_who TEXT REFERENCES members(id),
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','done','excused','canceled','superseded')),
+  subs TEXT NOT NULL DEFAULT '[]',  -- step progress, 0/1 per step
+  snap TEXT NOT NULL,               -- snapshot of name, min, diff, cat, ins, subs when generated
+  completed_at TEXT,
+  done_date TEXT,
+  completed_by TEXT REFERENCES members(id),
+  on_time INTEGER,
+  vol INTEGER NOT NULL DEFAULT 0,   -- bonus chore: never counts against a streak
+  returned TEXT,
+  pending TEXT,                     -- trade waiting on an answer
+  hist TEXT NOT NULL DEFAULT '[]',  -- human-readable history lines
+  version INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (chore_id, orig)
 );
-create index notes_recent on notes (household_id, created_at desc);
+CREATE INDEX occurrences_due ON occurrences (household_id, due);
+CREATE INDEX occurrences_status ON occurrences (household_id, status, due);
+CREATE INDEX occurrences_chore ON occurrences (chore_id, orig);
 
-create table activity (
-  id bigserial primary key,
-  household_id uuid not null references households(id) on delete cascade,
-  who uuid references members(id) on delete set null,
-  body text not null,                       -- small HTML fragment, values escaped by the server
-  at timestamptz not null default now()
+CREATE TABLE trades (
+  id TEXT PRIMARY KEY,
+  household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+  from_id TEXT NOT NULL REFERENCES members(id),
+  to_id TEXT NOT NULL REFERENCES members(id),
+  a TEXT NOT NULL REFERENCES occurrences(id) ON DELETE CASCADE,
+  b TEXT NOT NULL REFERENCES occurrences(id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'requested' CHECK (status IN ('requested','accepted','applied','declined','expired')),
+  created_at TEXT NOT NULL
 );
-create index activity_recent on activity (household_id, at desc);
+CREATE INDEX trades_recent ON trades (household_id, created_at);
 
-create table pauses (
-  id uuid primary key default gen_random_uuid(),
-  household_id uuid not null references households(id) on delete cascade,
-  who uuid references members(id) on delete cascade,     -- null = whole family
-  label text not null,
-  from_date date not null,
-  to_date date not null check (to_date >= from_date),
-  created_at timestamptz not null default now()
+CREATE TABLE notes (
+  id TEXT PRIMARY KEY,
+  household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+  to_id TEXT REFERENCES members(id),  -- NULL = all administrators
+  kind TEXT NOT NULL,
+  body TEXT NOT NULL,               -- small HTML fragment; values escaped by the Worker
+  trade_id TEXT REFERENCES trades(id) ON DELETE SET NULL,
+  unread INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
 );
+CREATE INDEX notes_recent ON notes (household_id, created_at);
 
-alter table households enable row level security;
-alter table members enable row level security;
-alter table devices enable row level security;
-alter table sessions enable row level security;
-alter table auth_attempts enable row level security;
-alter table chores enable row level security;
-alter table occurrences enable row level security;
-alter table trades enable row level security;
-alter table notes enable row level security;
-alter table activity enable row level security;
-alter table pauses enable row level security;
+CREATE TABLE activity (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+  who TEXT REFERENCES members(id),
+  body TEXT NOT NULL,               -- small HTML fragment; values escaped by the Worker
+  at TEXT NOT NULL
+);
+CREATE INDEX activity_recent ON activity (household_id, at);
+
+CREATE TABLE pauses (
+  id TEXT PRIMARY KEY,
+  household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+  who TEXT REFERENCES members(id),  -- NULL = whole family
+  label TEXT NOT NULL,
+  from_date TEXT NOT NULL,
+  to_date TEXT NOT NULL CHECK (to_date >= from_date),
+  created_at TEXT NOT NULL
+);

@@ -4,14 +4,12 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
+    "db:migrate:local": "wrangler d1 migrations apply family-chores --local",
     "deploy": "wrangler deploy",
-    "migrate": "node scripts/migrate.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
-  "dependencies": {
-    "postgres": "3.4.5"
-  },
+  "dependencies": {},
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20241127.0",
     "typescript": "^5.6.3",

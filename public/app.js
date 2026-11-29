@@ -74,7 +74,8 @@ async function api(path,body,opt={}){let r,d;
 async function act(type,payload={}){if(state.busy)return null;state.busy=true;
  try{const d=await api('action',{type,...payload});state.busy=false;render();return d||{}}
  catch(e){state.busy=false;render();toast(esc(e.message));return null}}
-const refresh=(quiet)=>api('state',null,{poll:!!quiet,quiet}).then(()=>render()).catch(()=>{});
+// Idle refresh asks the server whether anything changed (version, day, who's unlocked) before loading data.
+const refresh=(quiet)=>api(quiet?`state?v=${household.version??''}&d=${TODAY}&m=${state.me||''}`:'state',null,{poll:!!quiet,quiet}).then(d=>{if(d&&!d.unchanged)render()}).catch(()=>{});
 
 /* ---------- UI pieces ---------- */
 const av=(m,cls='')=>m.photo?`<span class="av ph ${cls}" style="--c:${m.color}" aria-hidden="true"><img src="${esc(m.photo)}" alt=""></span>`:`<span class="av ${cls}" style="--c:${m.color}" aria-hidden="true">${esc((m.name||'?')[0])}</span>`;

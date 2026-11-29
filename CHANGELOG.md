@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 — 2026-11-29
+- Moved the database from Supabase Postgres to Cloudflare D1. Setup no longer needs a Supabase account or a DATABASE_URL secret, and the deploy creates the database automatically.
+- Idle screens only reload when something changed. Streak stats are cached between changes.
+- Weekly database export workflow (artifact kept 90 days).
+
 ## 0.1.0 — 2026-11-29
 First live version.
 

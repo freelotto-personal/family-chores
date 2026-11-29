@@ -5,18 +5,21 @@ The full Stage 1 plan, with diagrams, lives in the "Family Chore App — Stage 1
 ## Request flow
 
 ```
-Browser (public/app.js) ──HTTPS, same origin──▶ Cloudflare Worker (src/index.ts) ──TCP/TLS──▶ Supabase Postgres (transaction pooler)
+Browser (public/app.js) ──HTTPS, same origin──▶ Cloudflare Worker (src/index.ts) ──binding──▶ Cloudflare D1 (SQLite)
 ```
 
 - Static files are served by Workers Assets. Anything under `/api/*` runs the Worker.
-- The browser never talks to Supabase. RLS is enabled on every table with no policies, so Supabase's public keys can read nothing. The Worker connects as the database owner through `DATABASE_URL`.
+- *Deviation from the plan:* the database is Cloudflare D1, not Supabase. There's one platform, no database credentials, nothing to keep from pausing, and backups come from D1 Time Travel plus a weekly export workflow. The browser can't reach D1 at all; only the Worker's `DB` binding can.
+- D1 is SQLite: JSON columns are TEXT, booleans are 0/1, IDs are UUIDs made in the Worker, and times are ISO strings in UTC.
+- D1 has no interactive transactions. Multi-row changes (swap, trade, setup, pause) go through `db.batch()`, which D1 runs atomically. Races are prevented by conditional updates: completion requires `status = 'open' AND version = ?`, and claiming requires `who IS NULL`.
+- Reads are kept low for the free plan. `households.version` increases on every change, and idle screens poll `GET /api/state?v=&d=&m=`, which answers `{unchanged:true}` from one row. Streaks and badge counts are cached in `households.stats_cache` and recomputed only when the version or day changes.
 - Every response is `no-store`. The service worker caches only the app shell and never `/api/*`, so a shared iPad never holds stale household data.
 
 ## API
 
 | Method and path | Purpose |
 |---|---|
-| `GET /api/state` | Everything the app needs: household, members, chores, occurrences (last 8 weeks + 2 weeks ahead + anything still open), trades, notifications, activity (parents only), pauses, stats |
+| `GET /api/state` | Everything the app needs (or `{unchanged:true}` when `v`, `d` and `m` still match): household, members, chores, occurrences (last 8 weeks + 2 weeks ahead + anything still open), trades, notifications, activity (parents only), pauses, stats |
 | `POST /api/setup` | First run only. Needs `SETUP_TOKEN`. Refused once a household exists |
 | `POST /api/join` | Household passphrase → long-lived device cookie |
 | `POST /api/unlock` | PIN → session cookie for that device |
@@ -34,8 +37,8 @@ Action types: `complete`, `uncomplete`, `sub`, `move`, `swap`, `trade_request`, 
 
 ## Occurrence generation
 
-- `households.gen_through` records how far ahead occurrences exist. Each `GET /api/state` extends it to today + 14 days. This keeps working even if nobody opens the app for days, so no cron is needed.
-- Inserts use `ON CONFLICT (chore_id, orig) DO NOTHING`, so generation is idempotent.
+- `households.gen_through` records how far ahead occurrences exist. Each `GET /api/state` extends it to today + 14 days. This keeps working even if nobody opens the app for days, so no cron is needed. `households.swept` makes the daily "replace with the next one" sweep run once per day.
+- Inserts use `INSERT OR IGNORE` with a unique `(chore_id, orig)`, so generation is idempotent.
 - `chores.gen_from` stops a newly created or edited chore from back-filling past dates, which would otherwise appear overdue.
 - Editing a chore deletes its *untouched* future open occurrences and regenerates them. Anything completed, partly done, or with a pending trade is kept. Each occurrence carries a `snap` (name, minutes, steps) so history never changes.
 - Pauses: dates inside a pause are generated as `excused`. Creating a pause also excuses open occurrences already in range.

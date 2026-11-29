@@ -25,6 +25,9 @@ jobs:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,29 +35,31 @@ jobs:
       - run: npm ci
       - name: Check secrets
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
           PIN_PEPPER: ${{ secrets.PIN_PEPPER }}
+          SETUP_TOKEN: ${{ secrets.SETUP_TOKEN }}
         run: |
           missing=""
-          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID DATABASE_URL PIN_PEPPER; do [ -z "${!v}" ] && missing="$missing $v"; done
-          if [ -n "$missing" ]; then echo "::error::Missing GitHub secrets:$missing. See README step 3."; exit 1; fi
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID PIN_PEPPER SETUP_TOKEN; do [ -z "${!v}" ] && missing="$missing $v"; done
+          if [ -n "$missing" ]; then echo "::error::Missing GitHub secrets:$missing. See README step 2."; exit 1; fi
           if [ ${#PIN_PEPPER} -lt 32 ]; then echo "::error::PIN_PEPPER must be at least 32 characters."; exit 1; fi
+      - name: Find or create the D1 database
+        run: |
+          find_id() { npx wrangler d1 list --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>{try{const d=JSON.parse(s).find(x=>x.name==="family-chores");process.stdout.write(d?d.uuid:"")}catch{}})'; }
+          id=$(find_id)
+          if [ -z "$id" ]; then echo "Creating D1 database family-chores"; npx wrangler d1 create family-chores; id=$(find_id); fi
+          if [ -z "$id" ]; then echo "::error::Couldn't find or create the D1 database. Check that the API token includes D1 Edit (README step 1)."; exit 1; fi
+          sed -i "s/^database_id = .*/database_id = \"$id\"/" wrangler.toml
+          echo "Using D1 database $id"
       - name: Apply database migrations
-        run: npm run migrate
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npx wrangler d1 migrations apply family-chores --remote
       - name: Deploy to Cloudflare Workers
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           secrets: |
-            DATABASE_URL
             PIN_PEPPER
             SETUP_TOKEN
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
           PIN_PEPPER: ${{ secrets.PIN_PEPPER }}
           SETUP_TOKEN: ${{ secrets.SETUP_TOKEN }}
