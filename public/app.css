@@ -587,3 +587,7 @@ textarea[data-gw]{width:100%;font:inherit;font-size:16px;border:1px solid var(--
 .gov-k .who-cell{margin-bottom:4px}
 .gov-p{cursor:default}.gov-p .small{color:var(--muted)}
 .gov-k .gov-stale{margin-top:6px}
+.gmonths{display:flex;flex-direction:column;gap:10px;padding:14px}
+.gmo{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px;align-items:center}
+.gmo-l{font-weight:700;font-size:13px;color:var(--muted)}.gmo-t{font-weight:700;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.gmo-w{display:flex;gap:6px;flex-wrap:wrap}.gwk .ringwrap{position:relative}.gwk i{font-style:normal;font-size:13px;font-weight:800}.gwk.now .ringwrap{outline:2px solid var(--ink);outline-offset:1px;border-radius:50%}
