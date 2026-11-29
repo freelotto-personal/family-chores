@@ -7,6 +7,24 @@ const GIDEAS=[{name:'Read',emoji:'📚',unit:'min',target:120,ask:'What are you 
  {name:'Basketball practice',emoji:'🏀',unit:'session',target:3,ask:'What did you work on?'},{name:'Learn about a topic',emoji:'🔭',unit:'session',target:2,ask:'What did you learn?'},
  {name:'Exercise',emoji:'💪',unit:'min',target:90,ask:''},{name:'Draw or make art',emoji:'🎨',unit:'session',target:3,ask:'What did you make?'}];
 const GMAX=3;
+const GEMOJI=[['Reading & learning',['📚','📖','✏️','📝','🔭','🔬','🧪','🌍','🧠','💻','🗣️','🧮']],['Music',['🎹','🎸','🥁','🎻','🎺','🎷','🎤','🎵']],
+ ['Sports',['⚽','🏀','🏈','⚾','🥎','🎾','🏐','🏒','⛸️','🏊','🚴','🤸','🥋','🏃','⛳','🏓']],['Body & mind',['💪','🧘','🤾','🚶','😴','🥗','💧']],
+ ['Making things',['🎨','🖍️','✂️','🧵','📷','🧩','♟️','🧑‍🍳','🛠️','🌱']],['Fun',['⭐','🚀','🎯','🔥','🌈','🦄','🐉','🏆']]];
+/* the kinds of goals a kid picks from first; each fills in sensible defaults they can change */
+const GKINDS=[{k:'read',t:'Reading',e:'📚',q:'',name:()=>'Read',unit:'min',pre:[60,120,180],ask:'What are you reading?'},
+ {k:'music',t:'Music',e:'🎹',q:'Which instrument?',ph:'e.g. piano, guitar',name:x=>`Practice ${x||'music'}`,unit:'min',pre:[60,100,150],ask:'What did you work on?'},
+ {k:'sport',t:'Sports',e:'🏀',q:'Which sport?',ph:'e.g. basketball, soccer',name:x=>`${x?x[0].toUpperCase()+x.slice(1):'Sports'} practice`,unit:'session',pre:[2,3,5],smin:30,ask:'What did you work on?'},
+ {k:'learn',t:'Learn something',e:'🔭',q:'What do you want to learn about?',ph:'e.g. space, coding, Spanish',name:x=>`Learn about ${x||'something new'}`,unit:'session',pre:[1,2,3],smin:20,ask:'What did you learn?'},
+ {k:'art',t:'Art & making',e:'🎨',q:'What kind?',ph:'e.g. drawing, LEGO, baking',name:x=>x?x[0].toUpperCase()+x.slice(1):'Make art',unit:'session',pre:[2,3,4],smin:20,ask:'What did you make?'},
+ {k:'move',t:'Exercise',e:'💪',q:'',name:()=>'Exercise',unit:'min',pre:[60,90,150],ask:''},
+ {k:'other',t:'Something else',e:'✨',q:'What’s your goal?',ph:'e.g. Juggling',name:x=>x?x[0].toUpperCase()+x.slice(1):'My goal',unit:'session',pre:[1,2,3],smin:15,ask:''}];
+const GKGROUP={read:0,learn:0,music:1,sport:2,move:3,art:4,other:5};
+/* the group that fits the kind of goal comes first; the rest fold away under "More emoji" */
+const emojiGroups=(cur,act_,kind)=>{const i=GKGROUP[kind];if(i===undefined)return emojiGrid(cur,act_);const one=GEMOJI[i],rest=GEMOJI.filter((_,j)=>j!==i);
+ const grid=l=>`<div class="bdg-grid">${l.map(e=>`<button class="${e===cur?'on':''}" data-a="${act_}" data-id="${e}" aria-label="${e}" aria-pressed="${e===cur}">${e}</button>`).join('')}</div>`;
+ return `<div class="gemo-lib">${grid(one[1])}<details class="gemo-pick" ${rest.some(([,l])=>l.includes(cur))?'open':''}><summary>More emoji</summary>${rest.map(([t,l])=>`<div class="small" style="margin:6px 0 4px">${t}</div>${grid(l)}`).join('')}</details></div>`};
+const emojiGrid=(cur,act_)=>`<div class="gemo-lib">${GEMOJI.map(([t,l])=>`<div class="small" style="margin:6px 0 4px">${t}</div><div class="bdg-grid">${l.map(e=>`<button class="${e===cur?'on':''}" data-a="${act_}" data-id="${e}" aria-label="${e}" aria-pressed="${e===cur}">${e}</button>`).join('')}</div>`).join('')}</div>`;
+const gEach=g=>g.unit==='session'&&g.smin?` (${g.smin}+ min each)`:'';
 const gAmt=(g,n)=>{const u=GUNIT[g.unit]||GUNIT.session;return `${Number(n).toLocaleString()} ${n===1?u.one:u.many}`};
 const gWeek=(g,ws)=>GLOGS.filter(l=>l.gid===g.id&&l.date>=ws&&l.date<=add(ws,6)).reduce((t,l)=>t+l.amt,0);
 /* weeks in a row the target was met; this week counts once it's met, and an unmet week so far doesn't break it */
@@ -20,18 +38,18 @@ const goalsOf=id=>(GOALS||[]).filter(g=>g.who===id&&g.status!=='removed');
 function goalsSection(id){if(!GOALS)return'';const m=mem(id),me=state.me,adm=me&&isAdmin(me),self=me===id,L=goalsOf(id);
  if(m.role==='admin'&&!L.length)return'';
  const act_=L.filter(g=>g.status==='active'),pend=L.filter(g=>g.status==='pending'),paused=L.filter(gPaused);
- let h=`<div class="sh"><h2>${self?'My goals':`${esc(m.name)}’s goals`}</h2>${adm||self?`<button class="link" data-a="goaladd" data-id="${id}">${icon('plus')}${adm?'Add':'Suggest one'}</button>`:''}</div>`;
+ let h=`<div class="sh"><h2>${self?'My goals':`${esc(m.name)}’s goals`}</h2>${adm||self?`<button class="link" data-a="goalwiz" data-id="${id}">${icon('plus')}${adm?'Add a goal':'Suggest a goal'}</button>`:''}</div>`;
  if(!L.length)return h+`<div class="card goal-empty"><span class="gemo">🌱</span><div><b>${self?'Something you want to get better at?':`Nothing yet for ${esc(m.name)}`}</b><p class="small">Reading, practice, learning about something new. Goals count progress each week. They’re never late and never affect chores.</p>
-  ${adm||self?`<button class="btn" data-a="goaladd" data-id="${id}">${self?'Suggest a goal':'Add a goal'}</button>`:''}</div></div>`;
+  ${adm||self?`<button class="btn pri" data-a="goalwiz" data-id="${id}">${self?'Suggest a goal':'Add a goal'}</button>`:''}</div></div>`;
  h+=`<div class="goals">${act_.map(g=>goalCard(g,adm||self)).join('')}</div>`;
- if(pend.length)h+=`<div class="goals" style="margin-top:8px">${pend.map(g=>`<div class="card goal pend"><span class="gemo">${esc(g.emoji)}</span><div class="gbody"><b>${esc(g.name)}</b><span class="small">${gAmt(g,g.target)} a week · suggested by ${esc(m.name)}</span>
+ if(pend.length)h+=`<div class="goals" style="margin-top:8px">${pend.map(g=>`<div class="card goal pend"><span class="gemo">${esc(g.emoji)}</span><div class="gbody"><b>${esc(g.name)}</b><span class="small">${gAmt(g,g.target)}${gEach(g)} a week · suggested by ${esc(m.name)}</span>${g.why?`<span class="gnote small">“${esc(g.why)}”</span>`:''}
   ${adm?`<div class="gq"><button class="btn sm pri" data-a="goalok" data-id="${g.id}">Say yes</button><button class="btn sm" data-a="goaledit" data-id="${g.id}">Change it first</button><button class="btn sm" data-a="goalno" data-id="${g.id}">Not now</button></div>`:'<span class="tag">Waiting for a parent to say yes</span>'}</div></div>`).join('')}</div>`;
  if(paused.length)h+=`<div class="goals" style="margin-top:8px">${paused.map(g=>`<button class="card goal paused" data-a="goalopen" data-id="${g.id}"><span class="gemo">${esc(g.emoji)}</span><div class="gbody"><b>${esc(g.name)}</b><span class="small">Paused${g.until?` until ${md(g.until)}`:''}. Streak is safe.</span></div></button>`).join('')}</div>`;
  return h}
 function goalCard(g,can){const m=mem(g.who),done=gWeek(g,monday(TODAY)),pct=Math.min(1,done/g.target),st=gStreak(g),u=GUNIT[g.unit],met=done>=g.target;
  const left=Math.max(0,g.target-done),daysLeft=6-((new Date(TODAY+'T12:00').getDay()+6)%7);
  return `<div class="card goal ${met?'met':''}" style="--c:${m.color}"><button class="gopen" data-a="goalopen" data-id="${g.id}" aria-label="Open ${esc(g.name)}">${ring(pct,64,7,m.color,`<span class="gemo">${esc(g.emoji)}</span>`)}</button>
- <div class="gbody" data-a="goalopen" data-id="${g.id}"><b>${esc(g.name)}</b><span class="gnum"><b>${done.toLocaleString()}</b> of ${gAmt(g,g.target)} this week</span>
+ <div class="gbody" data-a="goalopen" data-id="${g.id}"><b>${esc(g.name)}</b><span class="gnum"><b>${done.toLocaleString()}</b> of ${gAmt(g,g.target)} this week${g.unit==='session'&&g.smin?` <span class="small">· ${g.smin}+ min each</span>`:''}</span>
   <span class="small">${met?'Goal met this week 🎉':left&&daysLeft?`${gAmt(g,left)} to go · ${daysLeft} day${daysLeft===1?'':'s'} left`:`${gAmt(g,left)} to go`}${st?` · <span class="gstreak">🔥 ${st} week${st===1?'':'s'} in a row</span>`:''}</span></div>
  ${can?`<div class="gq">${u.quick.map(q=>`<button class="btn sm" data-a="goalq" data-id="${g.id}" data-n="${q}" aria-label="Add ${gAmt(g,q)} to ${esc(g.name)}">+${q}${u.short?' '+u.short:''}</button>`).join('')}</div>`:''}</div>`}
 
@@ -39,7 +57,7 @@ function goalCard(g,can){const m=mem(g.who),done=gWeek(g,monday(TODAY)),pct=Math
 function sGoal(){const s=state.sheet,g=(GOALS||[]).find(x=>x.id===s.id);if(!g)return'';const m=mem(g.who),me=state.me,adm=me&&isAdmin(me),can=adm||me===g.who,u=GUNIT[g.unit];
  const cws=monday(TODAY),done=gWeek(g,cws),wk=[...Array(6)].map((_,i)=>add(cws,-7*(5-i))).map(ws=>({ws,v:gWeek(g,ws),p:gPausedIn(g,ws)}));
  const logs=GLOGS.filter(l=>l.gid===g.id).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.at||0)-(a.at||0)).slice(0,8);
- return `<div class="shead"><span class="gemo lg">${esc(g.emoji)}</span><h3 style="flex:1">${esc(g.name)}<small class="small" style="display:block;font-weight:500">${esc(m.name)} · ${gAmt(g,g.target)} a week</small></h3><button class="iconbtn x" data-a="close" aria-label="Close">${icon('x')}</button></div>
+ return `<div class="shead"><span class="gemo lg">${esc(g.emoji)}</span><h3 style="flex:1">${esc(g.name)}<small class="small" style="display:block;font-weight:500">${esc(m.name)} · ${gAmt(g,g.target)}${gEach(g)} a week</small></h3><button class="iconbtn x" data-a="close" aria-label="Close">${icon('x')}</button></div>
  ${gPaused(g)?`<div class="banner">${icon('pause')}<span>Paused${g.until?` until ${md(g.until)}`:''}. Weeks while paused don’t count, so the streak is safe.</span></div>`:''}
  ${can&&!gPaused(g)?`<div class="card glog"><div class="glogrow"><div class="field" style="max-width:130px"><label for="g-amt">How many ${u.many}</label><input id="g-amt" type="number" inputmode="numeric" min="1" data-g="amt" value="${s.amt||''}" placeholder="${u.quick[0]}"></div>
   <div class="field"><label>When</label><div class="seg"><button class="${s.day!=='y'?'on':''}" data-a="goalday" data-id="t">Today</button><button class="${s.day==='y'?'on':''}" data-a="goalday" data-id="y">Yesterday</button></div></div></div>
@@ -53,17 +71,51 @@ function sGoal(){const s=state.sheet,g=(GOALS||[]).find(x=>x.id===s.id);if(!g)re
 /* ---------- add / suggest / change a goal ---------- */
 function sGoalEdit(){const s=state.sheet,d=s.d,m=mem(d.who),adm=state.me&&isAdmin(state.me),isNew=!d.id,u=GUNIT[d.unit]||GUNIT.min,count=goalsOf(d.who).filter(g=>g.status==='active'&&g.id!==d.id).length;
  return `<div class="shead"><h3 style="flex:1">${isNew?(adm?`New goal for ${esc(m.name)}`:'Suggest a goal'):'Change goal'}</h3><button class="iconbtn x" data-a="close" aria-label="Close">${icon('x')}</button></div>
- ${isNew?`<div class="field"><label>Ideas</label><div class="chips">${GIDEAS.map((x,i)=>`<button class="chip ${d.name===x.name?'on':''}" data-a="goalidea" data-id="${i}">${x.emoji} ${x.name}</button>`).join('')}</div></div>`:''}
- <div class="frow"><div class="field" style="max-width:90px"><label for="ge-emo">Emoji</label><input id="ge-emo" data-ge="emoji" value="${esc(d.emoji)}" maxlength="16" style="font-size:22px;text-align:center"></div>
+ 
+ <div class="frow"><div class="field" style="max-width:70px"><label>Emoji</label><span class="gemo lg" style="display:block;text-align:center">${esc(d.emoji)}</span></div>
   <div class="field"><label for="ge-name">Goal</label><input id="ge-name" data-ge="name" value="${esc(d.name)}" maxlength="40" placeholder="e.g. Read, Practice guitar, Learn about space"></div></div>
  <div class="field"><label>Count it in</label><div class="seg">${Object.entries(GUNIT).map(([k,x])=>`<button class="${d.unit===k?'on':''}" data-a="goalunit" data-id="${k}">${x.many[0].toUpperCase()+x.many.slice(1)}</button>`).join('')}</div></div>
- <div class="field" style="max-width:220px"><label for="ge-t">${u.many[0].toUpperCase()+u.many.slice(1)} each week</label><input id="ge-t" data-ge="target" type="number" inputmode="numeric" min="1" value="${d.target||''}"></div>
+ <div class="frow"><div class="field" style="max-width:200px"><label for="ge-t">${u.many[0].toUpperCase()+u.many.slice(1)} each week</label><input id="ge-t" data-ge="target" type="number" inputmode="numeric" min="1" value="${d.target||''}"></div>
+ ${d.unit==='session'?`<div class="field"><label for="ge-s">Each session is at least</label><select id="ge-s" data-ge="smin"><option value="">Any length</option>${[10,15,20,30,45,60,90].map(n=>`<option value="${n}" ${+d.smin===n?'selected':''}>${n} minutes</option>`).join('')}</select></div>`:''}</div>
+ <details class="gemo-pick"><summary>Change emoji</summary>${emojiGrid(d.emoji,'goalemo')}</details>
  <div class="field"><label for="ge-ask">Question when logging (optional)</label><input id="ge-ask" data-ge="ask" value="${esc(d.ask||'')}" maxlength="60" placeholder="e.g. What did you learn?"></div>
  ${count>=GMAX?`<div class="banner">${icon('alert')}<span>${esc(m.name)} already has ${count} goals. Two or three tends to work best; more can start to feel like homework.</span></div>`:''}
  ${!adm?`<p class="small">A parent will see your idea and can say yes, change it, or talk about it with you.</p>`:''}
  <div class="sfoot"><span style="flex:1"></span><button class="btn" data-a="close">Cancel</button><button class="btn pri" data-a="goalsave">${isNew?(adm?'Add goal':'Send to a parent'):'Save'}</button></div>`}
 
+/* Step by step, in kid language: what kind → which one + emoji → how much → (kids) why → send. Parents use the same steps to add one. */
+function sGoalWiz(){const s=state.sheet,d=s.d,m=mem(d.who),adm=state.me&&isAdmin(state.me),K=GKINDS.find(x=>x.k===d.kind),u=GUNIT[d.unit]||GUNIT.min,last=adm?3:4;
+ const top=`<div class="shead"><h3 style="flex:1">${adm?`New goal for ${esc(m.name)}`:'Suggest a goal'}</h3><button class="iconbtn x" data-a="close" aria-label="Close">${icon('x')}</button></div><div class="gsteps">${[...Array(last)].map((_,i)=>`<i class="${i<s.step?'on':''}"></i>`).join('')}</div>`;
+ const nav=(ok,label)=>`<div class="sfoot">${s.step>1?`<button class="btn" data-a="gwback">Back</button>`:''}<span style="flex:1"></span><button class="btn pri" data-a="${s.step===last?'gwsend':'gwnext'}" ${ok?'':'disabled'}>${label||'Next'}</button></div>`;
+ if(s.step===1)return top+`<h2 class="gw-q">${adm?`What should ${esc(m.name)} work on?`:'What do you want to get better at?'}</h2><div class="gkinds">${GKINDS.map(x=>`<button class="gkind ${d.kind===x.k?'on':''}" data-a="gwkind" data-id="${x.k}"><span>${x.e}</span><b>${x.t}</b></button>`).join('')}</div>`;
+ if(s.step===2)return top+`<h2 class="gw-q">${K.q?(adm?K.q:K.q):`Pick an emoji for ${esc(d.name)}`}</h2>
+  ${K.q?`<div class="field"><input data-gw="what" value="${esc(d.what||'')}" maxlength="30" placeholder="${esc(K.ph||'')}" style="font-size:18px" autofocus></div>`:''}
+  <div class="gprev"><span class="gemo lg">${esc(d.emoji)}</span><b data-gwname>${esc(d.name)}</b></div><div class="small" style="margin-bottom:6px">Pick an emoji</div>${emojiGroups(d.emoji,'gwemo',d.kind)}${nav(!K.q||String(d.what||'').trim())}`;
+ if(s.step===3){const labels=['A little','Some','A lot'];return top+`<h2 class="gw-q">How much each week?</h2>
+  <div class="gpre">${K.pre.map((n,i)=>`<button class="gkind ${+d.target===n?'on':''}" data-a="gwpre" data-id="${n}"><b>${labels[i]}</b><span class="small">${gAmt(d,n)}</span></button>`).join('')}</div>
+  <div class="glogrow" style="margin-top:12px"><div class="field" style="max-width:120px"><label for="gw-t">Or exactly</label><input id="gw-t" type="number" inputmode="numeric" min="1" data-gw="target" value="${d.target||''}"></div>
+  <div class="field"><label>Count it in</label><div class="seg"><button class="${d.unit==='min'?'on':''}" data-a="gwunit" data-id="min">Minutes</button><button class="${d.unit==='session'?'on':''}" data-a="gwunit" data-id="session">Sessions</button></div></div></div>
+  ${d.unit==='session'?`<div class="field"><label>A session is at least</label><div class="chips">${[10,15,20,30,45,60].map(n=>`<button class="chip ${+d.smin===n?'on':''}" data-a="gwsmin" data-id="${n}">${n} min</button>`).join('')}<button class="chip ${!d.smin?'on':''}" data-a="gwsmin" data-id="0">Any</button></div></div>`:''}
+  ${nav(+d.target>0,adm?'Add goal':'Next')}`}
+ return top+`<h2 class="gw-q">Why do you want to do this?</h2><p class="small" style="margin-top:-6px">Optional. Your parents will see it.</p>
+  <div class="field"><textarea data-gw="why" maxlength="140" rows="3" placeholder="e.g. I want to make the team next year">${esc(d.why||'')}</textarea></div>
+  <div class="card goal pend" style="margin-top:6px"><span class="gemo">${esc(d.emoji)}</span><div class="gbody"><b>${esc(d.name)}</b><span class="small">${gAmt(d,+d.target)}${gEach(d)} a week</span></div></div>
+  ${goalsOf(d.who).filter(g=>g.status==='active').length>=GMAX?`<div class="banner" style="margin-top:10px">${icon('alert')}<span>You already have ${GMAX} goals. A parent might suggest swapping one.</span></div>`:''}
+  ${nav(true,'Send to a parent')}`}
 Object.assign(A,{
+ goalwiz:d=>{state.sheet={type:'goalwiz',enter:true,step:1,d:{who:d.id,kind:'',emoji:'🌱',name:'',unit:'min',target:0,smin:0,ask:'',why:''}};renderLayer()},
+ gwkind:d=>{const s=state.sheet,K=GKINDS.find(x=>x.k===d.id);Object.assign(s.d,{kind:K.k,emoji:K.e,unit:K.unit,target:K.pre[1],smin:K.smin||0,ask:K.ask,what:'',name:K.name('')});s.step=2;renderLayer()},
+ gwemo:d=>{state.sheet.d.emoji=d.id;renderLayer()},
+ gwpre:d=>{state.sheet.d.target=+d.id;renderLayer()},
+ gwunit:d=>{const x=state.sheet.d;x.unit=d.id;x.target=d.id==='min'?60:2;x.smin=d.id==='session'?(x.smin||20):0;renderLayer()},
+ gwsmin:d=>{state.sheet.d.smin=+d.id;renderLayer()},
+ gwnext:()=>{state.sheet.step++;renderLayer()},
+ gwback:()=>{state.sheet.step--;renderLayer()},
+ gwsend:async()=>{const d=state.sheet.d,adm=isAdmin(state.me);
+  if(await act('goal_save',{goal:{who:d.who,name:d.name,emoji:d.emoji,unit:d.unit,target:+d.target,smin:d.unit==='session'?+d.smin||0:0,ask:d.ask,why:adm?'':d.why}})){state.sheet=null;renderLayer();render();toast(adm?`Goal added. ${esc(mem(d.who).name)} gets a note.`:'Sent! A parent will take a look.')}},
+ goalemo:d=>{state.sheet.d.emoji=d.id;renderLayer()},
+ goalnote:d=>{const g=(GOALS||[]).find(x=>x.id===d.id);if(!g)return;if(g.status==='pending'&&isAdmin(state.me)){A.atab({id:'overview'});return}
+  state.tab='family';state.member=g.who;render();scrollTo(0,0);if(g.status!=='removed')A.goalopen({id:g.id})},
  goalopen:d=>{state.sheet={type:'goal',id:d.id,enter:true,day:'t'};renderLayer()},
  goalq:async d=>{const g=GOALS.find(x=>x.id===d.id),n=+d.n;if(await act('goal_log',{gid:g.id,amt:n,date:TODAY})){const met=gWeek(g,monday(TODAY))>=g.target,was=gWeek(g,monday(TODAY))-n>=g.target;
   toast(met&&!was?`🎉 ${esc(g.name)}: goal met for the week!`:`+${gAmt(g,n)} ${esc(g.name.toLowerCase())}`);if(met&&!was)celebrate(mem(g.who).color)}},
@@ -72,9 +124,8 @@ Object.assign(A,{
   const was=gWeek(g,monday(TODAY))>=g.target;if(await act('goal_log',{gid:g.id,amt:n,note:s.note||'',date:s.day==='y'?add(TODAY,-1):TODAY})){s.amt='';s.note='';renderLayer();
    const met=gWeek(g,monday(TODAY))>=g.target;toast(met&&!was?`🎉 Goal met for the week!`:'Logged');if(met&&!was)celebrate(mem(g.who).color)}},
  goalunlog:async d=>{if(await act('goal_unlog',{id:d.id})){renderLayer();toast('Removed')}},
- goaladd:d=>{state.sheet={type:'goaledit',enter:true,d:{who:d.id,name:'',emoji:'🌱',unit:'min',target:60,ask:''}};renderLayer()},
+ goaladd:d=>A.goalwiz(d),
  goaledit:d=>{const g=GOALS.find(x=>x.id===d.id);state.sheet={type:'goaledit',enter:true,d:{...g}};renderLayer()},
- goalidea:d=>{const x=GIDEAS[+d.id];Object.assign(state.sheet.d,{name:x.name,emoji:x.emoji,unit:x.unit,target:x.target,ask:x.ask});renderLayer()},
  goalunit:d=>{const s=state.sheet.d;s.unit=d.id;s.target={min:60,session:3,page:100}[d.id];renderLayer()},
  goalsave:async()=>{const d=state.sheet.d;if(!d.name.trim())return toast('Give the goal a name');if(!(+d.target>0))return toast('Enter a weekly amount');
   const adm=isAdmin(state.me);if(await act('goal_save',{goal:d})){state.sheet=null;renderLayer();render();toast(d.id?'Goal updated':adm?'Goal added':'Sent. A parent will take a look.')}},
@@ -85,5 +136,9 @@ Object.assign(A,{
  goaldel:async d=>{const s=state.sheet;if(!s.del){s.del=true;renderLayer();return}if(await act('goal_remove',{gid:d.id})){state.sheet=null;renderLayer();render();toast('Goal removed. Its history is kept.')}},
 });
 document.addEventListener('input',e=>{const el=e.target,s=state.sheet;if(!s||!el.dataset)return;
+ if(s.type==='goalwiz'&&el.dataset.gw){const k=el.dataset.gw;s.d[k]=k==='target'?el.value.replace(/[^0-9]/g,''):el.value;
+  if(k==='what'){const K=GKINDS.find(x=>x.k===s.d.kind);s.d.name=K.name(el.value.trim());const n=document.querySelector('[data-gwname]');if(n)n.textContent=s.d.name;const b=document.querySelector('.sheet [data-a=gwnext]');if(b)b.disabled=!el.value.trim()}
+  if(k==='target'){const b=document.querySelector('.sheet [data-a=gwnext],.sheet [data-a=gwsend]');if(b)b.disabled=!(+s.d.target>0);document.querySelectorAll('.gpre .gkind').forEach(x=>x.classList.toggle('on',+x.dataset.id===+s.d.target))}}
  if(s.type==='goal'&&el.dataset.g)s[el.dataset.g]=el.value;
  if(s.type==='goaledit'&&el.dataset.ge)s.d[el.dataset.ge]=el.dataset.ge==='target'?el.value.replace(/[^0-9]/g,''):el.value});
+document.addEventListener('change',e=>{const el=e.target,s=state.sheet;if(s&&s.type==='goaledit'&&el.dataset&&el.dataset.ge==='smin')s.d.smin=+el.value||0});

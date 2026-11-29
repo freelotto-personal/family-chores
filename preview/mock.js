@@ -100,9 +100,10 @@ function payload(){const admin=me&&me.role==='admin',c=R.cfg;
 // sample goals: Vivi reads and plays basketball, Ella practices piano, Vince has suggested one
 (()=>{const id=n=>S.members.find(q=>q.name===n).id,V=id('Vivi'),E=id('Ella'),X=id('Vince'),ws=monday(today);S.goals=[
   {id:'g1',who:V,name:'Read',emoji:'📚',unit:'min',target:120,ask:'What are you reading?',status:'active',created:add(ws,-42),pauses:[]},
-  {id:'g2',who:V,name:'Basketball practice',emoji:'🏀',unit:'session',target:3,ask:'What did you work on?',status:'active',created:add(ws,-21),pauses:[]},
+  {id:'g2',who:V,name:'Basketball practice',emoji:'🏀',unit:'session',target:3,smin:45,ask:'What did you work on?',status:'active',created:add(ws,-21),pauses:[]},
   {id:'g3',who:E,name:'Practice piano',emoji:'🎹',unit:'min',target:100,ask:'What did you work on?',status:'active',created:add(ws,-35),pauses:[]},
-  {id:'g4',who:X,name:'Learn about space',emoji:'🔭',unit:'session',target:2,ask:'What did you learn?',status:'pending',created:today,by:X,pauses:[]}];
+  {id:'g4',who:X,name:'Learn about space',emoji:'🔭',unit:'session',target:2,smin:20,ask:'What did you learn?',why:'I want to know how black holes work',status:'pending',created:today,by:X,pauses:[]}];
+ S.notes.unshift({id:'ng4',to:'admins',kind:'goalidea',text:'<b>Vince</b> suggested a goal: <b>Learn about space</b> · “I want to know how black holes work”',link:'goal:g4',trade:null,unread:true,when:'Just now'});
  const L=[],lg=(gid,d,amt,note,by)=>L.push({id:'gl'+L.length,gid,date:d,amt,note:note||'',by,at:L.length});
  for(let w=1;w<=5;w++){const s=add(ws,-7*w);lg('g1',add(s,1),40,'',V);lg('g1',add(s,3),45,'',V);lg('g1',add(s,5),w===4?20:45,'',V);lg('g3',add(s,0),35,'',E);lg('g3',add(s,2),35,'',E);lg('g3',add(s,4),w<3?35:20,'',E)}
  for(let w=1;w<=2;w++){const s=add(ws,-7*w);lg('g2',add(s,1),1,'',V);lg('g2',add(s,3),1,'',V);lg('g2',add(s,5),1,'',V)}
@@ -115,12 +116,23 @@ function action(a){const admin=me&&me.role==='admin';if(!me)return err('Enter yo
  const need=()=>{if(!admin)throw err('Only a parent can do that.',403)};const find=id=>R.awards.find(x=>x.id===id);const hist=(x,text)=>(x.hist=x.hist||[]).push({at:today,text,by:me.id});
  try{switch(a.type){
   case'notes_read':S.notes.forEach(n=>{if(n.to===me.id)n.unread=false});break;
-  case'goal_log':{const g=S.goals.find(q=>q.id===a.gid);if(!(admin||me.id===g.who))return err('Only '+g.who+' or a parent can log this.',403);S.glogs.push({id:'gl'+(++seq),gid:g.id,date:a.date||today,amt:+a.amt,note:a.note||'',by:me.id,at:Date.now()});return{}}
+  case'goal_log':{const g=S.goals.find(q=>q.id===a.gid);if(!(admin||me.id===g.who))return err('Only they or a parent can log this.',403);
+   const ws=monday(today),sum=()=>S.glogs.filter(l=>l.gid===g.id&&l.date>=ws).reduce((t,l)=>t+l.amt,0),was=sum();
+   S.glogs.push({id:'gl'+(++seq),gid:g.id,date:a.date||today,amt:+a.amt,note:a.note||'',by:me.id,at:Date.now()});
+   if(was<g.target&&sum()>=g.target){const kid=S.members.find(q=>q.id===g.who);note(g.who,'goal',`🎉 You met your <b>${g.name}</b> goal this week!`,'goal:'+g.id);
+    note('admins','goal',`<b>${kid.name}</b> met their <b>${g.name}</b> goal this week (${sum()} of ${g.target}).`,'goal:'+g.id)}
+   if(a.note&&me.id===g.who)note('admins','goalnote',`<b>${me.name}</b> on ${g.name}: “${a.note}”`,'goal:'+g.id);return{}}
   case'goal_unlog':{S.glogs=S.glogs.filter(l=>l.id!==a.id);return{}}
-  case'goal_save':{const d=a.goal;if(d.id){Object.assign(S.goals.find(q=>q.id===d.id),{name:d.name,emoji:d.emoji,unit:d.unit,target:+d.target,ask:d.ask},d.status==='pending'&&admin?{status:'active',created:today}:{});return{}}
-   S.goals.push({id:'g'+(++seq),who:d.who,name:d.name,emoji:d.emoji||'🌱',unit:d.unit,target:+d.target,ask:d.ask,status:admin?'active':'pending',created:today,by:me.id,pauses:[]});return{}}
-  case'goal_decide':{need();const g=S.goals.find(q=>q.id===a.gid);if(a.ok){g.status='active';g.created=today}else g.status='removed';return{}}
-  case'goal_pause':{need();const g=S.goals.find(q=>q.id===a.gid);if(a.until){g.status='paused';g.until=a.until;g.pauses=[...(g.pauses||[]),{from:today,to:a.until}]}else{g.status='active';const p=(g.pauses||[]).at(-1);if(p)p.to=add(today,-1);delete g.until}return{}}
+  case'goal_save':{const d=a.goal,f={name:d.name,emoji:d.emoji,unit:d.unit,target:+d.target,smin:+d.smin||0,ask:d.ask};
+   if(d.id){const g=S.goals.find(q=>q.id===d.id);const approve=g.status==='pending'&&admin;Object.assign(g,f,approve?{status:'active',created:today}:{});
+    if(approve)note(g.who,'goal',`${me.name} said yes to your goal <b>${g.name}</b> (with a few changes). Let’s go!`,'goal:'+g.id);return{}}
+   const g={id:'g'+(++seq),who:d.who,...f,why:d.why||'',status:admin?'active':'pending',created:today,by:me.id,pauses:[]};S.goals.push(g);
+   if(admin)note(g.who,'goal',`${me.name} added a goal for you: <b>${g.name}</b>, ${g.target} ${g.unit==='min'?'minutes':'sessions'} a week.`,'goal:'+g.id);
+   else note('admins','goalidea',`<b>${me.name}</b> suggested a goal: <b>${g.name}</b>${g.why?` · “${g.why}”`:''}`,'goal:'+g.id);return{}}
+  case'goal_decide':{need();const g=S.goals.find(q=>q.id===a.gid);if(a.ok){g.status='active';g.created=today;note(g.who,'goal',`${me.name} said yes to your goal <b>${g.name}</b>! 🎉`,'goal:'+g.id)}
+   else{g.status='removed';note(g.who,'goal',`${me.name} wants to talk about your goal idea <b>${g.name}</b> first.`,null)}return{}}
+  case'goal_pause':{need();const g=S.goals.find(q=>q.id===a.gid);if(a.until){g.status='paused';g.until=a.until;g.pauses=[...(g.pauses||[]),{from:today,to:a.until}];note(g.who,'goal',`<b>${g.name}</b> is paused for now. Your streak is safe.`,'goal:'+g.id)}
+   else{g.status='active';const p=(g.pauses||[]).at(-1);if(p)p.to=add(today,-1);delete g.until;note(g.who,'goal',`<b>${g.name}</b> is back on. Welcome back!`,'goal:'+g.id)}return{}}
   case'goal_remove':{need();S.goals.find(q=>q.id===a.gid).status='removed';return{}}
   case'badge_save':{need();const b=a.badge;if(!b.name)return err('Give it a name');const ms=S.measures[b.stat];const nb={...b,scope:ms.scope,n:+b.n};const i=S.badges.findIndex(x=>x.k===b.k);
    if(i>=0)S.badges[i]=nb;else{nb.k='b'+(++seq);S.badges.push(nb)}for(const id in S.bv)S.bv[id][nb.k]=S.bv[id][nb.k]||Math.min(nb.n,3);if(nb.stat==='every'){S.fev=S.fev||{};const kids=S.members.filter(q=>q.active&&(nb.who==='all'||q.role!=='admin'));S.fev[nb.k]={r:kids.length-1,t:kids.length,d:null,ok:kids.slice(1).map(q=>q.id)}}if(nb.scope==='family')S.fbv[nb.k]=S.fbv[nb.k]||1;return{}}
