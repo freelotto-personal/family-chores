@@ -1,6 +1,9 @@
 // Homebase Worker: serves the app (static assets) and the JSON API under /api/*, backed by Cloudflare D1.
 // Every rule that matters is enforced here; the browser only hides buttons for convenience.
 import * as L from './lib';
+import { HttpError, fail } from './errors';
+import * as RDB from './rewards-db';
+import * as RW from './rewards';
 
 export interface Env {
   ASSETS?: { fetch(req: Request): Promise<Response> };
@@ -8,14 +11,12 @@ export interface Env {
   PIN_PEPPER: string;     // long random secret mixed into every PIN and passphrase hash
   SETUP_TOKEN?: string;   // one-time code for the first-run setup screen
 }
-type Ctx = { db: Q; hh: any; today: string; me: any; env: Env; dev?: any };
+export type Ctx = { db: Q; hh: any; today: string; me: any; env: Env; dev?: any };
 
 const DEFAULT_RULES = { selfMove: true, crossWeek: false, overdueMove: false, trades: true, tradeApproval: false, partialTrade: false, supersedeMiss: true, timeout: 5, pinLength: 4 };
 const CATS = ['kitchen', 'bathroom', 'bedroom', 'living', 'laundry', 'outdoors', 'pets', 'garbage', 'maint', 'misc'];
 const COLOR = /^#[0-9a-fA-F]{6}$/;
 
-class HttpError extends Error { constructor(public status: number, msg: string, public extra: Record<string, unknown> = {}) { super(msg); } }
-const fail = (msg: string, status = 400, extra: Record<string, unknown> = {}): never => { throw new HttpError(status, msg, extra); };
 const waitText = (s: number) => s >= 90 ? `${Math.ceil(s / 60)} minutes` : `${s} seconds`;
 const json = (data: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers } });
@@ -27,13 +28,14 @@ const uuid = () => crypto.randomUUID();
 
 // ---------- D1 helpers ----------
 const norm = (v: unknown) => v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : (v !== null && typeof v === 'object') ? JSON.stringify(v) : v;
-class Q {
+export class Q {
   constructor(public db: D1Database) {}
   stmt(sql: string, ...p: unknown[]) { return this.db.prepare(sql).bind(...p.map(norm)); }
   async all<T = any>(sql: string, ...p: unknown[]) { return (await this.stmt(sql, ...p).all<T>()).results; }
   first<T = any>(sql: string, ...p: unknown[]) { return this.stmt(sql, ...p).first<T>(); }
   async run(sql: string, ...p: unknown[]) { return (await this.stmt(sql, ...p).run()).meta.changes ?? 0; }
-  async batch(stmts: D1PreparedStatement[]) { for (let i = 0; i < stmts.length; i += 50) await this.db.batch(stmts.slice(i, i + 50)); }
+  /** Runs statements in atomic groups of 50; returns how many rows changed. */
+  async batch(stmts: D1PreparedStatement[]) { let n = 0; for (let i = 0; i < stmts.length; i += 50) for (const r of await this.db.batch(stmts.slice(i, i + 50))) n += r.meta?.changes ?? 0; return n; }
 }
 const parse = (s: any, fallback: any) => { if (s === null || s === undefined) return fallback; try { return JSON.parse(s); } catch { return fallback; } };
 const occRow = (o: any) => o && ({ ...o, subs: parse(o.subs, []), snap: parse(o.snap, {}), hist: parse(o.hist, []), vol: !!o.vol, on_time: o.on_time === null ? null : !!o.on_time });
@@ -111,6 +113,7 @@ async function route(req: Request, url: URL, env: Env, db: Q): Promise<Response>
       return json({ unchanged: true });
     return json(await buildState(ctx));
   }
+  if (path === '/api/ledger') return json(await RDB.ledgerPage(ctx, url.searchParams.get('member') || '', url.searchParams.get('before') || ''));
   if (path === '/api/unlock' && post) return unlock(ctx, dev, body);
   if (path === '/api/lock' && post) {
     await db.run('delete from sessions where device_hash = ?', dev.token_hash);
@@ -280,7 +283,7 @@ async function statsFor(ctx: Ctx, members: any[], applied: any[]) {
   const { db, hh, today } = ctx;
   const key = `${hh.version}|${today}`;
   if (hh.stats_key === key && hh.stats_cache) return parse(hh.stats_cache, null);
-  const rows = (await db.all(`select who, orig, due, status, on_time, vol, done_date, returned is not null as returned, coalesce(json_extract(snap, '$.min'), 0) as min
+  const rows = (await db.all(`select id, chore_id as cid, who, orig, due, status, on_time, vol, done_date, returned is not null as returned, coalesce(json_extract(snap, '$.min'), 0) as min
     from occurrences where household_id = ? and who is not null`, hh.id)).map((r: any) => ({ ...r, vol: !!r.vol, returned: !!r.returned, on_time: r.on_time === null ? null : !!r.on_time }));
   const byMember = new Map<string, L.StatOcc[]>();
   for (const m of members) if (m.active) byMember.set(m.id, []);
@@ -288,8 +291,22 @@ async function statsFor(ctx: Ctx, members: any[], applied: any[]) {
   const stats: Record<string, L.MemberStats> = {};
   for (const m of members) stats[m.id] = L.memberStats(byMember.get(m.id) || rows.filter((r: any) => r.who === m.id), today,
     { supersedeMiss: hh.rules.supersedeMiss, trades: applied.filter((t: any) => t.from_id === m.id || t.to_id === m.id).length });
-  const out = { stats, fam: L.familyStats(byMember, today, hh.rules.supersedeMiss) };
-  await db.run('update households set stats_cache = ?, stats_key = ? where id = ?', out, key, hh.id);
+  const out: any = { stats, fam: L.familyStats(byMember, today, hh.rules.supersedeMiss), prog: {} };
+  // Rewards read the very same records and week rules, then the engine brings awards up to date (see rewards-db.ts).
+  const rewards = (await db.all('select * from rewards where household_id = ?', hh.id)).map(RDB.rewardRow);
+  if (rewards.length || hh.reward_cfg) {
+    const weeks = new Map<string, RW.Week[]>(), badges = new Map<string, Record<string, string | null>>(), occs = new Map<string, RW.Occ[]>();
+    for (const [id, list] of byMember) {
+      const w = RW.weeksOf(list, today, hh.rules.supersedeMiss); weeks.set(id, w); occs.set(id, list as RW.Occ[]);
+      badges.set(id, RW.badgeDates(list, w, today, applied.filter((t: any) => t.from_id === id || t.to_id === id).length));
+    }
+    const facts: RW.Facts = { today, members: members.map((m: any) => ({ id: m.id, name: m.name, role: m.role, active: !!m.active })), occs, weeks, fam: RW.familyWeeks(weeks), badges };
+    try {
+      if (await RDB.reconcile(ctx, facts)) { await bump(db, hh); hh.version++; }
+      out.prog = RDB.progressAll(rewards, facts);
+    } catch (e) { console.error('rewards', e); } // a rewards problem must never stop the chore app
+  }
+  await db.run('update households set stats_cache = ?, stats_key = ? where id = ?', out, `${hh.version}|${today}`, hh.id);
   return out;
 }
 
@@ -312,7 +329,9 @@ async function buildState(ctx: Ctx) {
   ]);
   const when = (iso: string) => { const d = L.localDate(tz, new Date(iso)); return (d === today ? '' : (d === L.add(today, -1) ? 'Yesterday' : L.dayLabel(d)) + ' · ') + clock(iso, tz); };
   for (const m of members) m.active = !!m.active;
-  const { stats, fam } = await statsFor(ctx, members, applied);
+  const { stats, fam, prog } = await statsFor(ctx, members, applied);
+  let rewards: any = { on: false, list: [], awards: [], money: {}, ledger: [], prog: {} };
+  try { rewards = await RDB.rewardsState(ctx, members, prog); } catch (e) { console.error('rewards state', e); }
   const visible = (n: any) => !me || n.to_id === me.id || (!n.to_id && admin);
   return {
     household: { name: hh.name, tz, rules: hh.rules, today, personal: !!ctx.dev?.personal, version: hh.version },
@@ -328,6 +347,7 @@ async function buildState(ctx: Ctx) {
     notes: notes.filter(visible).map((n: any) => ({ id: n.id, to: n.to_id || 'admins', kind: n.kind, text: n.body, trade: n.trade_id, link: n.link, unread: !!n.unread, when: when(n.created_at) })),
     log: activity.map((a: any) => ({ who: a.who, text: a.body, when: when(a.at) })),
     pauses: pauses.map((p: any) => ({ id: p.id, who: p.who, label: p.label, from: p.from_date, to: p.to_date })),
+    badges: RW.BADGES, rewards,
   };
 }
 
@@ -344,6 +364,11 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
     where o.id = ? and o.household_id = ?`, id, hh.id)) || fail('That chore no longer exists. Refresh and try again.', 404);
   const ownerOrAdmin = (o: any) => { if (o.who !== me.id && !admin) fail('Only the person it belongs to, or a parent, can change this.', 403); };
   const name = (o: any) => o.snap?.name || o.cname;
+  if (String(a.type || '').startsWith('rw_')) {
+    const ms = (await db.all('select id, name, role, active from members where household_id = ?', hh.id)).map((m: any) => ({ ...m, active: !!m.active }));
+    const r = await RDB.rewardAction(ctx, a, ms);
+    if (r !== undefined) return r;
+  }
   const nameOf = async (id: string) => (await member(id)).name;
   const isLate = (o: any) => o.status === 'open' && o.due < today;
   const addHist = (id: string, line: string) => db.stmt(`update occurrences set hist = json_insert(hist, '$[#]', ?), version = version + 1 where id = ?`, line, id);

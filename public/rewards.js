@@ -157,7 +157,7 @@ const TRIGS={individual:[['streak','Streak','Perfect weeks in a row'],['perfect_
 const FREQS={streak:['once','every'],perfect_total:['once','every'],fam_streak:['once','every'],fam_total:['once','every'],count:['once','every'],goal:['once','every'],week:['period'],month:['period'],badge:['once'],chore:['each','once']};
 const FREQ_L={once:['One time','Earned once, then done'],every:['Every milestone','Again at each new milestone (4, 8, 12…)'],period:['Every period','Once per qualifying week or month'],each:['Every time','Each time the chore is done']};
 function newReward(base){const d=JSON.parse(JSON.stringify(base||{type:'money',name:'',emoji:'',cents:500,scope:'individual',elig:{k:'children'},trig:{k:'streak',n:4},freq:{k:'once'}}));
- d.desc=d.desc||'';d.start=d.start||TODAY;d.end=d.end||'';d.showOnChore=d.showOnChore!==false;d.trackFrom=d.trackFrom||'new';
+ d.elig=d.elig||{k:'children'};d.freq=d.freq||{k:'once'};d.desc=d.desc||'';d.start=d.start||TODAY;d.end=d.end||'';d.showOnChore=d.showOnChore!==false;d.trackFrom=d.trackFrom||'new';
  if(!d.approval)d.approval=cfg().approval==='manual'||d.trig.k==='chore'?'manual':'auto';if(d.trig.k==='chore'&&!d.trig.chore){const c=vols.find(v=>v.status==='active')||chores.find(c=>c.status==='active');d.trig.chore=c?.id}return d}
 function sReward(){const s=state.sheet,d=s.draft,locked=s.locked,fam=d.scope==='family';const T=TRIGS[d.scope],F=FREQS[d.trig.k]||['once'];
  const seg=(a,cur,opts,dis)=>`<div class="seg">${opts.map(([k,l])=>`<button class="${cur===k?'on':''}" data-a="${a}" data-id="${k}" ${dis?'disabled':''}>${l}</button>`).join('')}</div>`;
@@ -179,12 +179,15 @@ function sReward(){const s=state.sheet,d=s.draft,locked=s.locked,fam=d.scope==='
  ${trigFields}
  <div class="field"><label>6 · How often</label>${seg('rwfreq',d.freq.k,F.map(k=>[k,FREQ_L[k][0]]),locked)}<span class="small">${FREQ_L[d.freq.k]?.[1]||''}${d.freq.k==='every'&&t.k.includes('streak')?'. A missed week starts a new streak, and milestones count again from there.':''}</span></div>
  ${d.freq.k!=='once'?`<div class="frow"><div class="field"><label for="rw-me">Limit per person <span class="small">(optional)</span></label><input id="rw-me" type="number" min="1" data-rf="maxEach" value="${d.freq.maxEach||''}" placeholder="No limit" ${fam?'disabled':''}></div><div class="field"><label for="rw-mt">Limit for the household</label><input id="rw-mt" type="number" min="1" data-rf="maxTotal" value="${d.freq.maxTotal||''}" placeholder="No limit"></div></div>`:''}
- <div class="frow"><div class="field"><label for="rw-st">7 · Starts</label><input id="rw-st" type="date" data-m="start" value="${d.start}"></div><div class="field"><label for="rw-en">Ends <span class="small">(optional)</span></label><input id="rw-en" type="date" data-m="end" value="${d.end}"></div></div>
+ <div class="frow"><div class="field"><label for="rw-st">7 · Starts</label><input id="rw-st" type="date" data-m="start" min="${TODAY}" value="${d.start}"></div><div class="field"><label for="rw-en">Ends <span class="small">(optional)</span></label><input id="rw-en" type="date" data-m="end" value="${d.end}"></div></div>
  ${!s.id&&['streak','perfect_total','fam_streak','fam_total','count'].includes(t.k)?`<div class="field"><label>Progress already made</label>${seg('rwtrack',d.trackFrom,[['new','Start counting from today'],['existing','Count it']])}<span class="small">${d.trackFrom==='existing'?'Someone already on a 6-week streak would earn an 8-week reward in 2 weeks. Milestones already passed are not paid.':'Nobody is paid for progress made before today.'}</span></div>`:''}
  <div class="field"><label>8 · Approval</label>${seg('rwappr2',d.approval,[['auto','Automatic'],['manual','I approve each one']])}<span class="small">${d.approval==='auto'?'Approved as soon as it’s earned. Good for streaks and badges.':'Waits in your queue. Good when the quality of the work matters.'}</span></div>
  ${t.k==='chore'?`<div class="toggle"><div><b>Show on the chore card</b><span>Kids see the reward before they start</span></div><button class="sw ${d.showOnChore?'on':''}" data-a="rwshow" aria-pressed="${d.showOnChore}"></button></div>`:''}
+ ${s.id&&d.trig.k==='goal'?rwGoalField(s.id):''}
  <div class="field" style="margin-top:14px"><label>9 · Preview <span class="small">(how the family sees it)</span></label><div id="rw-prev">${rwPreview()}</div></div>
  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri big" data-a="rwsave">${s.id?'Save changes':'Save and turn on'}</button>${s.id?`<button class="btn" data-a="rwdup">${icon('copy')}Duplicate</button><button class="btn" data-a="rwstatus" data-id="${s.status==='paused'?'active':'paused'}">${icon('pause')}${s.status==='paused'?'Resume':'Pause'}</button><button class="btn danger" data-a="rwstatus" data-id="${s.status==='archived'?'active':'archived'}">${icon('archive')}${s.status==='archived'?'Restore':'Archive'}</button>`:''}</div>`}
+function rwGoalField(id){const r=rw.list.find(x=>x.id===id);if(!r)return'';const who=r.scope==='family'?['family']:active().filter(m=>eligible(r,m.id)).map(m=>m.id);
+ return `<div class="field"><label>Progress so far</label><div class="list">${who.map(w=>{const v=(r.goal||{})[w]||0;return `<div class="rw-aw" style="cursor:default"><div class="rbody"><div class="rname">${w==='family'?'Whole family':esc(memOr(w).name)}</div><div class="rmeta">${v} of ${r.trig.n}</div></div><button class="iconbtn" data-a="rwgoal" data-id="${id}" data-to="${w}" data-d="-1" aria-label="Minus one">−</button><button class="iconbtn" data-a="rwgoal" data-id="${id}" data-to="${w}" data-d="1" aria-label="Plus one">${icon('plus')}</button></div>`}).join('')}</div><span class="small">Tap + when progress is made. The reward is earned when it reaches ${r.trig.n}.</span></div>`}
 function rwPreview(){const d=state.sheet.draft;const r={...d,name:d.name||(d.type==='money'?'Your reward':'Family treat'),id:'_p'};const who=d.scope==='family'?'family':(d.elig.k==='some'?d.elig.ids[0]:active().find(m=>m.role!=='admin')?.id)||'family';
  const n=d.trig.n||1;const fake={v:Math.max(0,Math.min(n-1,Math.round(n*.75))),n,label:'',hint:''};if(d.trig.k==='streak'||d.trig.k==='fam_streak'){fake.weeks=[...Array(fake.v)].map(()=>'perfect').concat('track');fake.label=`${fake.v} of ${n} weeks`;fake.hint=n-fake.v===1?'One more perfect week!':`${n-fake.v} more perfect weeks`}
  if(d.trig.k==='chore'){const c=chore(d.trig.chore);return `<div class="row" style="--c:${memOr(who).color};cursor:default"><span class="cico">${icon(c.cat||'misc')}</span><div class="rbody"><div class="rname">${esc(c.name)}</div><div class="rmeta">${c.min||15} min${d.showOnChore?` <span class="tag rw">${rwEmoji(r)} ${rwPrize(r)}</span>`:''}</div></div></div>`}
@@ -251,6 +254,7 @@ Object.assign(A,{
  rwshow:()=>{state.sheet.draft.showOnChore=!state.sheet.draft.showOnChore;renderLayer()},
  rwsave:async()=>{const s=state.sheet,d=s.draft;if(!d.name.trim())return toast('Give the reward a name');if(d.type==='money'&&!(d.cents>0))return toast('Enter an amount');if(d.elig.k==='some'&&!d.elig.ids.length&&d.scope!=='family')return toast('Pick at least one person');
   if(await act('rw_save',{id:s.id||null,reward:d})){state.sheet=null;state.rwTab='rewards';render();toast(s.id?'Saved. Rewards already earned keep their terms.':'Saved and on. The family can see it now.')}},
+ rwgoal:async d=>{const r=rw.list.find(x=>x.id===d.id);const v=Math.max(0,((r.goal||{})[d.to]||0)+(+d.d));if(await act('rw_goal',{id:d.id,to:d.to,value:v}))renderLayer()},
  rwdup:()=>{const d=JSON.parse(JSON.stringify(state.sheet.draft));d.name+=' (copy)';state.sheet={type:'reward',draft:d,dupOf:state.sheet.id};renderLayer();toast('Duplicated. Change the rule, then save. You can archive the old one after.')},
  rwstatus:async d=>{const s=state.sheet;if(await act('rw_status',{id:s.id,status:d.id})){state.sheet=null;render();toast(d.id==='archived'?'Archived. Earned rewards and history are kept.':d.id==='paused'?'Paused. Nothing new is earned until you resume.':'Back on')}},
  rwdec:d=>adminDo(()=>{const a=rw.awards.find(x=>x.id===d.id);let skip=false;try{skip=d.v==='approve'&&localStorage.getItem('rwSkipApprove')==='1'}catch{}
@@ -272,7 +276,7 @@ Object.assign(A,{
  rwmto:d=>{const x=state.sheet.draft;x.to=d.id;if(d.id==='family'&&x.type==='money')x.type='experience';renderLayer()},
  rwmtype:d=>{state.sheet.draft.type=d.id;renderLayer()},
  rwmsave:async()=>{const d=state.sheet.draft;if(d.type==='money'&&!(parseFloat(d.dollars)>0))return toast('Enter an amount');if(d.type!=='money'&&!(d.name||'').trim())return toast('Say what the reward is');
-  if(await act('rw_manual',{to:d.to,type:d.type,cents:Math.round(parseFloat(d.dollars||0)*100),name:d.name,why:d.why,idem:state.sheet.idem||(state.sheet.idem=crypto.randomUUID())})){state.sheet=null;render();celebrate(memOr(d.to).color||'#F5C33B');toast(`Given to ${d.to==='family'?'the whole family':esc(memOr(d.to).name)}`)}},
+  if(await act('rw_manual',{to:d.to,rtype:d.type,cents:Math.round(parseFloat(d.dollars||0)*100),name:d.name,why:d.why,idem:state.sheet.idem||(state.sheet.idem=crypto.randomUUID())})){state.sheet=null;render();celebrate(memOr(d.to).color||'#F5C33B');toast(`Given to ${d.to==='family'?'the whole family':esc(memOr(d.to).name)}`)}},
  rwuse:d=>{const a=rw.awards.find(x=>x.id===d.id);auth(ownerOr(a.to),async m=>{if(await act('rw_request',{id:a.id})){if(state.sheet?.type==='rwaward')state.sheet=null;render();celebrate(m.color);toast(`Asked! A parent will set up ${esc(a.name)} with you.`)}},`to use <b>${esc(a.name)}</b>`)},
  rwful:d=>adminDo(()=>openSheet({type:'rwdate',ful:true,id:d.id,draft:{date:TODAY,note:''}})),
  rwplan:d=>adminDo(()=>{const a=rw.awards.find(x=>x.id===d.id);openSheet({type:'rwdate',ful:false,id:d.id,draft:{date:a.planned||add(TODAY,6),note:''}})}),
@@ -289,7 +293,7 @@ document.addEventListener('change',e=>{if(e.target.id==='rw-b'){const v=Math.rou
 // Who the page is for: the person it was opened for, else whoever is unlocked, else the first child.
 const rwPageFor=()=>[state.rwPage,state.me].find(id=>id&&mem(id))||active().find(m=>m.role!=='admin')?.id;
 function rwHeaderChip(){if(!rwOn()||!state.me||!canMoney(state.me)||isAdmin(state.me))return'';const x=rw.money[state.me];
- return `<button class="rw-chip" data-a="rwpage" data-id="${state.me}" aria-label="Your rewards: ${usd(x.balance,1)} to be paid"><span class="rw-chip-e" aria-hidden="true">🎉</span><b>${usd(x.balance,1)}</b></button>`}
+ return `<button class="rw-chip" data-a="rwpage" data-id="${state.me}" aria-label="Your rewards: ${usd(x.balance,1)} to be paid">${x.balance>0?'<span class="rw-chip-e" aria-hidden="true">🎉</span>':''}<b>${usd(x.balance,1)}</b></button>`}
 function vRewards(){const id=rwPageFor();const m=id&&mem(id);if(!m||!rwOn())return head('Rewards','')+'<div class="empty"><b>Rewards are off</b></div>';
  const mine=state.me===id||isAdmin(state.me),see=mine||cfg().peersAvail,seeAw=mine||cfg().peersEarned;
  const L=cfg().indiv&&see?rwList().filter(r=>!isFam(r)&&eligible(r,id)):[];
@@ -303,7 +307,7 @@ function vRewards(){const id=rwPageFor();const m=id&&mem(id);if(!m||!rwOn())retu
  const back=state.rwBack||'achievements';
  let h=head(`${esc(m.name)}’s rewards`,mine?'Keep it up!':'Rewards and progress',`tab" data-t="${back}`);
  // hero
- h+=`<div class="card rw-hero" style="--c:${m.color}"><div class="rw-hero-main">${av(m,'xl')}<div>${money?`<div class="rw-big">${usd(money.balance,1)}</div><div class="rw-hero-l">Earned, ready to be paid${money.pending?` · <b>+${usd(money.pending,1)}</b> waiting for a parent`:''}</div>`
+ h+=`<div class="card rw-hero" style="--c:${m.color}"><div class="rw-hero-main">${av(m,'xl')}<div>${money?`<div class="rw-big">${usd(money.balance,1)}</div><div class="rw-hero-l">${money.balance>0?'Earned, ready to be paid':money.balance===0?'All paid up':'Balance after a correction'}${money.pending?` · <b>+${usd(money.pending,1)}</b> waiting for a parent`:''}</div>`
   :`<div class="rw-big sm">${plural(aw.filter(a=>!['declined','reversed','canceled'].includes(a.status)).length,'reward')} earned</div><div class="rw-hero-l">${cfg().money&&!state.me?'Enter your PIN to see your money.':next?`Next up: ${esc(next.r.name)}`:'Keep going. Every perfect week counts.'}</div>`}</div></div>
   ${money?`<div class="rw-hero-stats"><div><b>${usd(money.earned,1)}</b><span>Earned all-time</span></div><div><b>${usd(money.paid,1)}</b><span>Paid so far</span></div><div><b>${got.length+coming.filter(a=>a.status==='approved').length}</b><span>Rewards earned</span></div></div>`
   :(cfg().money&&!state.me&&m.role!=='admin'?`<button class="btn pri" data-a="unlock">${icon('unlock')}Enter ${esc(m.name)}’s PIN</button>`:'')}</div>`;
@@ -316,7 +320,7 @@ function vRewards(){const id=rwPageFor();const m=id&&mem(id);if(!m||!rwOn())retu
  const ready=coming.filter(a=>a.type!=='money'&&a.status==='approved'),soon=coming.filter(a=>!ready.includes(a));
  if(ready.length)right.push(`<div class="sh"><h2>Ready to use</h2><span class="meta">Earned and approved</span></div><div class="list">${ready.map(rwTicket).join('')}</div>`);
  if(soon.length)right.push(`<div class="sh"><h2>Coming to you</h2></div><div class="list">${soon.map(a=>awRow(a)).join('')}</div>`);
- if(money){const led=(rw.ledger||[]).filter(e=>e.to===id).sort((a,b)=>a.at<b.at?-1:a.at>b.at?1:0);let run=0;const rows=led.map(e=>({...e,run:run+=e.cents})).reverse();
+ if(money){const rows=ledgerRows(id);
   right.push(`<div class="sh"><h2>Money history</h2></div><div class="card rw-ledger">${rows.length?`<table><thead><tr><th>Date</th><th>What</th><th class="num">Amount</th><th class="num">Balance</th></tr></thead><tbody>${rows.slice(0,5).map(e=>`<tr><td>${md(e.at)}</td><td>${esc(e.kind==='payment'?`Paid by ${memOr(e.by).name}`:e.text)}</td><td class="num ${e.cents<0?'neg':''}">${e.cents>0?'+':''}${usd(e.cents,1)}</td><td class="num bal">${usd(e.run,1)}</td></tr>`).join('')}</tbody></table>`:'<div class="small" style="padding:14px">No money yet. Your first reward will show up here.</div>'}</div>${rows.length>5?`<button class="link" data-a="rwledger" data-id="${id}">Full history · ${plural(rows.length,'entry').replace('entrys','entries')}${icon('chev')}</button>`:''}`)}
  if(got.length)right.push(`<div class="sh"><h2>Reward history</h2></div><div class="list">${got.slice(0,state.rwAll?99:4).map(a=>awRow(a)).join('')}</div>${got.length>4&&!state.rwAll?`<button class="link" style="margin-top:8px" data-a="rwall">Show all ${got.length}${icon('chev')}</button>`:''}`);
  if(!left.length&&!right.length)left.push('<div class="empty" style="margin-top:20px"><b>No rewards yet</b>When a parent adds rewards, they’ll show up here.</div>');
@@ -328,13 +332,21 @@ Object.assign(A,{
 
 /* Money history, grouped by month. The server sends recent months with the state and older ones on request
    (GET /api/ledger?member=&before=YYYY-MM), so the app never loads a child's whole history at once. */
-function rwLedgerMonths(id,n,admin){const led=(rw.ledger||[]).filter(e=>e.to===id).sort((a,b)=>a.at<b.at?-1:a.at>b.at?1:0);let run=0;const rows=led.map(e=>({...e,run:run+=e.cents})).reverse();
+function rwLedgerMonths(id,n,admin){const rows=ledgerRows(id);
  if(!rows.length)return '<div class="card"><div class="small">Nothing yet.</div></div>';
  const months=[...new Set(rows.map(e=>e.at.slice(0,7)))];const show=months.slice(0,n);
  const label=k=>`${ML[+k.slice(5,7)-1]} ${k.slice(0,4)}`;
  return show.map(k=>{const L=rows.filter(e=>e.at.slice(0,7)===k);const inn=L.filter(e=>e.cents>0).reduce((t,e)=>t+e.cents,0),out=-L.filter(e=>e.kind==='payment').reduce((t,e)=>t+e.cents,0);
   return `<div class="rw-month"><div class="rw-mhead"><b>${label(k)}</b><span>${inn?`<span class="pos">+${usd(inn,1)} earned</span>`:''}${out?`<span>${usd(out,1)} paid</span>`:''}</span></div><div class="card rw-ledger"><table><tbody>${L.map(e=>`<tr><td>${md(e.at)}</td><td>${esc(e.kind==='payment'&&!admin?`Paid by ${memOr(e.by).name}`:e.text)}${admin&&e.by&&e.kind!=='payment'?`<span class="small"> · ${esc(memOr(e.by).name)}</span>`:''}</td><td class="num ${e.cents<0?'neg':''}">${e.cents>0?'+':''}${usd(e.cents,1)}</td><td class="num bal">${usd(e.run,1)}</td></tr>`).join('')}</tbody></table></div></div>`}).join('')
- +(months.length>n?`<button class="btn" style="margin-top:12px;width:100%" data-a="rwmore">Show earlier months</button>`:`<div class="small" style="text-align:center;margin-top:12px">That’s everything since ${label(months.at(-1))}.</div>`)}
+ +(months.length>n||rwMoreOnServer(id)?`<button class="btn" style="margin-top:12px;width:100%" data-a="rwmore" data-id="${id}">Show earlier months</button>`:`<div class="small" style="text-align:center;margin-top:12px">That’s everything since ${label(months.at(-1))}.</div>`)}
 function sRwLedger(){const id=state.sheet.id,m=memOr(id),x=rw.money[id];return `<div class="shead"><h3 style="flex:1">${esc(m.name)}’s money history</h3><button class="iconbtn x" data-a="scrim" aria-label="Close">${icon('x')}</button></div>
  ${x?`<div class="small" style="margin:-6px 0 12px">Balance now <b style="color:var(--ink)">${usd(x.balance,1)}</b> · earned all-time ${usd(x.earned,1)} · paid ${usd(x.paid,1)}</div>`:''}${rwLedgerMonths(id,state.rwMonths||3,isAdmin(state.me))}`}
-Object.assign(A,{rwledger:d=>{state.rwMonths=3;openSheet({type:'rwledger',id:d.id})},rwmore:()=>{state.rwMonths=(state.rwMonths||3)+3;state.sheet?renderLayer():render()}});
+// Older months are fetched only when asked for, so the app never loads years of history at once.
+const rwOlder={};
+function ledgerRows(id){const L=(rw.ledger||[]).filter(e=>e.to===id).slice().sort((a,b)=>a.at<b.at?1:a.at>b.at?-1:0);let run=(rw.money[id]||{}).balance||0;return L.map(e=>{const r={...e,run};run-=e.cents;return r})}
+const rwMoreOnServer=id=>rw.ledgerFrom&&rwOlder[id]!==false&&(rw.ledger||[]).some(e=>e.to===id);
+Object.assign(A,{rwledger:d=>{state.rwMonths=3;openSheet({type:'rwledger',id:d.id})},
+ rwmore:async d=>{const id=d.id,have=[...new Set((rw.ledger||[]).filter(e=>e.to===id).map(e=>e.at.slice(0,7)))].length;
+  if((state.rwMonths||3)+3>have&&rwMoreOnServer(id)){const before=rwOlder[id+':from']||rw.ledgerFrom;
+   try{const r=await api(`ledger?member=${encodeURIComponent(id)}&before=${before}`);const seen=new Set(rw.ledger.map(e=>e.id));rw.ledger.push(...r.ledger.filter(e=>!seen.has(e.id)));rwOlder[id+':from']=r.from;if(!r.more)rwOlder[id]=false}catch(e){return toast(esc(e.message))}}
+  state.rwMonths=(state.rwMonths||3)+3;state.sheet?renderLayer():render()}});

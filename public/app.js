@@ -49,7 +49,7 @@ function applyState(s){household=s.household;TODAY=s.household.today;WS=monday(T
  chores=s.chores.filter(c=>c.kind==='recurring');vols=s.chores.filter(c=>c.kind==='oneoff').map(c=>({...c,date:c.rule.date,by:c.who,flex:true}));
  occs=Object.fromEntries(s.occs.map(o=>[o.id,o]));trades=s.trades;notes=s.notes;log=s.log;
  pauses=s.pauses.map(p=>({...p,scope:p.who?`${mem(p.who)?.name||'Someone'}’s chores`:'Whole family'}));
- rw=s.rewards||null;state.me=s.me?s.me.id:null;state.boot='ready';if(state.member&&!mem(state.member))state.member=null;touch()}
+ rw=s.rewards||null;if(s.badges)BADGES=s.badges.map(b=>({...b,t:st=>[st[b.stat]||0,b.n]}));state.me=s.me?s.me.id:null;state.boot='ready';if(state.member&&!mem(state.member))state.member=null;touch()}
 const chore=id=>chores.find(c=>c.id===id)||vols.find(v=>v.id===id)||{name:'Chore',cat:'misc',min:0,subs:[],flex:true};
 const oc=o=>({...chore(o.cid),...(o.snap||{})});
 const mem=id=>members.find(m=>m.id===id);
@@ -205,7 +205,7 @@ function vSchedule(){const ws=add(TODAY,state.wk*7); /* rolling 7 days starting 
  html+=`<div class="wgrid">${days.map(d=>{const it=byDay(d);return `<div class="wcol ${d===TODAY?'today':''}"><h4><b>${DS[dow(d)]} ${D(d).getUTCDate()}</b><span>${it.filter(live).reduce((s,o)=>s+minOf(o),0)}m</span></h4>${it.map(o=>{const c=oc(o),m=memOr(o.who);return `<button class="wi ${o.status==='done'?'done':''} ${late(o)?'late':''}" data-a="open" data-id="${o.id}" style="--c:${m.color}"><span>${esc(c.name)}</span><small>${esc(m.name)} · ${c.min}m${late(o)?` · ${daysLate(o)}d late`:''}${o.due!==o.orig?' · moved':''}${o.pending?' · trade pending':''}</small></button>`}).join('')||'<div class="small" style="padding:4px">—</div>'}</div>`}).join('')}</div>`;
  return html+`<p class="small" style="margin-top:16px">To move a chore, tap it and choose <b>Move</b>.${state.wk>=1?' Chores are scheduled two weeks ahead.':''}</p>`}
 
-const BADGES=[{k:'first',name:'First chore',ic:'check',t:s=>[s.total,1]},{k:'c25',name:'25 chores',ic:'check',t:s=>[s.total,25]},{k:'c50',name:'50 chores',ic:'check',t:s=>[s.total,50]},{k:'c100',name:'100 chores',ic:'star',t:s=>[s.total,100]},{k:'c250',name:'250 chores',ic:'star',t:s=>[s.total,250]},{k:'c500',name:'500 chores',ic:'trophy',t:s=>[s.total,500]},{k:'pw',name:'First perfect week',ic:'star',t:s=>[s.perfect,1]},{k:'s4',name:'4-week streak',ic:'flame',t:s=>[s.best,4]},{k:'s8',name:'8-week streak',ic:'flame',t:s=>[s.best,8]},{k:'s12',name:'12-week streak',ic:'flame',t:s=>[s.best,12]},{k:'pm',name:'Perfect month',ic:'cal',t:s=>[s.months,1]},{k:'team',name:'Team player',ic:'hand',d:'Trades or bonus chores',t:s=>[s.team,5]},{k:'early',name:'Early bird',ic:'sun',d:'Done a day early',t:s=>[s.early,10]}];
+let BADGES=[]; /* defined on the server (src/rewards.ts) so badge rewards and the screen always agree */
 const badgesFor=id=>BADGES.map(b=>{const[v,n]=b.t(stats[id]||ZERO);const r=rewardFor(b);return{...b,rw:r&&eligible(r,id)?r:null,v:Math.min(v,n),n,on:v>=n,c:memOr(id).color}});
 const badgeCard=b=>`<div class="badge ${b.on?'on':''}" style="--c:${b.c}"><span class="medal">${icon(b.ic)}</span><b>${b.name}</b>${b.rw?`<span class="tag rw">${rwEmoji(b.rw)} ${rwPrize(b.rw)}</span>`:''}${b.on?`<small>Earned</small>`:`${bar(b.v/b.n)}<small>${b.v} of ${b.n}${b.d?` · ${b.d}`:''}</small>`}</div>`;
 function vAch(){const act=active();const id=mem(state.achFor)?state.achFor:state.me||act[0]?.id;if(!id)return head('Achievements','');
@@ -240,6 +240,7 @@ function noteBtn(n,forAdmins){const link=n.link||(n.kind==='reward'?(forAdmins?'
  if(link.startsWith('occ:')){const o=occs[link.slice(4)];if(o)b=`<button class="btn sm" data-a="open" data-id="${o.id}">${o.status==='open'&&n.kind==='redo'?'Redo it':'Open the chore'}${icon('chev')}</button>`}
  else if(link==='admin')b=`<button class="btn sm pri" data-a="atab" data-id="overview">Review now${icon('chev')}</button>`;
  else if(link==='rewards'&&typeof vRewards==='function')b=`<button class="btn sm" data-a="rwpage" data-id="${n.to}">See rewards${icon('chev')}</button>`;
+ else if(link==='achievements')b=`<button class="btn sm" data-a="ach" data-id="${n.to}">See badges${icon('chev')}</button>`;
  else if(link==='mine')b=`<button class="btn sm" data-a="tab" data-t="mine">See your chores${icon('chev')}</button>`;
  return b?`<div class="acts2">${b}</div>`:''}
 function vNotes(){if(!state.me)return head('Notifications','')+`<div class="empty" style="padding:32px 20px"><b>Notifications are private</b><p>Each person sees their own after entering their PIN.</p><button class="btn pri" data-a="unlock">${icon('unlock')}Unlock to see yours</button></div>`;
