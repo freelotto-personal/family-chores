@@ -101,12 +101,18 @@ function payload(){const admin=me&&me.role==='admin',c=R.cfg;
  return{on:R.on,cfg:c,list:R.on||admin?list:[],awards:visAw,money,ledger:admin?R.ledger:R.ledger.filter(e=>me&&e.to===me.id),prog,budget:admin?{cents:R.budget,ahead:1800}:null}}
 // sample goals: Vivi reads and plays basketball, Ella practices piano, Vince has suggested one
 (()=>{const id=n=>S.members.find(q=>q.name===n).id,V=id('Vivi'),E=id('Ella'),X=id('Vince'),ws=monday(today);S.goals=[
-  {id:'g1',who:V,name:'Read',emoji:'📚',unit:'min',target:120,ask:'What are you reading?',status:'active',created:add(ws,-42),pauses:[]},
+  {id:'g1',who:V,name:'Read',emoji:'📚',unit:'min',target:120,ask:'What are you reading?',status:'active',created:add(ws,-84),pauses:[]},
   {id:'g2',who:V,name:'Basketball practice',emoji:'🏀',unit:'session',target:3,smin:45,ask:'What did you work on?',status:'active',created:add(ws,-21),pauses:[]},
   {id:'g3',who:E,name:'Practice piano',emoji:'🎹',unit:'min',target:100,ask:'What did you work on?',status:'active',created:add(ws,-35),pauses:[]},
+  {id:'g5',who:E,name:'Soccer practice',emoji:'⚽',unit:'session',target:3,smin:60,ask:'What did you work on?',status:'ended',created:add(ws,-91),ended:add(ws,-17),pauses:[]},
+  {id:'g6',who:E,name:'Learn Spanish',emoji:'🗣️',unit:'session',target:2,smin:15,ask:'What did you learn?',status:'active',created:add(ws,-35),pauses:[]},
   {id:'g4',who:X,name:'Learn about space',emoji:'🔭',unit:'session',target:2,smin:20,ask:'What did you learn?',why:'I want to know how black holes work',status:'pending',created:today,by:X,pauses:[]}];
  S.notes.unshift({id:'ng4',to:'admins',kind:'goalidea',text:'<b>Vince</b> suggested a goal: <b>Learn about space</b> · “I want to know how black holes work”',link:'goal:g4',trade:null,unread:true,when:'Just now'});
  const L=[],lg=(gid,d,amt,note,by)=>L.push({id:'gl'+L.length,gid,date:d,amt,note:note||'',by,at:L.length});
+ const books=['Hatchet, chapters 1–3','Hatchet: he made fire!','Finished Hatchet','Started The Wild Robot','Roz learned to talk to the animals','Finished The Wild Robot','Wonder, chapter 1','Wonder: Auggie’s first day'];
+ for(let w=6;w<=12;w++){const s=add(ws,-7*w);lg('g1',add(s,1),40,books[(12-w)%books.length],V);lg('g1',add(s,4),w===9?25:50,'',V);lg('g1',add(s,6),w===9?20:35,'',V)}
+ for(let w=3;w<=13;w++){const s=add(ws,-7*w);[1,3,5].forEach((d,i)=>(w!==8||i<2)&&lg('g5',add(s,d),1,i===0&&w%3===0?['Corner kicks','Passing drills','Scrimmage, scored a goal!'][w%3]:'',E))}
+ lg('g6',add(ws,-30),1,'Colors and numbers to 20',E);lg('g6',add(ws,-28),1,'Ordering food: quiero tacos',E);
  for(let w=1;w<=5;w++){const s=add(ws,-7*w);lg('g1',add(s,1),40,'',V);lg('g1',add(s,3),45,'',V);lg('g1',add(s,5),w===4?20:45,'',V);lg('g3',add(s,0),35,'',E);lg('g3',add(s,2),35,'',E);lg('g3',add(s,4),w<3?35:20,'',E)}
  for(let w=1;w<=2;w++){const s=add(ws,-7*w);lg('g2',add(s,1),1,'',V);lg('g2',add(s,3),1,'',V);lg('g2',add(s,5),1,'',V)}
  const past=d=>d<=today;[[0,30,'Wonder, chapter 5'],[1,25,'Finished chapter 6!'],[2,20,'']].forEach(([i,n,t])=>past(add(ws,i))&&lg('g1',add(ws,i),n,t,V));
@@ -135,7 +141,7 @@ function action(a){const admin=me&&me.role==='admin';if(!me)return err('Enter yo
    else{g.status='removed';note(g.who,'goal',`${me.name} wants to talk about your goal idea <b>${g.name}</b> first.`,null)}return{}}
   case'goal_pause':{need();const g=S.goals.find(q=>q.id===a.gid);if(a.until){g.status='paused';g.until=a.until;g.pauses=[...(g.pauses||[]),{from:today,to:a.until}];note(g.who,'goal',`<b>${g.name}</b> is paused for now. Your streak is safe.`,'goal:'+g.id)}
    else{g.status='active';const p=(g.pauses||[]).at(-1);if(p)p.to=add(today,-1);delete g.until;note(g.who,'goal',`<b>${g.name}</b> is back on. Welcome back!`,'goal:'+g.id)}return{}}
-  case'goal_remove':{need();S.goals.find(q=>q.id===a.gid).status='removed';return{}}
+  case'goal_remove':{need();const g=S.goals.find(q=>q.id===a.gid);g.status='ended';g.ended=today;return{}}
   case'badge_save':{need();const b=a.badge;if(!b.name)return err('Give it a name');const ms=S.measures[b.stat];const nb={...b,scope:ms.scope,n:+b.n};const i=S.badges.findIndex(x=>x.k===b.k);
    if(i>=0)S.badges[i]=nb;else{nb.k='b'+(++seq);S.badges.push(nb)}for(const id in S.bv)S.bv[id][nb.k]=S.bv[id][nb.k]||Math.min(nb.n,3);if(nb.stat==='every'){S.fev=S.fev||{};const kids=S.members.filter(q=>q.active&&(nb.who==='all'||q.role!=='admin'));S.fev[nb.k]={r:kids.length-1,t:kids.length,d:null,ok:kids.slice(1).map(q=>q.id)}}if(nb.scope==='family')S.fbv[nb.k]=S.fbv[nb.k]||1;return{}}
   case'badge_delete':{need();S.badges=S.badges.filter(b=>b.k!==a.k);return{}}
