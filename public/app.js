@@ -484,8 +484,10 @@ const A={
  report:d=>{state.report=+d.d;render()},
  printwk:d=>{state.printNext=d.id==='1';render()},
  printgo:async d=>{const {ws,days,rows}=printData();
-  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,touch=/iPhone|iPad|Android/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent));
-  if(d.id!=='pdf'&&!standalone&&!touch){window.print();return}
+  // iPhone/iPad (Safari and the installed app) can't print a page from an app, so they get a PDF and the share sheet.
+  // Everything else, Android included, has a real print screen (printers and Save as PDF).
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent));
+  if(d.id!=='pdf'&&!ios){window.print();return}
   const blob=chartPdf({title:`Chores · week of ${longDay(ws).replace(/^\w+, /,'')}`,sub:household.name,days:days.map(x=>`${DS[dow(x)]} ${md(x)}`),rows});
   const name=`Homebase chores ${ws}.pdf`,file=new File([blob],name,{type:'application/pdf'});
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Chore chart'});return}}catch(e){if(e&&e.name==='AbortError')return}
