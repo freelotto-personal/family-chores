@@ -137,7 +137,7 @@ async function extraNotes(ctx: Ctx, f: RW.Facts) {
     }
   }
   for (const m of f.members) for (const [k, d] of Object.entries(f.badges.get(m.id) || {}))
-    if (d && d >= L.add(today, -1)) S.push(noteStmt(db, hh.id, `badge:${m.id}:${k}`, m.id, `${b('New badge!')} You earned ${b(RW.BADGES.find(x => x.k === k)?.name)}.`, 'achievements', 'badge'));
+    if (d && d >= L.add(today, -1)) S.push(noteStmt(db, hh.id, `badge:${m.id}:${k}`, m.id, `${b('New badge!')} You earned ${b((f.badgeDefs || RW.DEFAULT_BADGES).find(x => x.k === k)?.name)}.`, 'achievements', 'badge'));
   if (L.dow(today) === 0) {
     const ws = L.add(today, -7);
     const perfect = f.members.filter(m => f.weeks.get(m.id)?.find(w => w.ws === ws)?.out === 'perfect').map(m => m.name);
@@ -241,7 +241,7 @@ export async function rewardAction(ctx: Ctx, a: any, members: RW.Member[]): Prom
     case 'rw_save': {
       needAdmin();
       let d: ReturnType<typeof RW.cleanReward>;
-      try { d = RW.cleanReward(a.reward || {}, today, members); } catch (e: any) { return fail(e.message); }
+      try { d = RW.cleanReward(a.reward || {}, today, members, RW.badgeList(hh.badge_cfg)); } catch (e: any) { return fail(e.message); }
       if (d.trig.k === 'chore' && !(await db.first('select 1 as x from chores where id = ? and household_id = ?', d.trig.chore, hh.id))) fail('Pick a chore.');
       if (a.id) {
         const old = await db.first('select * from rewards where id = ? and household_id = ?', String(a.id), hh.id) || fail('That reward is gone.', 404);

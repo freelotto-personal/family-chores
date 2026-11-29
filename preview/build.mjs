@@ -10,8 +10,8 @@ const banner = `<div id="pv">Preview with sample data · PINs: Dad 1111 · Mom 2
 <style>#pv{position:relative;z-index:5;font:600 12px/1.35 'Plus Jakarta Sans',system-ui;background:var(--ink);color:var(--bg);padding:7px 14px;text-align:center}</style>`;
 html = html.replace('<body>', () => '<body>' + banner).replace(/<link rel="(manifest|icon|apple-touch-icon)"[^>]*>\n/g, '')
   .replace('<link rel="stylesheet" href="/app.css">', () => `<style>${r('public/app.css')}</style>`)
-  .replace('<script src="/app.js" defer></script>\n<script src="/rewards.js" defer></script>\n<script src="/pdf.js" defer></script>\n<script src="/setup.js" defer></script>',
-    () => `<script>const BASE=${readFileSync(stateFile, 'utf8')};\n${r('preview/mock.js')}</script>\n<script>${app}\n</script>\n<script>${r('public/rewards.js')}</script>\n<script>${r('public/pdf.js')}</script>\n<script>${r('public/setup.js')}</script>`)
+  .replace('<script src="/app.js" defer></script>\n<script src="/rewards.js" defer></script>\n<script src="/pdf.js" defer></script>\n<script src="/setup.js" defer></script>\n<script src="/badges.js" defer></script>',
+    () => `<script>const BASE=${readFileSync(stateFile, 'utf8')};\n${r('preview/mock.js')}</script>\n<script>${app}\n</script>\n<script>${r('public/rewards.js')}</script>\n<script>${r('public/pdf.js')}</script>\n<script>${r('public/setup.js')}</script>\n<script>${r('public/badges.js')}</script>`)
   .replace('<title>Homebase</title>', '<title>Homebase · Rewards preview</title>');
 writeFileSync(out, html);
 console.log(out, Math.round(html.length / 1024) + ' KB');

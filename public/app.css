@@ -525,3 +525,11 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:3px solid c
 .wl-cta p{margin:4px 0 12px;line-height:1.45}
 .bddelta{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:3px}.bddelta>span{display:inline-flex;gap:4px;align-items:center;font-weight:600;color:var(--ink)}
 .bddelta>span::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}.bddelta .up{color:var(--late)}.bddelta .dn{color:var(--ok,#1a7f4b)}
+/* achievements editor */
+.bemo{font-size:30px;line-height:1;filter:grayscale(1);opacity:.45}.badge.on .bemo{filter:none;opacity:1}
+.bdg-row{align-items:center}.bdg-emo{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:24px;background:var(--surface2)}
+.bdg-mv{display:flex;flex-direction:column;gap:2px}.bdg-mv .iconbtn{width:32px;height:28px}.bdg-mv .iconbtn svg{transform:rotate(-90deg)}.bdg-mv .iconbtn.dn svg{transform:rotate(90deg)}.bdg-mv .iconbtn:disabled{opacity:.25}
+.bdg-prev{display:flex;justify-content:center;margin:4px 0 14px}.bdg-prev .badge{width:170px}
+.bdg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:6px}
+.bdg-grid button{height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:22px;cursor:pointer}.bdg-grid button.on{border:2px solid var(--ink);background:var(--surface2)}
+.sfoot{display:flex;gap:8px;align-items:center;margin-top:16px;flex-wrap:wrap}

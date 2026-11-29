@@ -34,21 +34,66 @@ export const FREQS: Record<string, string[]> = {
 };
 
 // ---------- badges (moved here from the browser so the server can reward them; thresholds unchanged) ----------
-export const BADGES = [
-  { k: 'first', name: 'First chore', ic: 'check', stat: 'total', n: 1 },
-  { k: 'c25', name: '25 chores', ic: 'check', stat: 'total', n: 25 },
-  { k: 'c50', name: '50 chores', ic: 'check', stat: 'total', n: 50 },
-  { k: 'c100', name: '100 chores', ic: 'star', stat: 'total', n: 100 },
-  { k: 'c250', name: '250 chores', ic: 'star', stat: 'total', n: 250 },
-  { k: 'c500', name: '500 chores', ic: 'trophy', stat: 'total', n: 500 },
-  { k: 'pw', name: 'First perfect week', ic: 'star', stat: 'perfect', n: 1 },
-  { k: 's4', name: '4-week streak', ic: 'flame', stat: 'best', n: 4 },
-  { k: 's8', name: '8-week streak', ic: 'flame', stat: 'best', n: 8 },
-  { k: 's12', name: '12-week streak', ic: 'flame', stat: 'best', n: 12 },
-  { k: 'pm', name: 'Perfect month', ic: 'cal', stat: 'months', n: 1 },
-  { k: 'team', name: 'Team player', ic: 'hand', d: 'Trades or bonus chores', stat: 'team', n: 5 },
-  { k: 'early', name: 'Early bird', ic: 'sun', d: 'Done a day early', stat: 'early', n: 10 },
-] as const;
+export type Badge = { k: string; name: string; emoji: string; d?: string; scope: 'person' | 'family'; stat: string; n: number; cat?: string; chore?: string };
+/** What an achievement can count. Person measures are per family member; family ones are for everyone together. */
+export const MEASURES: Record<string, { scope: 'person' | 'family'; label: string; unit: string }> = {
+  total: { scope: 'person', label: 'Chores done', unit: 'chores' },
+  ontime: { scope: 'person', label: 'Chores done on time', unit: 'on time' },
+  early: { scope: 'person', label: 'Chores done a day early', unit: 'early' },
+  hours: { scope: 'person', label: 'Hours of help', unit: 'hours' },
+  perfect: { scope: 'person', label: 'Perfect weeks', unit: 'perfect weeks' },
+  best: { scope: 'person', label: 'Perfect weeks in a row (streak)', unit: 'weeks in a row' },
+  months: { scope: 'person', label: 'Perfect months', unit: 'perfect months' },
+  team: { scope: 'person', label: 'Trades and bonus chores', unit: 'trades or bonus chores' },
+  cat: { scope: 'person', label: 'Chores done in one area', unit: 'chores' },
+  chore: { scope: 'person', label: 'Times one chore is done', unit: 'times' },
+  ftotal: { scope: 'family', label: 'Chores done together', unit: 'chores together' },
+  fhours: { scope: 'family', label: 'Hours of help together', unit: 'hours together' },
+  fperfect: { scope: 'family', label: 'Perfect family weeks', unit: 'perfect family weeks' },
+  fbest: { scope: 'family', label: 'Family streak', unit: 'weeks in a row' },
+};
+const P = 'person' as const, F = 'family' as const;
+export const DEFAULT_BADGES: Badge[] = [
+  { k: 'first', name: 'First chore', emoji: '🌟', scope: P, stat: 'total', n: 1 },
+  { k: 'c25', name: '25 chores', emoji: '🧽', scope: P, stat: 'total', n: 25 },
+  { k: 'c50', name: '50 chores', emoji: '🧹', scope: P, stat: 'total', n: 50 },
+  { k: 'c100', name: '100 chores', emoji: '💯', scope: P, stat: 'total', n: 100 },
+  { k: 'c250', name: '250 chores', emoji: '🏅', scope: P, stat: 'total', n: 250 },
+  { k: 'c500', name: '500 chores', emoji: '🏆', scope: P, stat: 'total', n: 500 },
+  { k: 'pw', name: 'First perfect week', emoji: '⭐', scope: P, stat: 'perfect', n: 1 },
+  { k: 's4', name: '4-week streak', emoji: '🔥', scope: P, stat: 'best', n: 4 },
+  { k: 's8', name: '8-week streak', emoji: '🔥', scope: P, stat: 'best', n: 8 },
+  { k: 's12', name: '12-week streak', emoji: '🔥', scope: P, stat: 'best', n: 12 },
+  { k: 'pm', name: 'Perfect month', emoji: '📅', scope: P, stat: 'months', n: 1 },
+  { k: 'team', name: 'Team player', emoji: '🤝', d: 'Trades or bonus chores', scope: P, stat: 'team', n: 5 },
+  { k: 'early', name: 'Early bird', emoji: '🌅', d: 'Done a day early', scope: P, stat: 'early', n: 10 },
+  { k: 'f100', name: '100 chores together', emoji: '🧹', scope: F, stat: 'ftotal', n: 100 },
+  { k: 'f1000', name: '1,000 chores together', emoji: '🏆', scope: F, stat: 'ftotal', n: 1000 },
+  { k: 'fh100', name: '100 hours of help', emoji: '⏰', scope: F, stat: 'fhours', n: 100 },
+  { k: 'fpw1', name: 'First perfect family week', emoji: '🌟', scope: F, stat: 'fperfect', n: 1 },
+  { k: 'fpw12', name: '12 perfect family weeks', emoji: '🔥', scope: F, stat: 'fperfect', n: 12 },
+];
+/** @deprecated kept for older callers; use the household's list from badgeList(). */
+export const BADGES = DEFAULT_BADGES.filter(b => b.scope === 'person');
+/** The household's achievements: the parents' edited list, or the standard set. */
+export function badgeList(raw: unknown): Badge[] {
+  let v: any = raw; if (typeof v === 'string') { try { v = JSON.parse(v); } catch { v = null; } }
+  return Array.isArray(v) ? v.filter((b: any) => b && MEASURES[b.stat]) : DEFAULT_BADGES.map(b => ({ ...b }));
+}
+const choreKey = (s: string | null | undefined) => String(s || '').replace(/^Redo:\s*/i, '').trim().toLowerCase();
+/** Check and tidy one achievement from the editor. */
+export function cleanBadge(d: any, list: Badge[], cats: string[]): Badge {
+  const stat = String(d?.stat || ''); const m = MEASURES[stat]; if (!m) throw new Error('Pick what it counts');
+  const name = String(d?.name || '').trim().slice(0, 40); if (!name) throw new Error('Give it a name');
+  const emoji = String(d?.emoji || '').trim(); if (!emoji || emoji.length > 16 || /[<>&"'\\\sA-Za-z0-9]/.test(emoji)) throw new Error('Pick an emoji');
+  const n = Math.round(Number(d?.n)); if (!(n >= 1 && n <= 100000)) throw new Error('Enter how many it takes (1 or more)');
+  const b: Badge = { k: '', name, emoji, scope: m.scope, stat, n };
+  const desc = String(d?.d || '').trim().slice(0, 80); if (desc) b.d = desc;
+  if (stat === 'cat') { if (!cats.includes(d?.cat)) throw new Error('Pick an area'); b.cat = d.cat; }
+  if (stat === 'chore') { const c = String(d?.chore || '').trim().slice(0, 80); if (!c) throw new Error('Pick a chore'); b.chore = c; }
+  const k = String(d?.k || ''); b.k = k && list.some(x => x.k === k) ? k : 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  return b;
+}
 
 // ---------- week and month facts, using the same rules as streaks ----------
 export type Week = { ws: string; out: L.Outcome; elig: number; ontime: number };
@@ -100,20 +145,32 @@ const doneOf = (occs: L.StatOcc[], kind: Trig['count'] = 'all') => occs
   .filter(o => o.status === 'done' && o.done_date && (kind === 'all' || (kind === 'req' && !o.vol) || (kind === 'vol' && o.vol) || (kind === 'ontime' && o.on_time)))
   .map(o => o.done_date!).sort();
 
-/** The day each badge was earned (or null), so a badge reward is dated, not guessed. */
-export function badgeDates(occs: L.StatOcc[], weeks: Week[], today: string, trades: number): Record<string, string | null> {
-  const done = doneOf(occs), early = occs.filter(o => o.status === 'done' && o.done_date && o.done_date < o.due).map(o => o.done_date!).sort();
-  const vol = doneOf(occs, 'vol'), perfect = weeks.filter(w => w.out === 'perfect').map(w => sunday(w.ws));
-  const bestHit = (n: number) => { for (const r of runs(weeks, null)) if (r.hits.length >= n) return r.hits[n - 1]; return null; };
+/** For each personal achievement: progress so far (v) and the day it was earned (d, or null), so a badge reward is dated, not guessed. */
+export function badgeFacts(occs: L.StatOcc[], weeks: Week[], today: string, trades: number, list: Badge[]): Record<string, { v: number; d: string | null }> {
+  const doneO = occs.filter(o => o.status === 'done' && o.done_date).sort((a, b) => (a.done_date! < b.done_date! ? -1 : 1));
+  const dates = (f: (o: L.StatOcc) => boolean) => doneO.filter(f).map(o => o.done_date!);
+  const done = dates(() => true), early = dates(o => o.done_date! < o.due), ontime = dates(o => !!o.on_time), vol = dates(o => o.vol);
+  const perfect = weeks.filter(w => w.out === 'perfect').map(w => sunday(w.ws));
+  const rs = runs(weeks, null), best = rs.reduce((m, r) => Math.max(m, r.hits.length), 0);
+  const bestHit = (n: number) => { for (const r of rs) if (r.hits.length >= n) return r.hits[n - 1]; return null; };
   const months = monthsOf(weeks, today).filter(m => m.perfect).map(m => m.end);
-  const nth = (list: string[], n: number) => list[n - 1] || null;
-  const out: Record<string, string | null> = {};
-  for (const b of BADGES) {
-    out[b.k] = b.stat === 'total' ? nth(done, b.n) : b.stat === 'perfect' ? nth(perfect, b.n) : b.stat === 'best' ? bestHit(b.n)
-      : b.stat === 'months' ? nth(months, b.n) : b.stat === 'early' ? nth(early, b.n)
-      : /* team: bonus chores plus trades (trades carry no date, so they count as today) */ (vol.length >= b.n ? vol[b.n - 1] : vol.length + trades >= b.n ? today : null);
+  const nth = (l: string[], n: number) => l[n - 1] || null, cnt = (l: string[], n: number) => ({ v: l.length, d: nth(l, n) });
+  const hours = (n: number) => { let t = 0; for (const o of doneO) { t += o.min || 0; if (t >= n * 60) return { v: Math.floor(doneO.reduce((s, x) => s + (x.min || 0), 0) / 60), d: o.done_date! }; } return { v: Math.floor(t / 60), d: null }; };
+  const out: Record<string, { v: number; d: string | null }> = {};
+  for (const b of list) {
+    if (b.scope !== 'person') continue;
+    out[b.k] = b.stat === 'total' ? cnt(done, b.n) : b.stat === 'ontime' ? cnt(ontime, b.n) : b.stat === 'early' ? cnt(early, b.n)
+      : b.stat === 'perfect' ? cnt(perfect, b.n) : b.stat === 'months' ? cnt(months, b.n) : b.stat === 'best' ? { v: best, d: bestHit(b.n) }
+      : b.stat === 'hours' ? hours(b.n)
+      : b.stat === 'cat' ? cnt(dates(o => o.cat === b.cat), b.n)
+      : b.stat === 'chore' ? cnt(dates(o => choreKey(o.name) === choreKey(b.chore) || choreKey(o.cname) === choreKey(b.chore)), b.n)
+      : /* team: bonus chores plus trades (trades carry no date, so they count as today) */ { v: vol.length + trades, d: vol.length >= b.n ? vol[b.n - 1] : vol.length + trades >= b.n ? today : null };
   }
   return out;
+}
+/** The day each badge was earned (or null). */
+export function badgeDates(occs: L.StatOcc[], weeks: Week[], today: string, trades: number, list: Badge[] = DEFAULT_BADGES): Record<string, string | null> {
+  return Object.fromEntries(Object.entries(badgeFacts(occs, weeks, today, trades, list)).map(([k, x]) => [k, x.d]));
 }
 
 // ---------- who can earn ----------
@@ -130,7 +187,7 @@ export function kindOn(r: Reward, c: Cfg) {
 // ---------- candidates: every award the facts support ----------
 export type Facts = {
   today: string; members: Member[]; occs: Map<string, Occ[]>; weeks: Map<string, Week[]>; fam: Week[];
-  badges: Map<string, Record<string, string | null>>;
+  badges: Map<string, Record<string, string | null>>; badgeDefs?: Badge[];
 };
 const md = (s: string) => `${L.dayLabel(s).split(', ')[1]}`;
 const ord = (n: number) => n + (['th', 'st', 'nd', 'rd'][((n % 100) - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
@@ -188,7 +245,7 @@ export function candidates(r: Reward, f: Facts): Candidate[] {
     }
     case 'badge':
       for (const m of people) { const d = f.badges.get(m.id)?.[t.badge || ''];
-        if (d) out.push({ rid: r.id, to: m.id, akey: `${m.id}|badge:${t.badge}`, qdate: d, why: `Earned the ${BADGES.find(b => b.k === t.badge)?.name || ''} badge` }); }
+        if (d) out.push({ rid: r.id, to: m.id, akey: `${m.id}|badge:${t.badge}`, qdate: d, why: `Earned the ${(f.badgeDefs || DEFAULT_BADGES).find(b => b.k === t.badge)?.name || ''} badge` }); }
       break;
     case 'count': {
       const kind = t.count || 'all';
@@ -256,7 +313,7 @@ export function progress(r: Reward, to: string, f: Facts): Prog | null {
       return { v: p, n: total, label: `${p} of ${total} weeks perfect this month`, hint: 'Counted after the month ends' };
     }
     case 'badge': {
-      const b = BADGES.find(x => x.k === t.badge); if (!b) return null;
+      const b = (f.badgeDefs || DEFAULT_BADGES).find(x => x.k === t.badge); if (!b) return null;
       const date = f.badges.get(to)?.[b.k];
       if (b.stat === 'total') { const v = Math.min(doneOf(occs).length, b.n); return { v, n: b.n, label: `${v} of ${b.n} chores`, hint: date ? 'Earned' : `${b.n - v} to go` }; }
       return { v: date ? 1 : 0, n: 1, label: date ? 'Badge earned' : `Earn the ${b.name} badge` };
@@ -269,7 +326,7 @@ export function progress(r: Reward, to: string, f: Facts): Prog | null {
 }
 
 // ---------- validation of what a parent saves ----------
-export function cleanReward(d: any, today: string, members: Member[]): Omit<Reward, 'id' | 'status' | 'goal'> & { descr: string; showOnChore: boolean } {
+export function cleanReward(d: any, today: string, members: Member[], badges: Badge[] = DEFAULT_BADGES): Omit<Reward, 'id' | 'status' | 'goal'> & { descr: string; showOnChore: boolean } {
   const type = TYPES.includes(d.type) ? d.type : null; if (!type) throw new Error('Pick a kind of reward');
   const scope = d.scope === 'family' ? 'family' : 'individual';
   if (type === 'money' && scope === 'family') throw new Error('Money rewards go to one person at a time');
@@ -281,7 +338,7 @@ export function cleanReward(d: any, today: string, members: Member[]): Omit<Rewa
   const n = Math.round(Number(d.trig?.n));
   if (['streak', 'fam_streak', 'perfect_total', 'fam_total', 'count', 'goal'].includes(k)) { if (!(n >= 1 && n <= 100000)) throw new Error('Enter how many'); trig.n = n; }
   if (k === 'week' || k === 'month') trig.pct = [100, 95, 90, 80].includes(Number(d.trig?.pct)) ? Number(d.trig.pct) : 100;
-  if (k === 'badge') { if (!BADGES.some(b => b.k === d.trig?.badge)) throw new Error('Pick a badge'); trig.badge = d.trig.badge; }
+  if (k === 'badge') { if (!badges.some(b => b.scope === 'person' && b.k === d.trig?.badge)) throw new Error('Pick a badge'); trig.badge = d.trig.badge; }
   if (k === 'count') trig.count = ['all', 'req', 'vol', 'ontime'].includes(d.trig?.count) ? d.trig.count : 'all';
   if (k === 'chore') { if (!d.trig?.chore) throw new Error('Pick a chore'); trig.chore = String(d.trig.chore); if (d.trig.occ) trig.occ = String(d.trig.occ); }
   if (k === 'goal') trig.label = String(d.trig?.label || '').trim().slice(0, 80);

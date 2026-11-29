@@ -85,7 +85,7 @@ export function datesFor(rule: Rule, from: string, to: string): string[] {
 }
 
 // ---------- streaks ----------
-export type StatOcc = { who: string; orig: string; due: string; status: string; on_time: boolean | null; vol: boolean; done_date: string | null; min: number; returned?: boolean };
+export type StatOcc = { who: string; orig: string; due: string; status: string; on_time: boolean | null; vol: boolean; done_date: string | null; min: number; returned?: boolean; cat?: string | null; name?: string | null; cname?: string | null };
 
 /** A chore a parent sent back can be redone on time until the end of its original week (Sunday). */
 export const redoBy = (orig: string) => add(monday(orig), 6);

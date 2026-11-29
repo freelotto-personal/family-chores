@@ -102,6 +102,10 @@ function action(a){const admin=me&&me.role==='admin';if(!me)return err('Enter yo
  const need=()=>{if(!admin)throw err('Only a parent can do that.',403)};const find=id=>R.awards.find(x=>x.id===id);const hist=(x,text)=>(x.hist=x.hist||[]).push({at:today,text,by:me.id});
  try{switch(a.type){
   case'notes_read':S.notes.forEach(n=>{if(n.to===me.id)n.unread=false});break;
+  case'badge_save':{need();const b=a.badge;if(!b.name)return err('Give it a name');const ms=S.measures[b.stat];const nb={...b,scope:ms.scope,n:+b.n};const i=S.badges.findIndex(x=>x.k===b.k);
+   if(i>=0)S.badges[i]=nb;else{nb.k='b'+(++seq);S.badges.push(nb)}for(const id in S.bv)S.bv[id][nb.k]=S.bv[id][nb.k]||Math.min(nb.n,3);if(nb.scope==='family')S.fbv[nb.k]=S.fbv[nb.k]||1;return{}}
+  case'badge_delete':{need();S.badges=S.badges.filter(b=>b.k!==a.k);return{}}
+  case'badge_move':{need();const i=S.badges.findIndex(b=>b.k===a.k),st=a.dir==='up'?-1:1;let j=i+st;while(j>=0&&j<S.badges.length&&S.badges[j].scope!==S.badges[i].scope)j+=st;if(j>=0&&j<S.badges.length)[S.badges[i],S.badges[j]]=[S.badges[j],S.badges[i]];return{}}
   case'chore_import':{need();if(a.mode==='replace')S.chores.forEach(c=>{if(c.kind==='recurring'&&c.status==='active')c.status='archived'});
    for(const c of a.chores)S.chores.push({id:'imp'+(++seq),kind:'recurring',name:c.name,cat:c.cat,min:c.min,diff:c.diff,ins:c.ins,subs:c.subs,rule:c.rule,who:c.who,flex:true,policy:'keep',status:'active',start:today,end:'',claimable:false,required:false});
    return{count:a.chores.length,from:a.from==='next'?add(today,1):today}}

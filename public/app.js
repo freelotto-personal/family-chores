@@ -50,7 +50,7 @@ function applyState(s){household=s.household;TODAY=s.household.today;WS=monday(T
  chores=s.chores.filter(c=>c.kind==='recurring');vols=s.chores.filter(c=>c.kind==='oneoff').map(c=>({...c,date:c.rule.date,by:c.who,flex:true}));
  occs=Object.fromEntries(s.occs.map(o=>[o.id,o]));trades=s.trades;notes=s.notes;log=s.log;
  pauses=s.pauses.map(p=>({...p,scope:p.who?`${mem(p.who)?.name||'Someone'}’s chores`:'Whole family'}));
- rw=s.rewards||null;if(s.badges)BADGES=s.badges.map(b=>({...b,t:st=>[st[b.stat]||0,b.n]}));state.me=s.me?s.me.id:null;state.boot='ready';if(state.member&&!mem(state.member))state.member=null;touch()}
+ rw=s.rewards||null;if(s.badges)BADGES=s.badges;if(s.measures)MEASURES=s.measures;BV=s.bv||{};FBV=s.fbv||{};state.me=s.me?s.me.id:null;state.boot='ready';if(state.member&&!mem(state.member))state.member=null;touch()}
 const chore=id=>chores.find(c=>c.id===id)||vols.find(v=>v.id===id)||{name:'Chore',cat:'misc',min:0,subs:[],flex:true};
 const oc=o=>({...chore(o.cid),...(o.snap||{})});
 const mem=id=>members.find(m=>m.id===id);
@@ -206,21 +206,24 @@ function vSchedule(){const ws=add(TODAY,state.wk*7); /* rolling 7 days starting 
  html+=`<div class="wgrid">${days.map(d=>{const it=byDay(d);return `<div class="wcol ${d===TODAY?'today':''}"><h4><b>${DS[dow(d)]} ${D(d).getUTCDate()}</b><span>${it.filter(live).reduce((s,o)=>s+minOf(o),0)}m</span></h4>${it.map(o=>{const c=oc(o),m=memOr(o.who);return `<button class="wi ${o.status==='done'?'done':''} ${late(o)?'late':''}" data-a="open" data-id="${o.id}" style="--c:${m.color}"><span>${esc(c.name)}</span><small>${esc(m.name)} · ${c.min}m${late(o)?` · ${daysLate(o)}d late`:''}${o.due!==o.orig?' · moved':''}${o.pending?' · trade pending':''}</small></button>`}).join('')||'<div class="small" style="padding:4px">—</div>'}</div>`}).join('')}</div>`;
  return html+`<p class="small" style="margin-top:16px">To move a chore, tap it and choose <b>Move</b>.${state.wk>=1?' Chores are scheduled two weeks ahead.':''}</p>`}
 
-let BADGES=[]; /* defined on the server (src/rewards.ts) so badge rewards and the screen always agree */
-const badgesFor=id=>BADGES.map(b=>{const[v,n]=b.t(stats[id]||ZERO);const r=rewardFor(b);return{...b,rw:r&&eligible(r,id)?r:null,v:Math.min(v,n),n,on:v>=n,c:memOr(id).color}});
-const BEMO={first:'🌟',c25:'🧽',c50:'🧹',c100:'💯',c250:'🏅',c500:'🏆',pw:'⭐',s4:'🔥',s8:'🔥',s12:'🔥',pm:'📅',team:'🤝',early:'🌅'};
-const badgeCard=b=>`<div class="badge ${b.on?'on':''}" style="--c:${b.c}"><span class="medal">${icon(BEMO[b.k]||b.ic)}</span><b>${b.name}</b>${b.rw?`<span class="tag rw">${rwEmoji(b.rw)} ${rwPrize(b.rw)}</span>`:''}${b.on?`<small>Earned</small>`:`${bar(b.v/b.n)}<small>${b.v} of ${b.n}${b.d?` · ${b.d}`:''}</small>`}</div>`;
+/* Achievements: the household's own list (parents edit it in Admin › Achievements); progress is worked out on the server. */
+let BADGES=[],MEASURES={},BV={},FBV={};
+const badgeHint=b=>b.d||(b.stat==='cat'?`${CATS[b.cat]||'Other'} chores`:b.stat==='chore'?esc(b.chore):'');
+const badgesFor=id=>BADGES.filter(b=>b.scope!=='family').map(b=>{const v=(BV[id]||{})[b.k]||0,r=rewardFor(b);return{...b,rw:r&&eligible(r,id)?r:null,v:Math.min(v,b.n),on:v>=b.n,c:memOr(id).color}});
+const famBadges=()=>BADGES.filter(b=>b.scope==='family').map(b=>{const v=FBV[b.k]||0;return{...b,v:Math.min(v,b.n),on:v>=b.n,c:'var(--sun)'}});
+const badgeCard=b=>`<div class="badge ${b.on?'on':''}" style="--c:${b.c}"><span class="medal"><span class="bemo">${esc(b.emoji||'🏅')}</span></span><b>${esc(b.name)}</b>${b.rw?`<span class="tag rw">${rwEmoji(b.rw)} ${rwPrize(b.rw)}</span>`:''}${b.on?`<small>Earned${badgeHint(b)?` · ${badgeHint(b)}`:''}</small>`:`${bar(b.v/b.n)}<small>${b.v.toLocaleString()} of ${b.n.toLocaleString()}${badgeHint(b)?` · ${badgeHint(b)}`:''}</small>`}</div>`;
 function vAch(){const act=active();const id=mem(state.achFor)?state.achFor:state.me||act[0]?.id;if(!id)return head('Achievements','');
  const hs=stats[id]||ZERO;const tot=act.reduce((s,x)=>s+(stats[x.id]||ZERO).total,0),hrs=act.reduce((s,x)=>s+(stats[x.id]||ZERO).hours,0);
  let html=head('Achievements','Celebrating progress, never ranking people.');
  html+=`<div class="card fhero"><span class="flame">${icon('flame')}</span><div><h2>${fam.streak}-week family streak</h2><div class="sub statlines">Longest: ${plural(fam.best,'week')}<br>${plural(fam.perfect,'perfect family week')}<br>${plural(tot,'chore').replace(/^\d+/,tot.toLocaleString())} and ${plural(hrs,'hour')} together</div>
  <div class="wkstat">${act.map(x=>{const s=weekOf(x.id).status;return `<span>${av(x)}${esc(x.name)}: ${s==='track'?'on track':s==='missed'?'not this week':'no chores'}</span>`}).join('')}</div></div></div>`;
  html+=`<div class="rw-famsec">${rwAchFamily()}</div>`;
- html+=`<div class="sh"><h2>Family milestones</h2></div><div class="badges">${[[100,'100 chores together','🧹',tot],[1000,'1,000 chores together','🏆',tot],[100,'100 hours of help','⏰',hrs],[1,'First perfect family week','🌟',fam.perfect],[12,'12 perfect family weeks','🔥',fam.perfect]].map(([n,name,ic,v])=>badgeCard({name,ic,v:Math.min(v,n),n,on:v>=n,c:'var(--sun)'})).join('')}</div>`;
+ const adm=state.me&&isAdmin(state.me),edit=adm?`<button class="link" data-a="atab" data-id="achievements">Edit${icon('chev')}</button>`:'';
+ const fb=famBadges();if(fb.length)html+=`<div class="sh"><h2>Family milestones</h2>${edit}</div><div class="badges">${fb.map(badgeCard).join('')}</div>`;
  html+=`<div class="sh"><h2>Personal</h2></div><div class="chips">${act.map(x=>`<button class="chip ${x.id===id?'on':''}" data-a="ach" data-id="${x.id}">${av(x)}${esc(x.name)}</button>`).join('')}</div>`;
  html+=`<div class="tiles" style="margin:12px 0 16px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"><div class="tile sun"><b>${hs.streak} wk</b><span>Current streak</span></div><div class="tile"><b>${hs.best} wk</b><span>Longest streak</span></div><div class="tile"><b>${hs.perfect}</b><span>Perfect weeks</span></div><div class="tile"><b>${hs.total}</b><span>Chores done</span></div><div class="tile"><b>${hs.ontime}%</b><span>On time</span></div><div class="tile"><b>${hs.hours} h</b><span>Time contributed</span></div></div>`;
  html+=rwAchPerson(id);
- return html+`${rwOn()?`<div class="sh"><h2>Badges</h2></div>`:''}<div class="badges">${badgesFor(id).map(badgeCard).join('')}</div>`}
+ const pb=badgesFor(id);return html+(pb.length?`<div class="sh"><h2>Badges</h2>${edit}</div><div class="badges">${pb.map(badgeCard).join('')}</div>`:adm?`<div class="empty"><b>No badges yet</b><button class="btn" data-a="atab" data-id="achievements">Add achievements</button></div>`:'')}
 
 function vMore(){const me=state.me&&mem(state.me);const item=(a,ic,t,s)=>`<button class="mi" ${a}><span class="ic">${icon(ic)}</span><span>${t}<small>${s}</small></span>${icon('chev','chev')}</button>`;
  const th=document.documentElement.dataset.theme;
@@ -314,7 +317,7 @@ function vBoard(){const B=state.board,list=chores.filter(c=>c.status==='active')
  list.forEach(c=>{const w=bdWho(c),r=bdRule(c);if(!load[w])return;bdDays(r).forEach(i=>load[w][i]+=(c.min||0)*(r.k==='biweekly'?.5:1))});
  const mx=Math.max(30,...Object.values(load).flat());
  const before=weeklyLoad(),after=boardLoad(),delta=act.filter(m=>(after[m.id]||0)!==(before[m.id]||0));
- let h=head('Schedule board','Change days or people for many chores, then save once.','board" data-id="close');
+ let h=head('Schedule board','Change days or people for many chores, then save once.','board" data-id="close')+`<div style="margin:-4px 0 12px"><button class="btn" data-a="bdnew">${icon('plus')}New chore</button></div>`;
  h+=`<div class="card" style="padding:12px 14px;margin-bottom:12px"><div class="small" style="margin-bottom:8px"><b style="color:var(--ink)">Weekly balance</b> · minutes per week against each target${changes.length?', with your changes':''}</div><div class="imp">${impactRows(before,after)}</div></div>`;
  h+=`<div class="card" style="padding:12px 14px"><div class="small" style="margin-bottom:8px"><b style="color:var(--ink)">Minutes per day</b> · updates as you edit</div><div class="bdload"><span></span>${DS.map(d=>`<b>${d[0]}</b>`).join('')}<b>Week</b>${act.map(m=>`<span>${av(m)}${esc(m.name)}</span>${load[m.id].map(v=>`<i style="--a:${Math.min(1,v/mx)};--c:${m.color}">${v?Math.round(v):''}</i>`).join('')}<em class="${load[m.id].reduce((t,v)=>t+v,0)>m.target*1.15?'over':''}">${Math.round(load[m.id].reduce((t,v)=>t+v,0))}<small>/${m.target}</small></em>`).join('')}</div></div>`;
  h+=`<div class="chips" style="margin-top:12px"><button class="chip ${who==='all'?'on':''}" data-a="bdwho" data-id="all">Everyone</button>${act.map(m=>`<button class="chip ${who===m.id?'on':''}" data-a="bdwho" data-id="${m.id}">${av(m)}${esc(m.name)}</button>`).join('')}</div>`;
@@ -332,7 +335,7 @@ function vAdmin(){const me=state.me&&mem(state.me);
  if(state.editor)return vEditor();
  if(state.board)return vBoard();
  if(state.imp)return vImport();
- const tabs=[['overview','Overview'],['members','Members'],['chores','Chores'],['rewards','Rewards'],['pauses','Pauses'],['settings','Settings'],['activity','Activity']];
+ const tabs=[['overview','Overview'],['members','Members'],['chores','Chores'],['rewards','Rewards'],['achievements','Achievements'],['pauses','Pauses'],['settings','Settings'],['activity','Activity']];
  let html=head('Admin',`Signed in as ${esc(me.name)}`)+`<div class="chips">${tabs.map(([k,l])=>`<button class="chip ${state.admin===k?'on':''}" data-a="atab" data-id="${k}">${l}</button>`).join('')}</div><div style="margin-top:14px">`;
  const s=state.admin;
  if(s==='overview'){const T=all().filter(o=>o.due===TODAY&&live(o)),od=all().filter(late),pend=trades.filter(t=>t.status==='accepted'),rq=rwQueueList();
@@ -341,6 +344,7 @@ function vAdmin(){const me=state.me&&mem(state.me);
   ${recentWork()}</div>
   <div><div class="sh"><h2>Recent activity</h2><button class="link" data-a="atab" data-id="activity">All${icon('chev')}</button></div><div class="card feed" style="padding:4px 16px">${feed(log.slice(0,5))||'<div class="small">Nothing yet.</div>'}</div>
   <div class="sh"><h2>Workload</h2><button class="link" data-a="tab" data-t="workload">Details${icon('chev')}</button></div><div class="card imp">${impactRows(weeklyLoad(),weeklyLoad())}</div></div></div>`}
+ if(s==='achievements')html+=vBadgeAdmin();
  if(s==='members')html+=`<div class="card" style="padding:4px 16px">${members.map(m=>`<button class="mi" data-a="editmem" data-id="${m.id}">${av(m,'lg')}<span>${esc(m.name)} <span class="tag">${m.role==='admin'?'Administrator':'Family member'}</span>${m.active?'':' <span class="tag late">Inactive</span>'}<small>${m.email?esc(m.email):'No email'} · target ${m.target} min/wk</small></span>${icon('chev','chev')}</button>`).join('')}</div><button class="btn pri" style="margin-top:12px" data-a="addmem">${icon('plus')}Add family member</button>`;
  if(s==='chores'){const q=state.search.toLowerCase();const L=chores.filter(c=>(state.cat==='all'||c.cat===state.cat)&&c.name.toLowerCase().includes(q));
   html+=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn pri" data-a="newchore">${icon('plus')}New chore</button><button class="btn" data-a="templates">${icon('copy')}From a template</button><button class="btn" data-a="board">${icon('cal')}Schedule board</button><button class="btn" data-a="imp">${icon('copy')}Import spreadsheet</button></div>
@@ -459,7 +463,7 @@ function render(){
  app.innerHTML=`<div class="app"><nav class="nav" aria-label="Main"><div class="brand"><span class="logo"><img src="/icons/icon-192.png" alt=""></span>Homebase</div>${navBtn('family','home','Family')}${navBtn('mine','check','My Chores')}${navBtn('schedule','cal','Schedule')}${navBtn('achievements','trophy','Achievements')}${navBtn('more','more','More',hasDot)}<div class="navfoot">${esc(household.name)}</div></nav><main id="main">${v}</main></div>`;
  renderLayer();fixSeps()}
 function renderLayer(){let h='';const s=state.sheet;
- if(s){const body=s.type==='chore'?sChore():s.type==='member'?sMemberEdit():s.type==='templates'?sTemplates():s.type==='install'?sInstall():s.type==='pause'?sPause():s.type==='oneoff'?sOneOff():s.type==='photo'?sPhoto():rwSheet(s);h+=`<div class="scrim ${s.enter?'enter':''}" data-a="scrim"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div></div>`;s.enter=false}
+ if(s){const body=s.type==='chore'?sChore():s.type==='member'?sMemberEdit():s.type==='templates'?sTemplates():s.type==='install'?sInstall():s.type==='pause'?sPause():s.type==='oneoff'?sOneOff():s.type==='photo'?sPhoto():s.type==='badge'?sBadge():rwSheet(s);h+=`<div class="scrim ${s.enter?'enter':''}" data-a="scrim"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div></div>`;s.enter=false}
  if(state.pin){h+=`<div class="scrim ${state.pin.enter?'enter':''}" data-a="scrim" style="z-index:70"><div class="sheet" role="dialog" aria-modal="true" aria-label="Enter PIN" style="max-width:420px">${sPin()}</div></div>`;state.pin.enter=false;state.pin.shake=false}
  if(state.toast)h+=`<div class="toast" role="status"><span>${state.toast.msg}</span>${state.toast.undo?`<button data-a="undo">Undo</button>`:''}</div>`;
  layer.innerHTML=h;fixSeps()}
@@ -528,13 +532,15 @@ const A={
  filter:d=>{state.filter=d.id;render()},
  ach:d=>{const same=state.tab==='achievements'&&!state.member;state.tab='achievements';state.member=null;state.achFor=d.id;render();if(!same)scrollTo(0,0)},
  report:d=>{state.report=+d.d;render()},
- board:d=>auth(adminOnly,()=>{if(d.id==='close'){const n=state.board?bdChanges().length:0;state.board=null;render();if(n)toast('Changes discarded');return}state.board={from:'next',who:'all',draft:{}};state.admin='chores';render();scrollTo(0,0)},'to change the schedule'),
+ board:d=>auth(adminOnly,()=>{if(d.id==='close'){const n=state.board?bdChanges().length:0,back=state.board&&state.board.back;state.board=null;if(back)state.tab=back;render();scrollTo(0,0);if(n)toast('Changes discarded');return}
+  state.board={from:'next',who:'all',draft:{},back:state.tab!=='admin'?state.tab:null};state.admin='chores';state.tab='admin';state.member=null;render();scrollTo(0,0)},'to change the schedule'),
+ bdnew:()=>{A.newchore();const w=state.board&&state.board.who;if(w&&w!=='all'&&mem(w))state.editor.draft.who=w;render()},
  bdwho:d=>{state.board.who=d.id;render()},
  bdfrom:d=>{state.board.from=d.id;render()},
  bdday:d=>{const c=chores.find(x=>x.id===d.id),B=state.board;const cur=B.draft[c.id]||(B.draft[c.id]={});const days=cur.d||bdDays(c.rule).slice();const i=+d.d;cur.d=days.includes(i)?days.filter(x=>x!==i):[...days,i];render()},
  bdundo:d=>{delete state.board.draft[d.id];render()},
  bdsave:async()=>{const B=state.board,changes=bdChanges();if(!changes.length)return;const r=await act('chore_bulk',{changes,from:B.from==='today'?'today':'next'});
-  if(r){state.board=null;state.admin='chores';render();toast(`Saved. ${plural(changes.length,'chore')} updated from ${relLow(r.result.from)==='today'?'today':longDay(r.result.from)}.`)}},
+  if(r){state.board=null;state.admin='chores';if(B.back)state.tab=B.back;render();scrollTo(0,0);toast(`Saved. ${plural(changes.length,'chore')} updated from ${relLow(r.result.from)==='today'?'today':longDay(r.result.from)}.`)}},
  showarch:()=>{state.showArch=!state.showArch;state.archN=20;render()},
  archmore:()=>{state.archN=(state.archN||20)+20;render()},
  revwho:d=>{state.revWho=d.id;state.revAll=false;render()},

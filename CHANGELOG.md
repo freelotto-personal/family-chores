@@ -32,6 +32,8 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Achievements are now the family's own: Admin › Achievements lets parents add, edit, remove and reorder personal badges and family milestones, and pick any emoji. New things to count: chores on time, hours of help, chores in one area, or how many times one chore is done; family milestones for chores, hours, perfect weeks and streaks together. Progress is recounted from past chores. A badge that a reward uses can't be removed until that reward is archived. (migration 0006)
+- Schedule board: "New chore" button (pre-filled with the person you're filtered to); the board now opens from Workload balance and returns there when closed or saved.
 - Fix: removing a pause no longer brings back to-dos for chores that were archived, replaced or moved to someone else while the pause was on. One-time cleanup removes the leftover to-dos (migration 0005).
 - Workload balance is parents-only, and its Assignments table is replaced by a card that opens the schedule board.
 - Schedule board shows weekly balance against targets, with each person’s change in the save bar as you edit.

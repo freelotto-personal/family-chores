@@ -286,7 +286,9 @@ async function statsFor(ctx: Ctx, members: any[], applied: any[]) {
   const { db, hh, today } = ctx;
   const key = `${hh.version}|${today}`;
   if (hh.stats_key === key && hh.stats_cache) return parse(hh.stats_cache, null);
-  const rows = (await db.all(`select id, chore_id as cid, who, orig, due, status, on_time, vol, done_date, returned is not null as returned, coalesce(json_extract(snap, '$.min'), 0) as min
+  const rows = (await db.all(`select id, chore_id as cid, who, orig, due, status, on_time, vol, done_date, returned is not null as returned, coalesce(json_extract(snap, '$.min'), 0) as min,
+    json_extract(snap, '$.cat') as cat, json_extract(snap, '$.name') as name,
+    (select c.name from chores c where c.id = occurrences.chore_id) as cname
     from occurrences where household_id = ? and who is not null`, hh.id)).map((r: any) => ({ ...r, vol: !!r.vol, returned: !!r.returned, on_time: r.on_time === null ? null : !!r.on_time }));
   const byMember = new Map<string, L.StatOcc[]>();
   for (const m of members) if (m.active) byMember.set(m.id, []);
@@ -295,15 +297,22 @@ async function statsFor(ctx: Ctx, members: any[], applied: any[]) {
   for (const m of members) stats[m.id] = L.memberStats(byMember.get(m.id) || rows.filter((r: any) => r.who === m.id), today,
     { supersedeMiss: hh.rules.supersedeMiss, trades: applied.filter((t: any) => t.from_id === m.id || t.to_id === m.id).length });
   const out: any = { stats, fam: L.familyStats(byMember, today, hh.rules.supersedeMiss), prog: {} };
+  // Achievements: the household's own list (or the standard set). Progress for each person, and for the family together.
+  const defs = RW.badgeList(hh.badge_cfg), weeks = new Map<string, RW.Week[]>(), bfacts = new Map<string, Record<string, { v: number; d: string | null }>>();
+  for (const [id, list] of byMember) {
+    const w = RW.weeksOf(list, today, hh.rules.supersedeMiss); weeks.set(id, w);
+    bfacts.set(id, RW.badgeFacts(list, w, today, applied.filter((t: any) => t.from_id === id || t.to_id === id).length, defs));
+  }
+  const allDone = [...byMember.values()].flat().filter(o => o.status === 'done');
+  const fv: Record<string, number> = { ftotal: allDone.length, fhours: Math.floor(allDone.reduce((t, o) => t + (o.min || 0), 0) / 60), fperfect: out.fam.perfect, fbest: out.fam.best };
+  out.bv = Object.fromEntries([...bfacts].map(([id, x]) => [id, Object.fromEntries(Object.entries(x).map(([k, y]) => [k, y.v]))]));
+  out.fbv = Object.fromEntries(defs.filter(b => b.scope === 'family').map(b => [b.k, fv[b.stat] || 0]));
   // Rewards read the very same records and week rules, then the engine brings awards up to date (see rewards-db.ts).
   const rewards = (await db.all('select * from rewards where household_id = ?', hh.id)).map(RDB.rewardRow);
   if (rewards.length || hh.reward_cfg) {
-    const weeks = new Map<string, RW.Week[]>(), badges = new Map<string, Record<string, string | null>>(), occs = new Map<string, RW.Occ[]>();
-    for (const [id, list] of byMember) {
-      const w = RW.weeksOf(list, today, hh.rules.supersedeMiss); weeks.set(id, w); occs.set(id, list as RW.Occ[]);
-      badges.set(id, RW.badgeDates(list, w, today, applied.filter((t: any) => t.from_id === id || t.to_id === id).length));
-    }
-    const facts: RW.Facts = { today, members: members.map((m: any) => ({ id: m.id, name: m.name, role: m.role, active: !!m.active })), occs, weeks, fam: RW.familyWeeks(weeks), badges };
+    const badges = new Map<string, Record<string, string | null>>(), occs = new Map<string, RW.Occ[]>();
+    for (const [id, list] of byMember) { occs.set(id, list as RW.Occ[]); badges.set(id, Object.fromEntries(Object.entries(bfacts.get(id) || {}).map(([k, y]) => [k, y.d]))); }
+    const facts: RW.Facts = { today, members: members.map((m: any) => ({ id: m.id, name: m.name, role: m.role, active: !!m.active })), occs, weeks, fam: RW.familyWeeks(weeks), badges, badgeDefs: defs };
     try {
       if (await RDB.reconcile(ctx, facts)) { await bump(db, hh); hh.version++; }
       out.prog = RDB.progressAll(rewards, facts);
@@ -332,7 +341,7 @@ async function buildState(ctx: Ctx) {
   ]);
   const when = (iso: string) => { const d = L.localDate(tz, new Date(iso)); return (d === today ? '' : (d === L.add(today, -1) ? 'Yesterday' : L.dayLabel(d)) + ' · ') + clock(iso, tz); };
   for (const m of members) m.active = !!m.active;
-  const { stats, fam, prog } = await statsFor(ctx, members, applied);
+  const { stats, fam, prog, bv, fbv } = await statsFor(ctx, members, applied);
   let rewards: any = { on: false, list: [], awards: [], money: {}, ledger: [], prog: {} };
   try { rewards = await RDB.rewardsState(ctx, members, prog); } catch (e) { console.error('rewards state', e); }
   const visible = (n: any) => !me || n.to_id === me.id || (!n.to_id && admin);
@@ -350,7 +359,7 @@ async function buildState(ctx: Ctx) {
     notes: notes.filter(visible).map((n: any) => ({ id: n.id, to: n.to_id || 'admins', kind: n.kind, text: n.body, trade: n.trade_id, link: n.link, unread: !!n.unread, when: when(n.created_at) })),
     log: activity.map((a: any) => ({ who: a.who, text: a.body, when: when(a.at) })),
     pauses: pauses.map((p: any) => ({ id: p.id, who: p.who, label: p.label, from: p.from_date, to: p.to_date })),
-    badges: RW.BADGES, rewards,
+    badges: RW.badgeList(hh.badge_cfg), measures: RW.MEASURES, bv: bv || {}, fbv: fbv || {}, rewards,
   };
 }
 
@@ -595,6 +604,43 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
       }
       await regenerate(ctx, id);
       return { id };
+    }
+    case 'badge_save': case 'badge_delete': case 'badge_move': case 'badge_reset': {
+      // Achievements are the parents' to define: add, edit, remove, reorder, or go back to the standard set.
+      needAdmin();
+      let list = RW.badgeList(hh.badge_cfg), text = '';
+      const used = async (k: string) => (await db.all(`select name, trig from rewards where household_id = ? and status <> 'archived'`, hh.id))
+        .filter((r: any) => parse(r.trig, {} as any).badge === k).map((r: any) => r.name as string);
+      if (a.type === 'badge_reset') {
+        const keep = new Set(RW.DEFAULT_BADGES.map(b => b.k));
+        for (const b of list) if (!keep.has(b.k)) { const u = await used(b.k); if (u.length) fail(`“${b.name}” is used by the reward ${u[0]}. Archive that reward first.`); }
+        list = RW.DEFAULT_BADGES.map(b => ({ ...b })); text = 'restored the standard achievements';
+      } else if (a.type === 'badge_delete') {
+        const gone = list.find(x => x.k === a.k) || fail('That achievement is gone.', 404);
+        const u = await used(gone.k); if (u.length) fail(`The reward ${u[0]} is earned with this badge. Archive that reward first, or edit this badge instead.`);
+        list = list.filter(x => x.k !== gone.k); text = `removed the achievement ${b(gone.name)}`;
+      } else if (a.type === 'badge_move') {
+        const i = list.findIndex(x => x.k === a.k); if (i < 0) fail('That achievement is gone.', 404);
+        // swap with the nearest achievement in the same section (personal or family)
+        const step = a.dir === 'up' ? -1 : 1; let j = i + step;
+        while (j >= 0 && j < list.length && list[j].scope !== list[i].scope) j += step;
+        if (j < 0 || j >= list.length) return {};
+        [list[i], list[j]] = [list[j], list[i]];
+      } else {
+        let nb: RW.Badge; try { nb = RW.cleanBadge(a.badge, list, CATS); } catch (e: any) { return fail(e.message); }
+        const i = list.findIndex(x => x.k === nb.k);
+        if (i >= 0) {
+          if (list[i].scope !== nb.scope && (await used(nb.k)).length) fail('A reward is earned with this badge, so it has to stay a personal one.');
+          list[i] = nb; text = `edited the achievement ${b(nb.name)}`;
+        } else {
+          if (list.length >= 60) fail('That’s the most achievements a family can have. Remove one first.');
+          list.push(nb); text = `added the achievement ${b(nb.name)}`;
+        }
+      }
+      if (list.length > 60) fail('Too many achievements.');
+      await db.run('update households set badge_cfg = ? where id = ?', JSON.stringify(list), hh.id);
+      if (text) await log(text);
+      return {};
     }
     case 'chore_import': {
       // Spreadsheet import (Admin › Chores › Import). Adds chores, or replaces the current ones (archived; history kept).
