@@ -149,7 +149,7 @@ function vFamily(){
  <div class="tiles"><div class="tile"><b>${W.length?pct(wd,W.length):0}%</b><span>This week</span></div><div class="tile"><b>${left}</b><span>Left today</span></div><div class="tile ${od.length?'warn':''}"><b>${od.length}</b><span>Overdue</span></div><div class="tile sun"><b>${fam.streak} wk${fam.streak===1?'':'s'}</b><span>Family streak</span></div></div></div></div>`;
  html+=`<div class="sh"><h2>Everyone</h2><span class="meta">Tap a person to see their chores</span></div><div class="mgrid">`;
  act.forEach(m=>{const t=todayOf(m.id),w=weekOf(m.id),o=overdueOf(m.id),hs=stats[m.id]||ZERO;
-  html+=`<button class="mcard" data-a="member" data-id="${m.id}" style="--c:${m.color}"><div class="mhead">${av(m,'lg')}<div><div class="mname">${esc(m.name)}</div><div class="mrole">${m.role==='admin'?'Parent':'Member'}</div></div></div>
+  html+=`<button class="mcard" data-a="member" data-id="${m.id}" style="--c:${m.color}"><div class="mhead">${av(m,'lg')}<div><div class="mname">${esc(m.name)}</div><div class="mrole">${m.role==='admin'?'Parent':'Child'}</div></div></div>
   <div><div class="mstat"><span>Today</span><b>${t.total?`${t.done} of ${t.total}`:'Free day'}</b></div>${bar(t.total?t.done/t.total:1)}</div>
   <div><div class="mstat"><span>This week</span><b>${w.done} of ${w.total}</b></div>${bar(w.pct,'thin')}</div>
   <div class="mfoot"><span class="pill ${hs.streak?'':'mute'}">${icon('flame')}${hs.streak} wk</span>${o.length?`<span class="tag late">${o.length} late</span>`:''}${leftMin(m.id)?`<span class="tag">${leftMin(m.id)} min left</span>`:`<span class="tag ok">${icon('check')}All done</span>`}</div></button>`});
