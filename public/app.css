@@ -345,3 +345,8 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:3px solid c
 .formerr{color:var(--late);font-weight:700;min-height:22px;margin:-4px 0 10px}
 .splash{min-height:100dvh;display:grid;place-items:center;color:var(--muted);font-weight:700}
 .onboard ol{margin:8px 0 14px;padding-left:20px;color:var(--muted)}.onboard li{margin:4px 0}
+
+.logo{overflow:hidden}.logo img{width:100%;height:100%;object-fit:cover;display:block}
+.statlines{color:var(--muted);margin-top:4px;line-height:1.5}
+.load div{line-height:1.3}
+@media(max-width:620px){.fhero{align-items:start;gap:14px}.flame{width:52px;height:52px;border-radius:16px}.flame svg.i{width:28px;height:28px}.fhero h2{font-size:22px}}

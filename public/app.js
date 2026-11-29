@@ -115,7 +115,7 @@ function weeklyLoad(exclude){const r={};members.forEach(m=>r[m.id]=0);chores.fil
 
 /* ---------- boot screens ---------- */
 function vSetup(){const f=state.setupForm||(state.setupForm={token:'',household:'',passphrase:'',name:'',color:COLORS[0],pinLength:4,pin:'',pin2:'',personal:false,err:''});
- return `<div class="boot"><form class="bootcard" data-form="setup"><span class="logo">${icon('home')}</span><h1>Set up your household</h1><p>This runs once. You’ll be the first parent, and you can add everyone else next.</p>
+ return `<div class="boot"><form class="bootcard" data-form="setup"><span class="logo"><img src="/icons/icon-192.png" alt=""></span><h1>Set up your household</h1><p>This runs once. You’ll be the first parent, and you can add everyone else next.</p>
  <div class="field"><label for="s-token">Setup code</label><input id="s-token" data-s="token" autocomplete="off" value="${esc(f.token)}" placeholder="The SETUP_TOKEN you saved in GitHub"></div>
  <div class="field"><label for="s-hh">Household name</label><input id="s-hh" data-s="household" value="${esc(f.household)}" placeholder="e.g. The Andersons"></div>
  <div class="field"><label for="s-pass">Household passphrase</label><input id="s-pass" data-s="passphrase" value="${esc(f.passphrase)}" autocomplete="new-password" placeholder="At least 8 characters"><span class="small">Each new phone or tablet asks for this once. It keeps the app private.</span></div>
@@ -126,7 +126,7 @@ function vSetup(){const f=state.setupForm||(state.setupForm={token:'',household:
  <label class="check-line"><input type="checkbox" data-s="personal" ${f.personal?'checked':''}>This is my personal phone (stays unlocked longer)</label>
  <div class="formerr" role="alert">${esc(f.err)}</div><button class="btn pri big" type="submit">Create household</button></form></div>`}
 function vJoin(){const f=state.joinForm||(state.joinForm={passphrase:'',personal:false,err:''});
- return `<div class="boot"><form class="bootcard" data-form="join"><span class="logo">${icon('home')}</span><h1>${esc(household.name||'Homebase')}</h1><p>Enter the household passphrase to use this device. You only need to do this once.</p>
+ return `<div class="boot"><form class="bootcard" data-form="join"><span class="logo"><img src="/icons/icon-192.png" alt=""></span><h1>${esc(household.name||'Homebase')}</h1><p>Enter the household passphrase to use this device. You only need to do this once.</p>
  <div class="field"><label for="j-pass">Household passphrase</label><input id="j-pass" data-j="passphrase" type="password" autocomplete="current-password" value="${esc(f.passphrase)}"></div>
  <label class="check-line"><input type="checkbox" data-j="personal" ${f.personal?'checked':''}>This is my personal phone (stays unlocked for 2 hours instead of ${state.rules.timeout||5} minutes)</label>
  <div class="formerr" role="alert">${esc(f.err)}</div><button class="btn pri big" type="submit">Continue</button></form></div>`}
@@ -190,7 +190,7 @@ function vSchedule(){const ws=add(TODAY,state.wk*7); /* rolling 7 days starting 
  html+=`<div class="wkbar"><h2>${md(ws)} – ${md(add(ws,6))}</h2><button class="iconbtn" data-a="wk" data-d="-1" aria-label="Previous 7 days" ${state.wk<=-8?'disabled':''}>${icon('left')}</button>${state.wk?`<button class="btn sm" data-a="wk" data-d="0">Today</button>`:''}<button class="iconbtn" data-a="wk" data-d="1" aria-label="Next 7 days" ${state.wk>=1?'disabled':''}>${icon('chev')}</button></div>`;
  html+=`<div class="chips" style="margin-top:12px"><button class="chip ${f==='all'?'on':''}" data-a="filter" data-id="all">${icon('users')}Everyone</button>${active().map(m=>`<button class="chip ${f===m.id?'on':''}" data-a="filter" data-id="${m.id}">${av(m)}${esc(m.name)}</button>`).join('')}</div>`;
  if(ex.length)html+=`<div class="banner" style="margin-top:12px">${icon('pause')}${ex.map(p=>`${esc(p.label)}: ${esc(p.scope)} paused ${md(p.from)}–${md(p.to)}`).join(' · ')}</div>`;
- html+=`<div class="load" aria-label="Minutes of chores per day">${days.map((d,i)=>`<div class="${d===TODAY?'today':''}"><div class="col"><i style="height:${loads[i]/mx*100}%"></i></div>${DS[dow(d)]} · ${loads[i]}m</div>`).join('')}</div>`;
+ html+=`<div class="load" aria-label="Minutes of chores per day">${days.map((d,i)=>`<div class="${d===TODAY?'today':''}"><div class="col"><i style="height:${loads[i]/mx*100}%"></i></div>${DS[dow(d)]}<br>${loads[i]}m</div>`).join('')}</div>`;
  html+=`<div class="agenda">${days.map(d=>{const it=byDay(d);return `<div class="dayh ${d===TODAY?'today':''}"><b>${DL[dow(d)]}, ${md(d)}</b><small>${it.length?`${plural(it.length,'chore')} · ${it.filter(live).reduce((s,o)=>s+minOf(o),0)} min`:'Nothing scheduled'}</small></div>${it.length?`<div class="list">${it.map(o=>row(o,{who:f==='all'})).join('')}</div>`:''}`}).join('')}</div>`;
  html+=`<div class="wgrid">${days.map(d=>{const it=byDay(d);return `<div class="wcol ${d===TODAY?'today':''}"><h4><b>${DS[dow(d)]} ${D(d).getUTCDate()}</b><span>${it.filter(live).reduce((s,o)=>s+minOf(o),0)}m</span></h4>${it.map(o=>{const c=oc(o),m=memOr(o.who);return `<button class="wi ${o.status==='done'?'done':''} ${late(o)?'late':''}" data-a="open" data-id="${o.id}" style="--c:${m.color}"><span>${esc(c.name)}</span><small>${esc(m.name)} · ${c.min}m${late(o)?` · ${daysLate(o)}d late`:''}${o.due!==o.orig?' · moved':''}${o.pending?' · trade pending':''}</small></button>`}).join('')||'<div class="small" style="padding:4px">—</div>'}</div>`}).join('')}</div>`;
  return html+`<p class="small" style="margin-top:16px">To move a chore, tap it and choose <b>Move</b>.${state.wk>=1?' Chores are scheduled two weeks ahead.':''}</p>`}
@@ -201,7 +201,7 @@ const badgeCard=b=>`<div class="badge ${b.on?'on':''}" style="--c:${b.c}"><span 
 function vAch(){const act=active();const id=mem(state.achFor)?state.achFor:state.me||act[0]?.id;if(!id)return head('Achievements','');
  const hs=stats[id]||ZERO;const tot=act.reduce((s,x)=>s+(stats[x.id]||ZERO).total,0),hrs=act.reduce((s,x)=>s+(stats[x.id]||ZERO).hours,0);
  let html=head('Achievements','Celebrating progress, never ranking people.');
- html+=`<div class="card fhero"><span class="flame">${icon('flame')}</span><div><h2>${fam.streak}-week family streak</h2><div class="sub" style="color:var(--muted)">Longest ${fam.best} weeks · ${fam.perfect} perfect family weeks · ${tot.toLocaleString()} chores and ${hrs} hours together</div>
+ html+=`<div class="card fhero"><span class="flame">${icon('flame')}</span><div><h2>${fam.streak}-week family streak</h2><div class="sub statlines">Longest: ${plural(fam.best,'week')}<br>${plural(fam.perfect,'perfect family week')}<br>${plural(tot,'chore').replace(/^\d+/,tot.toLocaleString())} and ${plural(hrs,'hour')} together</div>
  <div class="wkstat">${act.map(x=>{const s=weekOf(x.id).status;return `<span>${av(x)}${esc(x.name)}: ${s==='track'?'on track':s==='missed'?'not this week':'no chores'}</span>`}).join('')}</div></div></div>`;
  html+=`<div class="sh"><h2>Family milestones</h2></div><div class="badges">${[[100,'100 chores together','check',tot],[1000,'1,000 chores together','trophy',tot],[100,'100 hours of help','clock',hrs],[1,'First perfect family week','star',fam.perfect],[12,'12 perfect family weeks','flame',fam.perfect]].map(([n,name,ic,v])=>badgeCard({name,ic,v:Math.min(v,n),n,on:v>=n,c:'var(--ink)'})).join('')}</div>`;
  html+=`<div class="sh"><h2>Personal</h2></div><div class="chips">${act.map(x=>`<button class="chip ${x.id===id?'on':''}" data-a="ach" data-id="${x.id}">${av(x)}${esc(x.name)}</button>`).join('')}</div>`;
@@ -379,7 +379,7 @@ function render(){
  let v;
  switch(state.tab){case'family':v=state.member?vMember(state.member):vFamily();break;case'mine':v=state.member&&state.member!==state.me?vMember(state.member):vMine();break;case'schedule':v=vSchedule();break;case'achievements':v=vAch();break;case'more':v=vMore();break;case'notifications':v=vNotes();break;case'report':v=vReport();break;case'workload':v=vWorkload();break;case'print':v=vPrint();break;case'admin':v=vAdmin();break;default:v=vFamily()}
  const hasDot=state.me&&myNotes().some(n=>n.unread);
- app.innerHTML=`<div class="app"><nav class="nav" aria-label="Main"><div class="brand"><span class="logo">${icon('home')}</span>Homebase</div>${navBtn('family','home','Family')}${navBtn('mine','check','My Chores')}${navBtn('schedule','cal','Schedule')}${navBtn('achievements','trophy','Achievements')}${navBtn('more','more','More',hasDot)}<div class="navfoot">${esc(household.name)}</div></nav><main id="main">${v}</main></div>`;
+ app.innerHTML=`<div class="app"><nav class="nav" aria-label="Main"><div class="brand"><span class="logo"><img src="/icons/icon-192.png" alt=""></span>Homebase</div>${navBtn('family','home','Family')}${navBtn('mine','check','My Chores')}${navBtn('schedule','cal','Schedule')}${navBtn('achievements','trophy','Achievements')}${navBtn('more','more','More',hasDot)}<div class="navfoot">${esc(household.name)}</div></nav><main id="main">${v}</main></div>`;
  renderLayer()}
 function renderLayer(){let h='';const s=state.sheet;
  if(s){const body=s.type==='chore'?sChore():s.type==='member'?sMemberEdit():s.type==='templates'?sTemplates():s.type==='install'?sInstall():s.type==='pause'?sPause():s.type==='oneoff'?sOneOff():s.type==='photo'?sPhoto():'';h+=`<div class="scrim ${s.enter?'enter':''}" data-a="scrim"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div></div>`;s.enter=false}
@@ -445,7 +445,7 @@ const A={
  undo:()=>{const u=state.toast&&state.toast.undo;state.toast=null;renderLayer();u&&u()},
  wk:d=>{state.wk=d.d==='0'?0:Math.max(-8,Math.min(1,state.wk+(+d.d)));render()},
  filter:d=>{state.filter=d.id;render()},
- ach:d=>{state.tab='achievements';state.member=null;state.achFor=d.id;render();scrollTo(0,0)},
+ ach:d=>{const same=state.tab==='achievements'&&!state.member;state.tab='achievements';state.member=null;state.achFor=d.id;render();if(!same)scrollTo(0,0)},
  report:d=>{state.report=+d.d;render()},
  theme:()=>{const r=document.documentElement,c=r.dataset.theme;const n=c==='dark'?'light':c==='light'?'':'dark';if(n)r.dataset.theme=n;else delete r.dataset.theme;try{localStorage.setItem('theme',n)}catch{}render()},
  install:()=>{state.sheet={type:'install',enter:true};renderLayer()},
