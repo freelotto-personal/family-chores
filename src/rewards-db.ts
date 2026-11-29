@@ -222,10 +222,12 @@ export async function rewardAction(ctx: Ctx, a: any, members: RW.Member[]): Prom
   const needAdmin = () => { if (!admin) fail('Only a parent can do that.', 403); };
   const award = async (id: string) => (await db.first('select * from reward_awards where id = ? and household_id = ?', String(id), hh.id)) || fail('That reward is gone. Refresh and try again.', 404);
   const histJ = (text: string) => JSON.stringify({ at: today, text, by: me.id });
+  const handled = (id: string) => db.run(`update notes set unread = 0 where household_id = ? and to_id is null and unread = 1 and (id like ? or id = ?)`, hh.id, `rw:${id}:needs%`, `rw:${id}:asked`);
   const log = (text: string) => db.stmt('insert into activity (household_id, who, body, at) values (?, ?, ?, ?)', hh.id, me.id, text, now());
   const nm = (id: string) => memberName(members, id);
   const notify = cfg.on && cfg.notes;
   switch (a.type) {
+    // (handled(): once a parent deals with an award, its "A reward needs you" notes are marked read for every parent, so the bell count drops)
     case 'rw_settings': {
       needAdmin();
       const next = { ...cfg };
@@ -289,13 +291,14 @@ export async function rewardAction(ctx: Ctx, a: any, members: RW.Member[]): Prom
         ? `${b(me.name)} approved ${b(x.name)}${x.type === 'money' ? ` · ${b(usd(x.cents))} added to your balance` : USABLE.includes(x.type) ? '. It’s ready to use' : ''}.`
         : `${b(me.name)} didn’t approve ${b(x.name)}${note ? `: “${esc(note)}”` : '.'}`, 'rewards'));
       S.push(log(`${ok ? 'approved' : 'declined'} ${b(x.name)} for ${esc(nm(x.recipient))}`));
-      await db.batch(S);
+      await db.batch(S); await handled(x.id);
       return {};
     }
     case 'rw_review': {
       needAdmin(); const x = await award(a.id);
       if (!(await db.run(`update reward_awards set status = ?, hist = json_insert(hist, '$[#]', json(?)) where id = ? and status = 'review'`,
         x.fulfilled ? 'fulfilled' : 'approved', histJ('Reviewed: kept'), x.id))) fail('Already reviewed.', 409);
+      await handled(x.id);
       return {};
     }
     case 'rw_pay': {
@@ -368,6 +371,7 @@ export async function rewardAction(ctx: Ctx, a: any, members: RW.Member[]): Prom
         : `update reward_awards set planned = ?, note = coalesce(?, note), hist = json_insert(hist, '$[#]', json(?)) where id = ? and status = 'approved'`,
         a.date, note, histJ(ful ? (USABLE.includes(x.type) ? 'Used' : 'Received') : `Planned for ${L.dayLabel(a.date)}`), x.id);
       if (!n) fail('This one has changed. Refresh and try again.', 409);
+      await handled(x.id);
       if (!ful && notify) for (const t of x.recipient === 'family' ? members.filter(m => m.active).map(m => m.id) : [x.recipient])
         await noteStmt(db, hh.id, `rw:${x.id}:plan:${a.date}:${t}`, t, `${b(x.name)} is planned for ${b(L.dayLabel(a.date))}.`, 'rewards').run();
       return {};
