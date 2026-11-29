@@ -350,3 +350,4 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:3px solid c
 .statlines{color:var(--muted);margin-top:4px;line-height:1.5}
 .load div{line-height:1.3}
 @media(max-width:620px){.fhero{align-items:start;gap:14px}.flame{width:52px;height:52px;border-radius:16px}.flame svg.i{width:28px;height:28px}.fhero h2{font-size:22px}}
+.whoin{display:inline-flex;align-items:center;gap:5px;vertical-align:middle}.whoin .av{flex:none}
