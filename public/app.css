@@ -439,3 +439,4 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:3px solid c
 @media(max-width:420px){.tools:has(.rw-chip) .who span:not(.lk){display:none}.rw-hero-stats b{font-size:16px}.rw-ledger th,.rw-ledger td{padding:10px 10px}}
 .rw-ledger td:first-child{white-space:nowrap}
 .tag.money{background:var(--ok-bg);color:var(--ok);font-weight:800;font-variant-numeric:tabular-nums}.rw-name .tag,.rname .tag.money,.rname .tag.rw{margin-left:4px;vertical-align:2px}
+.rw-chip-e{font-size:17px;line-height:1}
