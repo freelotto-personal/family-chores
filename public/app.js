@@ -212,7 +212,7 @@ function andList(l){return l.length<3?l.join(' and '):l.slice(0,-1).join(', ')+'
 const badgeHint=b=>{if(b.stat==='every'){const x=FEV[b.k]||{},left=x.ok&&!x.d?active().filter(m=>(b.who==='all'||m.role!=='admin')&&!x.ok.includes(m.id)).map(m=>m.name):[];
   return `${b.d?esc(b.d):everyText(b)}${left.length?` · waiting on ${esc(andList(left))}`:''}`}
  return b.d?esc(b.d):b.stat==='cat'?`${CATS[b.cat]||'Other'} chores`:b.stat==='chore'?esc(b.chore):''};
-const everyText=b=>`${b.who==='all'?'Everyone':'Every kid'}: ${typeof measureText==='function'?measureText({...b,stat:b.of,n:b.goal??b.n}):''}`;
+const everyText=b=>typeof measureText==='function'?measureText({...b,n:b.goal??b.n}):'';
 const badgesFor=id=>BADGES.filter(b=>b.scope!=='family').map(b=>{const v=(BV[id]||{})[b.k]||0,r=rewardFor(b);return{...b,rw:r&&eligible(r,id)?r:null,v:Math.min(v,b.n),on:v>=b.n,c:memOr(id).color}});
 const famBadges=()=>BADGES.filter(b=>b.scope==='family').map(b=>{if(b.stat==='every'){const x=FEV[b.k]||{r:0,t:0};return{...b,goal:b.n,v:x.r,n:Math.max(1,x.t),on:!!x.d,there:true,c:'var(--sun)'}}
  const v=FBV[b.k]||0;return{...b,v:Math.min(v,b.n),on:v>=b.n,c:'var(--sun)'}});
@@ -468,7 +468,7 @@ function render(){
  app.innerHTML=`<div class="app"><nav class="nav" aria-label="Main"><div class="brand"><span class="logo"><img src="/icons/icon-192.png" alt=""></span>Homebase</div>${navBtn('family','home','Family')}${navBtn('mine','check','My Chores')}${navBtn('schedule','cal','Schedule')}${navBtn('achievements','trophy','Achievements')}${navBtn('more','more','More',hasDot)}<div class="navfoot">${esc(household.name)}</div></nav><main id="main">${v}</main></div>`;
  renderLayer();fixSeps()}
 function renderLayer(){let h='';const s=state.sheet;
- if(s){const body=s.type==='chore'?sChore():s.type==='member'?sMemberEdit():s.type==='templates'?sTemplates():s.type==='install'?sInstall():s.type==='pause'?sPause():s.type==='oneoff'?sOneOff():s.type==='photo'?sPhoto():s.type==='badge'?sBadge():rwSheet(s);h+=`<div class="scrim ${s.enter?'enter':''}" data-a="scrim"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div></div>`;s.enter=false}
+ if(s){const body=s.type==='chore'?sChore():s.type==='member'?sMemberEdit():s.type==='templates'?sTemplates():s.type==='install'?sInstall():s.type==='pause'?sPause():s.type==='oneoff'?sOneOff():s.type==='photo'?sPhoto():s.type==='badge'?sBadge():s.type==='badgeideas'?sBadgeIdeas():rwSheet(s);h+=`<div class="scrim ${s.enter?'enter':''}" data-a="scrim"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div></div>`;s.enter=false}
  if(state.pin){h+=`<div class="scrim ${state.pin.enter?'enter':''}" data-a="scrim" style="z-index:70"><div class="sheet" role="dialog" aria-modal="true" aria-label="Enter PIN" style="max-width:420px">${sPin()}</div></div>`;state.pin.enter=false;state.pin.shake=false}
  if(state.toast)h+=`<div class="toast" role="status"><span>${state.toast.msg}</span>${state.toast.undo?`<button data-a="undo">Undo</button>`:''}</div>`;
  layer.innerHTML=h;fixSeps()}
