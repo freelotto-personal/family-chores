@@ -1,0 +1,4 @@
+# Copy to .dev.vars for `npm run dev` (never commit .dev.vars).
+DATABASE_URL=postgres://postgres:YOUR-PASSWORD@aws-0-us-east-2.pooler.supabase.com:6543/postgres
+PIN_PEPPER=a-long-random-string-of-at-least-32-characters
+SETUP_TOKEN=a-one-time-code-for-first-run-setup
