@@ -100,7 +100,7 @@ function row(o,opt={}){const c=oc(o),m=memOr(o.who),done=o.status==='done',isLat
  if(o.who!==o.origWho&&o.origWho)tags.push(`<span class="tag">Traded</span>`);
  if(o.pending)tags.push(`<span class="tag sun">Trade pending</span>`);
  if(o.vol&&!(o.status==='open'&&rwChoreTags(o)))tags.push(`<span class="tag ok" title="An extra chore. It counts toward badges and never against a streak.">Extra chore</span>`);
- if(o.returned&&!done)tags.push(`<span class="tag late">Redo: ${esc(o.returned)}</span>`);
+ if(o.returned&&!done)tags.push(`<span class="tag late redo-t">${icon('redo')}Redo by Sunday: ${esc(o.returned)}</span>`);
  if(chore(o.cid).flex===false&&!o.vol&&!done)tags.push(`<span class="tag">${icon('lock')}Fixed</span>`);
  if(!done&&o.status==='open'){const rt=rwChoreTags(o);if(rt)tags.push(rt)}
  const meta=metaLine([opt.who?`${av(m)}${esc(m.name)}`:'',opt.date?rel(o.due):'',`${c.min} min`,n&&!done?`${d} of ${n} steps`:'',done&&o.at?`Completed ${doneWhen(o)}`:'']);
@@ -114,8 +114,9 @@ function weekOf(mid,ws=WS){const L=all().filter(o=>o.who===mid&&monday(o.orig)==
  const min=L.reduce((s,o)=>s+minOf(o),0),dmin=d.reduce((s,o)=>s+minOf(o),0);
  return{L,done:d.length,total:L.length,pct:L.length?d.length/L.length:0,status:!L.length?'none':fail?'missed':ws<WS?(d.length===L.length?'perfect':'pending'):'track',min,dmin,left:min-dmin}}
 function todayOf(mid){const L=all().filter(o=>o.who===mid&&o.due===TODAY&&live(o)&&o.status!=='superseded');return{L,done:L.filter(o=>o.status==='done').length,total:L.length,left:L.filter(o=>o.status==='open').reduce((s,o)=>s+minOf(o),0)}}
+const redoOf=mid=>all().filter(o=>o.who===mid&&o.status==='open'&&o.returned&&o.due<TODAY&&!late(o)).sort((a,b)=>a.due<b.due?-1:1); /* sent back, still in its redo window */
 const overdueOf=mid=>all().filter(o=>o.who===mid&&late(o)).sort((a,b)=>a.due<b.due?-1:1);
-const leftMin=mid=>todayOf(mid).left+overdueOf(mid).reduce((s,o)=>s+minOf(o),0);
+const leftMin=mid=>todayOf(mid).left+[...overdueOf(mid),...redoOf(mid)].reduce((s,o)=>s+minOf(o),0);
 function weeklyLoad(exclude){const r={};members.forEach(m=>r[m.id]=0);chores.filter(c=>c.status==='active'&&c.who&&c.id!==exclude&&r[c.who]!==undefined).forEach(c=>r[c.who]+=Math.round(c.min*perWeek(c.rule)));return r}
 
 /* ---------- boot screens ---------- */
@@ -164,17 +165,18 @@ function vFamily(){
 function vMember(id){const m=mem(id);if(!m)return vFamily();const t=todayOf(id),w=weekOf(id),hs=stats[id]||ZERO,od=overdueOf(id);
  const canEdit=state.me&&(state.me===id||isAdmin(state.me));
  const todays=t.L.slice().sort((a,b)=>(a.status==='done')-(b.status==='done'));
- const next=[...od,...todays].find(o=>o.status==='open');
+ const redo=redoOf(id);const next=[...od,...redo,...todays].find(o=>o.status==='open');
  const up=all().filter(o=>o.who===id&&o.due>TODAY&&o.due<=add(TODAY,4)&&live(o)).sort((a,b)=>a.due<b.due?-1:1);
  const comp=all().filter(o=>o.who===id&&o.status==='done'&&o.doneDate&&o.doneDate>=add(TODAY,-2)).sort((a,b)=>a.doneDate<b.doneDate?1:-1);
  let html=head(`${esc(m.name)}’s chores`,longDay(TODAY),state.tab==='family'?'tab" data-t="family':'');
- html+=`<div class="card phead" style="--c:${m.color}">${ring(t.total?t.done/t.total:1,92,10,m.color,canEdit?`<button class="avbtn" data-a="photo" data-id="${id}" aria-label="Change ${esc(m.name)}’s photo">${av(m,'xl')}<span class="cam">${icon('camera')}</span></button>`:av(m,'xl'))}<div><div style="font-size:19px;font-weight:800;letter-spacing:-.01em">${t.total-t.done?`${plural(t.total-t.done,'chore')} to go today`:t.total?'All done for today!':'No chores today'}${od.length?` · <b style="color:var(--late)">${od.length} late</b>`:''}</div><div class="mfoot" style="margin-top:8px"><span class="pill ${hs.streak?'':'mute'}">${icon('flame')}${hs.streak?`${hs.streak}-week streak`:'Start a streak this week'}</span>${hs.streak&&hs.streak>=hs.best?'<span class="tag sun">Personal best</span>':''}</div></div>
+ html+=`<div class="card phead" style="--c:${m.color}">${ring(t.total?t.done/t.total:1,92,10,m.color,canEdit?`<button class="avbtn" data-a="photo" data-id="${id}" aria-label="Change ${esc(m.name)}’s photo">${av(m,'xl')}<span class="cam">${icon('camera')}</span></button>`:av(m,'xl'))}<div><div style="font-size:19px;font-weight:800;letter-spacing:-.01em">${t.total-t.done?`${plural(t.total-t.done,'chore')} to go today`:redoOf(id).length?'Today’s chores are done':t.total?'All done for today!':'No chores today'}${od.length?` · <b style="color:var(--late)">${od.length} late</b>`:''}${redoOf(id).length?` · <b style="color:var(--late)">${redoOf(id).length} to redo</b>`:''}</div><div class="mfoot" style="margin-top:8px"><span class="pill ${hs.streak?'':'mute'}">${icon('flame')}${hs.streak?`${hs.streak}-week streak`:'Start a streak this week'}</span>${hs.streak&&hs.streak>=hs.best?'<span class="tag sun">Personal best</span>':''}</div></div>
  <div class="pstats"><div class="tile"><b>${t.done}/${t.total}</b><span>Today</span></div><div class="tile"><b>${Math.round(w.pct*100)}%</b><span>This week</span></div><div class="tile"><b>${hs.best} wk</b><span>Best streak</span></div><div class="tile"><b>${hs.ontime}%</b><span>On time</span></div><div class="tile"><b>${leftMin(id)} min</b><span>Left</span></div></div></div>`;
  if(!canEdit)html+=`<div class="note">${icon('lock')}<div>${state.me?`You’re unlocked as <b>${esc(mem(state.me).name)}</b>. You can look, but only ${esc(m.name)} or a parent can check these off.`:`Anyone can look. To check off a chore, tap it and enter ${esc(m.name)}’s PIN.`}</div></div>`;
  html+=rwMemberStrip(id);
  html+=`<div class="two"><div>`;
  if(next)html+=`<div class="sh" style="margin-bottom:6px"><h2>Up next</h2></div>${row(next,{next:true,date:next.due!==TODAY})}`;
  const odRest=od.filter(o=>o!==next);if(odRest.length)html+=`<div class="grouphead late">${icon('alert')}Also overdue <span class="count">${odRest.length}</span></div><div class="list">${odRest.map(o=>row(o,{date:true})).join('')}</div>`;
+ const redoRest=redo.filter(o=>o!==next);if(redoRest.length)html+=`<div class="grouphead late">${icon('redo')}Sent back to redo <span class="count">by Sunday</span></div><div class="list">${redoRest.map(o=>row(o,{date:true})).join('')}</div>`;
  html+=`<div class="grouphead">Today <span class="count">${t.done} of ${t.total} done</span></div>`;
  const rest=todays.filter(o=>o!==next);
  html+=t.total?(rest.length?`<div class="list">${rest.map(o=>row(o)).join('')}</div>`:'<div class="small">That’s everything for today.</div>'):`<div class="empty"><b>Free day</b>Nothing scheduled today. Check “Up for grabs” on the Family tab for bonus chores.</div>`;
