@@ -100,7 +100,7 @@ function row(o,opt={}){const c=oc(o),m=memOr(o.who),done=o.status==='done',isLat
  if(o.who!==o.origWho&&o.origWho)tags.push(`<span class="tag">Traded</span>`);
  if(o.pending)tags.push(`<span class="tag sun">Trade pending</span>`);
  if(o.vol&&!(o.status==='open'&&rwChoreTags(o)))tags.push(`<span class="tag ok" title="An extra chore. It counts toward badges and never against a streak.">Extra chore</span>`);
- if(o.returned&&!done)tags.push(`<span class="tag late redo-t">${icon('redo')}Redo by Sunday: ${esc(o.returned)}</span>`);
+ if(o.returned&&!done)tags.push(`<span class="tag late redo-t">${icon('redo')}<span>${o.returnedBy&&mem(o.returnedBy)?`${esc(mem(o.returnedBy).name)} sent it back`:'Sent back'}: “${esc(o.returned)}” · Redo by Sunday</span></span>`);
  if(chore(o.cid).flex===false&&!o.vol&&!done)tags.push(`<span class="tag">${icon('lock')}Fixed</span>`);
  if(!done&&o.status==='open'){const rt=rwChoreTags(o);if(rt)tags.push(rt)}
  const meta=metaLine([opt.who?`${av(m)}${esc(m.name)}`:'',opt.date?rel(o.due):'',`${c.min} min`,n&&!done?`${d} of ${n} steps`:'',done&&o.at?`Completed ${doneWhen(o)}`:'']);
@@ -322,7 +322,7 @@ function draftLoad(){const e=state.editor,d=e.draft,r=weeklyLoad(e.id);if(d.who&
 function sChore(){const o=occs[state.sheet.id];if(!o)return'<p>This chore is gone. It may have been changed.</p>';const c=oc(o),m=memOr(o.who),mode=state.sheet.mode||'detail';const done=o.status==='done';
  const n=o.subs.length,dn=o.subs.filter(Boolean).length;const me=state.me&&mem(state.me);const admin=me&&me.role==='admin';const stepNames=c.subs||[];
  let h=`<div class="shead" style="--c:${m.color}"><span class="cico">${icon(c.cat)}</span><div><h3>${esc(c.name)}</h3><div class="smeta">${esc(m.name)} · ${rel(o.due)} · ${c.min} min · ${DIFF[c.diff]||''}</div></div><button class="iconbtn x" data-a="close" aria-label="Close">${icon('x')}</button></div>`;
- if(mode==='detail'&&o.returned&&o.status==='open')h+=`<div class="redo">${icon('redo')}<div><b>Sent back to redo</b><span>“${esc(o.returned)}”</span></div></div>`;
+ if(mode==='detail'&&o.returned&&o.status==='open')h+=`<div class="redo">${icon('redo')}<div><b>${o.returnedBy&&mem(o.returnedBy)?`${esc(mem(o.returnedBy).name)} sent this back to redo`:'Sent back to redo'}</b><span>“${esc(o.returned)}”</span><small>Redo it by Sunday and it still counts as on time.</small></div></div>`;
  if(mode==='detail')h+=rwChoreDetail(o);
  if(mode==='move'){const why=moveBlock(o);const end=state.rules.crossWeek?add(TODAY,13):add(monday(o.orig),6);const days=[];for(let d=TODAY;d<=end;d=add(d,1))days.push(d);
   h+=`<h3 style="margin:0">Move to which day?</h3><p class="small">${state.rules.crossWeek?'':'Only days left in this chore’s week are shown, so moving it can’t affect a streak. '}Minutes are ${esc(m.name)}’s load that day.</p>`;

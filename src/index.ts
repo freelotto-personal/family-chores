@@ -317,7 +317,7 @@ async function buildState(ctx: Ctx) {
     chores: chores.map(choreRow).map((c: any) => ({ id: c.id, kind: c.kind, name: c.name, cat: c.cat, min: c.min, diff: c.diff, ins: c.ins, subs: c.subs, rule: c.rule,
       who: c.who, flex: c.flex, policy: c.policy, status: c.status, start: c.start_date, end: c.end_date || '', claimable: c.claimable, required: c.required })),
     occs: [...recent, ...older].map(occRow).map((o: any) => ({ id: o.id, cid: o.chore_id, orig: o.orig, due: o.due, who: o.who, origWho: o.orig_who, status: o.status, subs: o.subs,
-      snap: o.snap, at: o.completed_at ? clock(o.completed_at, tz) : null, doneDate: o.done_date, by: o.completed_by, onTime: o.on_time, vol: o.vol, returned: o.returned,
+      snap: o.snap, at: o.completed_at ? clock(o.completed_at, tz) : null, doneDate: o.done_date, by: o.completed_by, onTime: o.on_time, vol: o.vol, returned: o.returned, returnedBy: o.returned_by,
       pending: o.pending, hist: o.hist, version: o.version })),
     stats, fam,
     trades: trades.map((t: any) => ({ id: t.id, from: t.from_id, to: t.to_id, a: t.a, b: t.b, status: t.status, when: when(t.created_at) })),
@@ -349,7 +349,7 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
     // A redo after a send-back is on time until the end of the chore's week, unless the first try was already late.
     const onTime = o.returned ? o.on_time !== false && today <= L.redoBy(o.orig) : today <= o.due;
     // Conditional on status and version, so two taps at the same moment produce exactly one completion.
-    const changed = await db.run(`update occurrences set status = 'done', completed_at = ?, done_date = ?, completed_by = ?, on_time = ?, subs = ?, returned = null, version = version + 1
+    const changed = await db.run(`update occurrences set status = 'done', completed_at = ?, done_date = ?, completed_by = ?, on_time = ?, subs = ?, returned = null, returned_by = null, version = version + 1
       where id = ? and status = 'open' and version = ?`, now(), today, me.id, onTime, o.subs.map(() => 1), o.id, o.version);
     if (!changed) fail('Someone else just changed this chore. Refresh and try again.', 409);
     const owner = await nameOf(o.who);
@@ -465,8 +465,8 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
       needAdmin(); const o = await occ(a.id);
       if (o.status !== 'done') fail('Only completed chores can be reopened.');
       const reason = a.type === 'return' ? String(a.reason || 'Please redo it').slice(0, 120) : null;
-      await db.batch([db.stmt(`update occurrences set status = 'open', completed_at = null, done_date = null, completed_by = null, on_time = case when ? is null then null else on_time end, subs = ?, returned = ? where id = ?`,
-        reason, reason ? o.subs.map(() => 0) : o.subs, reason, o.id), addHist(o.id, reason ? `Sent back by ${me.name}: ${reason}` : `Reopened by ${me.name}`)]);
+      await db.batch([db.stmt(`update occurrences set status = 'open', completed_at = null, done_date = null, completed_by = null, on_time = case when ? is null then null else on_time end, subs = ?, returned = ?, returned_by = ? where id = ?`,
+        reason, reason ? o.subs.map(() => 0) : o.subs, reason, reason ? me.id : null, o.id), addHist(o.id, reason ? `Sent back by ${me.name}: ${reason}` : `Reopened by ${me.name}`)]);
       if (reason) await note(o.who, 'redo', `${b(me.name)} sent back ${b(name(o))}: “${esc(reason)}”`);
       await log(reason ? `sent ${b(name(o))} back to ${esc(await nameOf(o.who))}: “${esc(reason)}”` : `reopened ${b(name(o))}`);
       return {};
