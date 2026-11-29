@@ -85,7 +85,12 @@ export function datesFor(rule: Rule, from: string, to: string): string[] {
 }
 
 // ---------- streaks ----------
-export type StatOcc = { who: string; orig: string; due: string; status: string; on_time: boolean | null; vol: boolean; done_date: string | null; min: number };
+export type StatOcc = { who: string; orig: string; due: string; status: string; on_time: boolean | null; vol: boolean; done_date: string | null; min: number; returned?: boolean };
+
+/** A chore a parent sent back can be redone on time until the end of its original week (Sunday). */
+export const redoBy = (orig: string) => add(monday(orig), 6);
+/** The last day an open chore still counts as on time. */
+export const onTimeUntil = (o: { orig: string; due: string; returned?: unknown }) => (o.returned ? redoBy(o.orig) : o.due);
 export type Outcome = 'perfect' | 'missed' | 'none' | 'pending' | 'track';
 
 /**
@@ -95,7 +100,7 @@ export type Outcome = 'perfect' | 'missed' | 'none' | 'pending' | 'track';
 export function weekOutcome(list: StatOcc[], ws: string, today: string, supersedeMiss = true): Outcome {
   const eligible = list.filter(o => !o.vol && o.status !== 'excused' && o.status !== 'canceled' && !(o.status === 'superseded' && !supersedeMiss));
   if (!eligible.length) return 'none';
-  const failed = eligible.some(o => (o.status === 'open' && o.due < today) || (o.status === 'done' && !o.on_time) || o.status === 'superseded');
+  const failed = eligible.some(o => (o.status === 'open' && onTimeUntil(o) < today) || (o.status === 'done' && !o.on_time) || o.status === 'superseded');
   if (failed) return 'missed';
   if (ws >= monday(today)) return 'track';
   return eligible.every(o => o.status === 'done') ? 'perfect' : 'pending';

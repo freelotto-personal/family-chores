@@ -242,8 +242,9 @@ async function generate(db: Q, hh: any, from: string, to: string, choreId?: stri
 /** "Replace with the next one": an overdue occurrence is superseded once a newer one of the same chore is due. */
 const sweep = (db: Q, hh: any, today: string) => db.run(`update occurrences set status = 'superseded', hist = json_insert(hist, '$[#]', 'Replaced by the next one'), version = version + 1
   where household_id = ? and status = 'open' and due < ?
+    and (returned is null or date(orig, 'weekday 0') < ?)
     and chore_id in (select id from chores where household_id = ? and policy = 'supersede')
-    and exists (select 1 from occurrences n where n.chore_id = occurrences.chore_id and n.orig > occurrences.orig and n.orig <= ?)`, hh.id, today, hh.id, today);
+    and exists (select 1 from occurrences n where n.chore_id = occurrences.chore_id and n.orig > occurrences.orig and n.orig <= ?)`, hh.id, today, today, hh.id, today);
 
 async function ensureOccurrences(ctx: Ctx) {
   const { db, hh, today } = ctx;
@@ -276,8 +277,8 @@ async function statsFor(ctx: Ctx, members: any[], applied: any[]) {
   const { db, hh, today } = ctx;
   const key = `${hh.version}|${today}`;
   if (hh.stats_key === key && hh.stats_cache) return parse(hh.stats_cache, null);
-  const rows = (await db.all(`select who, orig, due, status, on_time, vol, done_date, coalesce(json_extract(snap, '$.min'), 0) as min
-    from occurrences where household_id = ? and who is not null`, hh.id)).map((r: any) => ({ ...r, vol: !!r.vol, on_time: r.on_time === null ? null : !!r.on_time }));
+  const rows = (await db.all(`select who, orig, due, status, on_time, vol, done_date, returned is not null as returned, coalesce(json_extract(snap, '$.min'), 0) as min
+    from occurrences where household_id = ? and who is not null`, hh.id)).map((r: any) => ({ ...r, vol: !!r.vol, returned: !!r.returned, on_time: r.on_time === null ? null : !!r.on_time }));
   const byMember = new Map<string, L.StatOcc[]>();
   for (const m of members) if (m.active) byMember.set(m.id, []);
   for (const r of rows) byMember.get(r.who)?.push(r);
@@ -345,7 +346,8 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
 
   async function complete(o: any) {
     if (o.status !== 'open') fail(o.status === 'done' ? 'Already done.' : 'This chore can’t be completed right now.', 409);
-    const onTime = today <= o.due;
+    // A redo after a send-back is on time until the end of the chore's week, unless the first try was already late.
+    const onTime = o.returned ? o.on_time !== false && today <= L.redoBy(o.orig) : today <= o.due;
     // Conditional on status and version, so two taps at the same moment produce exactly one completion.
     const changed = await db.run(`update occurrences set status = 'done', completed_at = ?, done_date = ?, completed_by = ?, on_time = ?, subs = ?, returned = null, version = version + 1
       where id = ? and status = 'open' and version = ?`, now(), today, me.id, onTime, o.subs.map(() => 1), o.id, o.version);
@@ -463,8 +465,8 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
       needAdmin(); const o = await occ(a.id);
       if (o.status !== 'done') fail('Only completed chores can be reopened.');
       const reason = a.type === 'return' ? String(a.reason || 'Please redo it').slice(0, 120) : null;
-      await db.batch([db.stmt(`update occurrences set status = 'open', completed_at = null, done_date = null, completed_by = null, on_time = null, subs = ?, returned = ? where id = ?`,
-        reason ? o.subs.map(() => 0) : o.subs, reason, o.id), addHist(o.id, reason ? `Sent back by ${me.name}: ${reason}` : `Reopened by ${me.name}`)]);
+      await db.batch([db.stmt(`update occurrences set status = 'open', completed_at = null, done_date = null, completed_by = null, on_time = case when ? is null then null else on_time end, subs = ?, returned = ? where id = ?`,
+        reason, reason ? o.subs.map(() => 0) : o.subs, reason, o.id), addHist(o.id, reason ? `Sent back by ${me.name}: ${reason}` : `Reopened by ${me.name}`)]);
       if (reason) await note(o.who, 'redo', `${b(me.name)} sent back ${b(name(o))}: “${esc(reason)}”`);
       await log(reason ? `sent ${b(name(o))} back to ${esc(await nameOf(o.who))}: “${esc(reason)}”` : `reopened ${b(name(o))}`);
       return {};

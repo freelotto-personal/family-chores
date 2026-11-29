@@ -85,3 +85,18 @@ describe('monthly by weekday', () => {
     expect(L.datesFor({ k: 'monthly', nth: -1, weekday: 4 }, '2026-12-01', '2027-01-31')).toEqual(['2026-12-25', '2027-01-29']);
   });
 });
+
+describe('redo after a send-back', () => {
+  const base = { who: 'v', vol: false, done_date: null, min: 10, on_time: null };
+  it('a sent-back chore is not late until its week ends', () => {
+    // Washed Friday Nov 27 (due that day), sent back Sunday Nov 29: still on time that Sunday
+    const o = { ...base, orig: '2026-11-27', due: '2026-11-27', status: 'open', returned: true };
+    expect(L.onTimeUntil(o)).toBe('2026-11-29');
+    expect(L.weekOutcome([o], '2026-11-23', '2026-11-29')).toBe('track');
+    expect(L.weekOutcome([o], '2026-11-23', '2026-11-30')).toBe('missed');
+  });
+  it('without a send-back, the due date still applies', () => {
+    const o = { ...base, orig: '2026-11-27', due: '2026-11-27', status: 'open' };
+    expect(L.weekOutcome([o], '2026-11-23', '2026-11-28')).toBe('missed');
+  });
+});

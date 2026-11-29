@@ -61,7 +61,7 @@ const ord=n=>n+(['th','st','nd','rd'][(n%100-20)%10]||['th','st','nd','rd'][n%10
 const ruleText=r=>r.k==='daily'?'Every day':r.k==='weekly'?(r.d.length===7?'Every day':r.d.map(i=>DS[i]).join(', ')):r.k==='biweekly'?'Every other '+r.d.map(i=>DL[i]).join(', '):r.k==='monthly'?(r.weekday!=null?`${{1:'First',2:'Second',3:'Third',4:'Fourth','-1':'Last'}[r.nth]} ${DL[r.weekday]} of each month`:`Monthly on the ${ord(r.day)}`):`Once, ${md(r.date||TODAY)}`;
 const all=()=>Object.values(occs);
 const live=o=>!['excused','canceled'].includes(o.status);
-const late=o=>o.status==='open'&&o.due<TODAY;
+const late=o=>o.status==='open'&&(o.returned?add(monday(o.orig),6):o.due)<TODAY; /* a sent-back chore can be redone on time until its week ends */
 const daysLate=o=>diff(TODAY,o.due);
 const minOf=o=>oc(o).min||0;
 
