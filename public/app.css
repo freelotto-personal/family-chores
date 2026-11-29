@@ -440,3 +440,7 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:3px solid c
 .rw-ledger td:first-child{white-space:nowrap}
 .tag.money{background:var(--ok-bg);color:var(--ok);font-weight:800;font-variant-numeric:tabular-nums}.rw-name .tag,.rname .tag.money,.rname .tag.rw{margin-left:4px;vertical-align:2px}
 .rw-chip-e{font-size:17px;line-height:1}
+.rw-month{margin-bottom:14px}
+.rw-mhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 2px 8px;flex-wrap:wrap}
+.rw-mhead>span{display:flex;gap:10px;font-size:13px;color:var(--muted);font-weight:700}.rw-mhead .pos{color:var(--ok)}
+.rw-ledger td:nth-child(2){width:100%}

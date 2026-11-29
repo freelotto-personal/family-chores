@@ -47,7 +47,9 @@ R.awards=[
 R.awards.find(a=>a.id==='a9').hist.push({at:'2026-11-08',text:'Received',by:mom.id});
 R.awards.find(a=>a.id==='a10').hist.push({at:'2026-11-15',text:'Paid'},{at:'2026-11-27',text:'Flagged: week no longer perfect'});
 const led=(to,at,kind,cents,text,by,award)=>({id:'l'+Math.random().toString(36).slice(2),to,at,kind,cents,text,by,award});
-R.ledger=[
+const older=[];[['2026-08-18',vivi],['2026-08-25',vivi],['2026-09-08',vivi],['2026-09-15',vivi],['2026-09-22',vivi],['2026-10-06',vivi],['2026-10-13',vivi],['2026-10-20',vivi],['2026-10-27',vivi],['2026-09-15',vince],['2026-10-13',vince],['2026-10-27',vince]].forEach(([d,w])=>older.push(led(w.id,d,'award',200,'Perfect week bonus',null)));
+older.push(led(vivi.id,'2026-08-31','payment',-400,'Payment · cash',dad.id),led(vivi.id,'2026-09-30','payment',-600,'Payment · cash',mom.id),led(vivi.id,'2026-10-14','bonus',500,'Bonus · helped at the garage sale',mom.id),led(vivi.id,'2026-10-31','payment',-1300,'Payment · Venmo',dad.id),led(vince.id,'2026-10-31','payment',-600,'Payment · cash',dad.id));
+R.ledger=[...older,
  led(vince.id,'2026-11-16','award',200,'Perfect week bonus',null,'a6'),led(vince.id,'2026-11-17','award',500,'Four-week streak',null,'a1'),
  led(vince.id,'2026-11-22','payment',-700,'Payment · cash',dad.id),led(vince.id,'2026-11-23','award',200,'Perfect week bonus',null,'a4'),
  led(vivi.id,'2026-11-16','award',200,'Perfect week bonus',null,'a5'),led(vivi.id,'2026-11-23','award',200,'Perfect week bonus',null,'a2'),
