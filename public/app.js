@@ -227,7 +227,7 @@ function vMore(){const me=state.me&&mem(state.me);const item=(a,ic,t,s)=>`<butto
  return head('More','')+`<div class="card menu">
  ${item('data-a="tab" data-t="notifications"','bell','Notifications',me?`${myNotes().filter(n=>n.unread).length} unread`:'Unlock to see yours')}
  ${item('data-a="tab" data-t="report"','chart','Weekly report','This week so far, plus past weeks')}
- ${item('data-a="tab" data-t="workload"','sliders','Workload balance','Minutes per person, against each target')}
+ ${me&&me.role==='admin'?item('data-a="tab" data-t="workload"','sliders','Workload balance','Minutes per person, against each target'):''}
  ${item('data-a="tab" data-t="print"','print','Printable weekly chart','A paper copy for the fridge')}
  ${item('data-a="admin"','lock','Admin',me&&me.role==='admin'?'Chores, members, schedule, settings':'Parents only. PIN required')}
  </div><div class="card menu" style="margin-top:14px">
@@ -267,8 +267,9 @@ function vReport(){const r=state.report;const ws=add(WS,r*7);const per=weekSumma
 
 const wlNames=l=>l.length<3?l.map(m=>m.name).join(' and '):l.slice(0,-1).map(m=>m.name).join(', ')+' and '+l[l.length-1].name;
 const wlSay=(act,l,w)=>!l.length?'':esc(l.length===act.length?`Everyone is ${w} target. `:`${wlNames(l)} ${l.length===1?'is':'are'} ${w} target. `);
-function vWorkload(){const adminView=state.me&&isAdmin(state.me);const load=weeklyLoad();const act=active();const mx=Math.max(30,...act.map(m=>Math.max(load[m.id],m.target)))*1.12;
- let html=head('Workload balance','Weekly minutes per person. Informational only: nothing is ever assigned automatically.','tab" data-t="more');
+function vWorkload(){const adminView=state.me&&isAdmin(state.me);
+ if(!adminView)return head('Workload balance','','tab" data-t="more')+`<div class="empty" style="padding:40px 20px"><b>Parents only</b><p>Unlock with a parent’s PIN to see how chores are shared out.</p></div>`;const load=weeklyLoad();const act=active();const mx=Math.max(30,...act.map(m=>Math.max(load[m.id],m.target)))*1.12;
+ let html=head('Workload balance','Weekly minutes per person. Only parents can see this page.','tab" data-t="more');
  html+=act.length?`<div class="card"><div class="wl">${act.map(m=>{const w=weekOf(m.id),L=chores.filter(c=>c.who===m.id&&c.status==='active');const dc={easy:0,medium:0,hard:0};L.forEach(c=>dc[c.diff]+=perWeek(c.rule));
   return `<div class="wlrow" style="--c:${m.color}"><div class="who-cell">${av(m)}<div>${esc(m.name)}<div class="small">${Math.round(L.reduce((s,c)=>s+perWeek(c.rule),0))} chores/wk</div></div></div>
   <div><div class="wlbar"><i class="all" style="width:${load[m.id]/mx*100}%"></i><i class="done" style="width:${w.dmin/mx*100}%"></i>${m.target?`<span class="tgt" style="left:${m.target/mx*100}%" title="Target ${m.target} min"></span>`:''}</div><div class="diffs">${['easy','medium','hard'].filter(k=>dc[k]).map(k=>`<span class="tag">${Math.round(dc[k])} ${k}</span>`).join('')}<span class="tag">${Math.round(load[m.id]/7)} min/day</span></div></div>
@@ -305,13 +306,16 @@ const bdDays=r=>r.k==='daily'?[0,1,2,3,4,5,6]:r.k==='weekly'||r.k==='biweekly'?r
 const bdWho=c=>(state.board.draft[c.id]||{}).who||c.who;
 function bdChanges(){const out=[];for(const c of chores.filter(c=>c.status==='active')){const d=state.board.draft[c.id];if(!d)continue;
  const ch={id:c.id};const r=bdRule(c);if(d.d&&JSON.stringify(bdDays(r))!==JSON.stringify(bdDays(c.rule).slice().sort()))ch.rule=r;if(d.who&&d.who!==c.who)ch.who=d.who;if(ch.rule||ch.who)out.push(ch)}return out}
+function boardLoad(){const r={};members.forEach(m=>r[m.id]=0);chores.filter(c=>c.status==='active').forEach(c=>{const w=bdWho(c);if(r[w]!==undefined)r[w]+=Math.round((c.min||0)*perWeek(bdRule(c)))});return r}
 function vBoard(){const B=state.board,list=chores.filter(c=>c.status==='active'),act=active();const who=B.who||'all';
  const nm=add(monday(TODAY),7),changes=bdChanges(),bad=list.filter(c=>{const d=B.draft[c.id];return d&&d.d&&!d.d.length});
  // minutes per person per day, with the draft applied (every-other-week chores count half, monthly ones aren't shown)
  const load={};act.forEach(m=>load[m.id]=[0,0,0,0,0,0,0]);
  list.forEach(c=>{const w=bdWho(c),r=bdRule(c);if(!load[w])return;bdDays(r).forEach(i=>load[w][i]+=(c.min||0)*(r.k==='biweekly'?.5:1))});
  const mx=Math.max(30,...Object.values(load).flat());
+ const before=weeklyLoad(),after=boardLoad(),delta=act.filter(m=>(after[m.id]||0)!==(before[m.id]||0));
  let h=head('Schedule board','Change days or people for many chores, then save once.','board" data-id="close');
+ h+=`<div class="card" style="padding:12px 14px;margin-bottom:12px"><div class="small" style="margin-bottom:8px"><b style="color:var(--ink)">Weekly balance</b> · minutes per week against each target${changes.length?', with your changes':''}</div><div class="imp">${impactRows(before,after)}</div></div>`;
  h+=`<div class="card" style="padding:12px 14px"><div class="small" style="margin-bottom:8px"><b style="color:var(--ink)">Minutes per day</b> · updates as you edit</div><div class="bdload"><span></span>${DS.map(d=>`<b>${d[0]}</b>`).join('')}<b>Week</b>${act.map(m=>`<span>${av(m)}${esc(m.name)}</span>${load[m.id].map(v=>`<i style="--a:${Math.min(1,v/mx)};--c:${m.color}">${v?Math.round(v):''}</i>`).join('')}<em class="${load[m.id].reduce((t,v)=>t+v,0)>m.target*1.15?'over':''}">${Math.round(load[m.id].reduce((t,v)=>t+v,0))}<small>/${m.target}</small></em>`).join('')}</div></div>`;
  h+=`<div class="chips" style="margin-top:12px"><button class="chip ${who==='all'?'on':''}" data-a="bdwho" data-id="all">Everyone</button>${act.map(m=>`<button class="chip ${who===m.id?'on':''}" data-a="bdwho" data-id="${m.id}">${av(m)}${esc(m.name)}</button>`).join('')}</div>`;
  for(const m of act.filter(m=>who==='all'||m.id===who)){const L=list.filter(c=>bdWho(c)===m.id).sort((x,y)=>x.name.localeCompare(y.name));if(!L.length)continue;
@@ -320,7 +324,7 @@ function vBoard(){const B=state.board,list=chores.filter(c=>c.status==='active')
    <div class="bdctl"><div class="bddays">${fixed?`<span class="small">Edit in the chore</span>`:DS.map((d,i)=>`<button class="${days.includes(i)?'on':''}" data-a="bdday" data-id="${c.id}" data-d="${i}" aria-pressed="${days.includes(i)}" aria-label="${DL[i]}">${d[0]}</button>`).join('')}</div>
    <select data-bwho="${c.id}" aria-label="Who does ${esc(c.name)}">${act.map(x=>`<option value="${x.id}" ${x.id===bdWho(c)?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div></div>`}).join('')}</div>`}
  if(changes.length||bad.length)h+=`<div class="bdbar"><div class="seg"><button class="${B.from!=='today'?'on':''}" data-a="bdfrom" data-id="next">From ${DS[0]}, ${md(nm)}</button><button class="${B.from==='today'?'on':''}" data-a="bdfrom" data-id="today">From today</button></div>
- <span class="small">${bad.length?`<b style="color:var(--late)">${bad.length} chore${bad.length===1?' has':'s have'} no days</b>`:changes.length?`${plural(changes.length,'chore')} changed`:'No changes yet'}</span>
+ <span class="small">${bad.length?`<b style="color:var(--late)">${bad.length} chore${bad.length===1?' has':'s have'} no days</b>`:changes.length?`${plural(changes.length,'chore')} changed`:'No changes yet'}${delta.length?`<span class="bddelta">${delta.map(m=>{const d=after[m.id]-before[m.id];return `<span style="--c:${m.color}">${esc(m.name)} <b class="${d>0?'up':'dn'}">${d>0?'+':'−'}${Math.abs(d)}m</b></span>`}).join('')}</span>`:''}</span>
  <button class="btn" data-a="board" data-id="close">Discard</button><button class="btn pri" data-a="bdsave" ${!changes.length||bad.length?'disabled':''}>Save</button></div>`;
  return h}
 function vAdmin(){const me=state.me&&mem(state.me);

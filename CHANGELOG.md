@@ -32,5 +32,6 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
-- Workload balance: the Assignments table is replaced by a card that opens the schedule board (admins only).
+- Workload balance is parents-only, and its Assignments table is replaced by a card that opens the schedule board.
+- Schedule board shows weekly balance against targets, with each person’s change in the save bar as you edit.
 - Admin › Chores › Import spreadsheet: upload a CSV of chores (template in docs/homebase-chores-template.csv), match names to family members, get a one-time suggested fair split by weekly minutes targets, then add to or replace current chores from today or next Monday. Nothing is saved until Import; the suggestion never rotates chores later.
