@@ -32,6 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- "Family goals" on the home page is now "Family rewards", so "goals" can mean kids' own goals.
 - The bell count drops as soon as a parent handles a reward: approving, declining, reviewing, planning or marking it used marks its "A reward needs you" note read for every parent.
 - Adding an achievement starts with a gallery of ready-made ideas (built from the family's own chores; one tap adds it). "Make your own" reads as a sentence: who earns it (Each person, Every kid, Everyone, The family) + what for, with a live preview and an automatic name.
 - Family milestones can be "Everyone reaches…": every kid (or everyone, parents too) reaches a personal measure, like a 4-week streak or 10 laundry chores. Earned the day the last person gets there and kept from then on; kids see how many are there, parents also see who's left; everyone gets a note when it's earned. The editor warns when someone doesn't have the chore it counts. (migration 0007)
