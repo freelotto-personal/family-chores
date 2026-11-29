@@ -276,8 +276,16 @@ function vWorkload(){const adminView=state.me&&isAdmin(state.me);const load=week
  html+=`<div class="sh"><h2>Assignments</h2><span class="meta">${adminView?'Change an owner and watch the bars move':'Parents can reassign chores here'}</span></div>${list.length?`<div class="card" style="padding:6px 10px"><table><thead><tr><th>Chore</th><th>Schedule</th><th class="n">Min/wk</th><th>Owner</th></tr></thead><tbody>${list.map(c=>`<tr><td><b>${esc(c.name)}</b><div class="small">${DIFF[c.diff]} · ${c.min} min</div></td><td class="small">${ruleText(c.rule)}</td><td class="n">${Math.round(c.min*perWeek(c.rule))}</td><td>${adminView?`<select data-reassign="${c.id}" aria-label="Owner of ${esc(c.name)}">${act.map(m=>`<option value="${m.id}" ${c.who===m.id?'selected':''}>${esc(m.name)}</option>`).join('')}</select>`:`<span class="who-cell">${av(memOr(c.who),'sm')}${esc(memOr(c.who).name)}</span>`}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><b>No chores yet</b></div>'}`;
  return html}
 
-function vPrint(){const days=[...Array(7)].map((_,i)=>add(WS,i));
- return head('Printable chart','Use your browser’s Print button for a fridge copy.','tab" data-t="more')+`<div class="printwrap"><div class="print"><h2 style="color:#111;margin-bottom:10px">Chores · week of ${md(WS)}</h2><table><thead><tr><th></th>${days.map(d=>`<th>${DS[dow(d)]} ${D(d).getUTCDate()}</th>`).join('')}</tr></thead><tbody>${active().map(m=>`<tr><th style="color:${m.color}">${esc(m.name)}</th>${days.map(d=>`<td>${all().filter(o=>o.who===m.id&&o.due===d&&live(o)).map(o=>`<div class="pi">${esc(oc(o).name)}</div>`).join('')}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`}
+/* Printable weekly chart. Phones and installed apps get a PDF (share sheet: Print or Save to Files);
+   browsers on a computer get their own print dialog, set up to print just the chart. */
+const printWeek=()=>add(WS,(state.printNext?7:0));
+function printData(){const ws=printWeek(),days=[...Array(7)].map((_,i)=>add(ws,i));
+ return {ws,days,rows:active().map(m=>({name:m.name,color:m.color,cells:days.map(d=>all().filter(o=>o.who===m.id&&o.due===d&&live(o)&&o.status!=='superseded').map(o=>oc(o).name))}))}}
+function vPrint(){const {ws,days,rows}=printData();
+ return head('Printable chart','A one-page copy for the fridge, with a box to tick for each chore.','tab" data-t="more')+
+ `<div class="printbar"><div class="seg"><button class="${state.printNext?'':'on'}" data-a="printwk" data-id="0">This week</button><button class="${state.printNext?'on':''}" data-a="printwk" data-id="1">Next week</button></div>
+ <button class="btn pri" data-a="printgo">${icon('print')}Print</button><button class="btn" data-a="printgo" data-id="pdf">Save as PDF</button></div>
+ <div class="printwrap"><div class="print"><h2 style="color:#111;margin-bottom:10px">Chores · week of ${md(ws)}</h2><table><thead><tr><th></th>${days.map(d=>`<th>${DS[dow(d)]} ${D(d).getUTCDate()}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><th style="color:${r.color}">${esc(r.name)}</th>${r.cells.map(c=>`<td>${c.map(n=>`<div class="pi">${esc(n)}</div>`).join('')}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`}
 
 /* admin */
 function vAdmin(){const me=state.me&&mem(state.me);
@@ -474,6 +482,14 @@ const A={
  filter:d=>{state.filter=d.id;render()},
  ach:d=>{const same=state.tab==='achievements'&&!state.member;state.tab='achievements';state.member=null;state.achFor=d.id;render();if(!same)scrollTo(0,0)},
  report:d=>{state.report=+d.d;render()},
+ printwk:d=>{state.printNext=d.id==='1';render()},
+ printgo:async d=>{const {ws,days,rows}=printData();
+  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,touch=/iPhone|iPad|Android/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent));
+  if(d.id!=='pdf'&&!standalone&&!touch){window.print();return}
+  const blob=chartPdf({title:`Chores · week of ${longDay(ws).replace(/^\w+, /,'')}`,sub:household.name,days:days.map(x=>`${DS[dow(x)]} ${md(x)}`),rows});
+  const name=`Homebase chores ${ws}.pdf`,file=new File([blob],name,{type:'application/pdf'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Chore chart'});return}}catch(e){if(e&&e.name==='AbortError')return}
+  const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;link.target='_blank';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)},
  theme:()=>{const r=document.documentElement,c=r.dataset.theme;const n=c==='dark'?'light':c==='light'?'':'dark';if(n)r.dataset.theme=n;else delete r.dataset.theme;try{localStorage.setItem('theme',n)}catch{}render()},
  install:()=>{state.sheet={type:'install',enter:true};renderLayer()},
  admin:()=>auth(adminOnly,()=>{state.tab='admin';state.member=null;render();scrollTo(0,0)},'to open Admin',m=>`${m.name} isn’t a parent. Admin needs a parent’s PIN.`),

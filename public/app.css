@@ -478,3 +478,14 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:3px solid c
 .badge:not(.on) .medal .i.emo{filter:grayscale(1);opacity:.45}
 .badge.on .medal{background:color-mix(in srgb,var(--c) 18%,var(--surface))}
 .who .lk .i.emo{font-size:16px}
+.printbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}.printbar .seg{margin-right:auto}
+@media print{
+ @page{size:letter landscape;margin:.4in}
+ body{background:#fff!important}body::before,body::after{display:none!important}
+ .nav,.top,.offline,.printbar,#layer,#pv{display:none!important}
+ .app{display:block}main{padding:0;max-width:none}
+ .printwrap{overflow:visible}.print{border:0;padding:0;min-width:0;border-radius:0}
+ html,body,.app,main,.printwrap,.print{width:auto!important;max-width:none!important;min-width:0!important;overflow:visible!important}
+ .print table{width:100%!important;table-layout:fixed;border-collapse:collapse;font-size:10.5px}.print th:first-child{width:11%}.print td{height:1.05in}.print tr{break-inside:avoid}
+}
+.print table{border-right:1px solid #ddd}
