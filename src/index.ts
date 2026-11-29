@@ -593,6 +593,33 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
       await regenerate(ctx, id);
       return { id };
     }
+    case 'chore_bulk': {
+      // Schedule board: new days and/or a new person for many chores at once, starting today or next Monday.
+      needAdmin();
+      const list = Array.isArray(a.changes) ? a.changes.slice(0, 300) : [];
+      if (!list.length) fail('Nothing to save.');
+      const from = a.from === 'today' ? today : L.add(L.monday(today), 7);
+      const ids = list.map((c: any) => String(c.id));
+      const rows = await db.all(`select * from chores where household_id = ? and kind = 'recurring' and status = 'active' and id in (${ids.map(() => '?').join(',')})`, hh.id, ...ids);
+      const ms = await db.all('select id, name from members where household_id = ? and active = 1', hh.id);
+      const S: D1PreparedStatement[] = [];
+      for (const ch of list) {
+        const c = rows.find((r: any) => r.id === String(ch.id)) || fail('One of these chores was changed or archived. Refresh and try again.', 409);
+        let rule = parse(c.rule, { k: 'daily' });
+        if (ch.rule) { try { rule = L.cleanRule(ch.rule, from); } catch (e: any) { fail(`${c.name}: ${e.message}`); } }
+        const who = ch.who ? (ms.find((m: any) => m.id === ch.who) || fail('Unknown family member.', 404)).id : c.who;
+        S.push(db.stmt('update chores set rule = ?, who = ?, gen_from = ? where id = ?', rule, who, from, c.id));
+        // drop upcoming to-dos nobody has touched yet; they are rebuilt from the new schedule below
+        S.push(db.stmt(`delete from occurrences where chore_id = ? and status = 'open' and due >= ? and pending is null
+          and not exists (select 1 from json_each(occurrences.subs) where value = 1)`, c.id, from));
+      }
+      S.push(db.stmt('insert into activity (household_id, who, body, at) values (?, ?, ?, ?)', hh.id, me.id,
+        `updated the schedule for ${list.length} chore${list.length === 1 ? '' : 's'}, from ${L.dayLabel(from)}`, now()));
+      await db.batch(S);
+      await generate(db, hh, from, hh.gen_through || L.add(today, 14));
+      await sweep(db, hh, today);
+      return { from, count: list.length };
+    }
     case 'chore_reassign': {
       needAdmin();
       const c = (await db.first('select * from chores where id = ? and household_id = ?', a.id, hh.id)) || fail('Chore not found.', 404);

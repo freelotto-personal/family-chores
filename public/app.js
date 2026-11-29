@@ -297,9 +297,34 @@ function recentWork(){const who=state.revWho||'all',since=add(TODAY,-3);
  ${show.length?`<div class="list">${show.map(o=>{const c=oc(o),m=memOr(o.who),n=o.subs.length,d=o.subs.filter(Boolean).length;
   return `<div tabindex="0" role="button" class="row rev" data-a="open" data-id="${o.id}" style="--c:${m.color}"><span class="cico">${icon(c.cat)}</span><div class="rbody"><div class="rname">${esc(c.name)}</div><div class="rmeta">${metaLine([`${av(m)}${esc(m.name)}`,`${o.doneDate===TODAY?'Today':o.doneDate===add(TODAY,-1)?'Yesterday':DS[dow(o.doneDate)]}${o.at?` · ${String(o.at).toUpperCase()}`:''}`,n?`${d} of ${n} steps`:''])}${o.onTime?'':'<span class="tag late">Late</span>'}${o.by&&o.by!==o.who?`<span class="tag">Checked off by ${esc(memOr(o.by).name)}</span>`:''}</div></div>${o.returned?`<span class="tag late">${icon('redo')}Sent back</span>`:`<button class="btn sm" data-a="sendback" data-id="${o.id}">${icon('redo')}Send back</button>`}</div>`}).join('')}</div>${L.length>8&&!state.revAll?`<button class="link" style="margin-top:8px" data-a="revall">Show all ${L.length}${icon('chev')}</button>`:''}`
  :'<div class="empty"><b>Nothing checked off lately</b>Completed chores show here for 3 days.</div>'}`}
+/* Schedule board: every active chore with its person and days; change many, save once. */
+const bdRule=c=>{const d=state.board.draft[c.id];if(!d||!d.d)return c.rule;const days=[...d.d].sort();return c.rule.k==='biweekly'?{...c.rule,d:days}:days.length===7&&c.rule.k==='daily'?{k:'daily'}:{k:'weekly',d:days}};
+const bdDays=r=>r.k==='daily'?[0,1,2,3,4,5,6]:r.k==='weekly'||r.k==='biweekly'?r.d:[];
+const bdWho=c=>(state.board.draft[c.id]||{}).who||c.who;
+function bdChanges(){const out=[];for(const c of chores.filter(c=>c.status==='active')){const d=state.board.draft[c.id];if(!d)continue;
+ const ch={id:c.id};const r=bdRule(c);if(d.d&&JSON.stringify(bdDays(r))!==JSON.stringify(bdDays(c.rule).slice().sort()))ch.rule=r;if(d.who&&d.who!==c.who)ch.who=d.who;if(ch.rule||ch.who)out.push(ch)}return out}
+function vBoard(){const B=state.board,list=chores.filter(c=>c.status==='active'),act=active();const who=B.who||'all';
+ const nm=add(monday(TODAY),7),changes=bdChanges(),bad=list.filter(c=>{const d=B.draft[c.id];return d&&d.d&&!d.d.length});
+ // minutes per person per day, with the draft applied (every-other-week chores count half, monthly ones aren't shown)
+ const load={};act.forEach(m=>load[m.id]=[0,0,0,0,0,0,0]);
+ list.forEach(c=>{const w=bdWho(c),r=bdRule(c);if(!load[w])return;bdDays(r).forEach(i=>load[w][i]+=(c.min||0)*(r.k==='biweekly'?.5:1))});
+ const mx=Math.max(30,...Object.values(load).flat());
+ let h=head('Schedule board','Change days or people for many chores, then save once.','board" data-id="close');
+ h+=`<div class="card" style="padding:12px 14px"><div class="small" style="margin-bottom:8px"><b style="color:var(--ink)">Minutes per day</b> · updates as you edit</div><div class="bdload"><span></span>${DS.map(d=>`<b>${d[0]}</b>`).join('')}<b>Week</b>${act.map(m=>`<span>${av(m)}${esc(m.name)}</span>${load[m.id].map(v=>`<i style="--a:${Math.min(1,v/mx)};--c:${m.color}">${v?Math.round(v):''}</i>`).join('')}<em class="${load[m.id].reduce((t,v)=>t+v,0)>m.target*1.15?'over':''}">${Math.round(load[m.id].reduce((t,v)=>t+v,0))}<small>/${m.target}</small></em>`).join('')}</div></div>`;
+ h+=`<div class="chips" style="margin-top:12px"><button class="chip ${who==='all'?'on':''}" data-a="bdwho" data-id="all">Everyone</button>${act.map(m=>`<button class="chip ${who===m.id?'on':''}" data-a="bdwho" data-id="${m.id}">${av(m)}${esc(m.name)}</button>`).join('')}</div>`;
+ for(const m of act.filter(m=>who==='all'||m.id===who)){const L=list.filter(c=>bdWho(c)===m.id).sort((x,y)=>x.name.localeCompare(y.name));if(!L.length)continue;
+  h+=`<div class="grouphead" style="color:${m.color}">${av(m)}${esc(m.name)} <span class="count">${L.length}</span></div><div class="list">${L.map(c=>{const r=bdRule(c),days=bdDays(r),ch=!!B.draft[c.id]&&changes.some(x=>x.id===c.id),fixed=r.k==='monthly'||r.k==='once';
+   return `<div class="bdrow ${ch?'changed':''} ${bad.includes(c)?'bad':''}" style="--c:${memOr(bdWho(c)).color}"><div class="bdname"><b>${esc(c.name)}</b><span class="small">${c.min} min${r.k==='biweekly'?' · every other week':''}${fixed?` · ${ruleText(r)}`:''}${ch?` · <button class="link" data-a="bdundo" data-id="${c.id}">Undo</button>`:''}</span></div>
+   <div class="bdctl"><div class="bddays">${fixed?`<span class="small">Edit in the chore</span>`:DS.map((d,i)=>`<button class="${days.includes(i)?'on':''}" data-a="bdday" data-id="${c.id}" data-d="${i}" aria-pressed="${days.includes(i)}" aria-label="${DL[i]}">${d[0]}</button>`).join('')}</div>
+   <select data-bwho="${c.id}" aria-label="Who does ${esc(c.name)}">${act.map(x=>`<option value="${x.id}" ${x.id===bdWho(c)?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div></div>`}).join('')}</div>`}
+ if(changes.length||bad.length)h+=`<div class="bdbar"><div class="seg"><button class="${B.from!=='today'?'on':''}" data-a="bdfrom" data-id="next">From ${DS[0]}, ${md(nm)}</button><button class="${B.from==='today'?'on':''}" data-a="bdfrom" data-id="today">From today</button></div>
+ <span class="small">${bad.length?`<b style="color:var(--late)">${bad.length} chore${bad.length===1?' has':'s have'} no days</b>`:changes.length?`${plural(changes.length,'chore')} changed`:'No changes yet'}</span>
+ <button class="btn" data-a="board" data-id="close">Discard</button><button class="btn pri" data-a="bdsave" ${!changes.length||bad.length?'disabled':''}>Save</button></div>`;
+ return h}
 function vAdmin(){const me=state.me&&mem(state.me);
  if(!me||me.role!=='admin')return head('Admin','')+`<div class="empty" style="padding:40px 20px"><b>Parents only</b><p>Unlock with a parent’s PIN to manage chores, people and settings.</p><button class="btn pri" data-a="admin">${icon('unlock')}Unlock as a parent</button></div>`;
  if(state.editor)return vEditor();
+ if(state.board)return vBoard();
  const tabs=[['overview','Overview'],['members','Members'],['chores','Chores'],['rewards','Rewards'],['pauses','Pauses'],['settings','Settings'],['activity','Activity']];
  let html=head('Admin',`Signed in as ${esc(me.name)}`)+`<div class="chips">${tabs.map(([k,l])=>`<button class="chip ${state.admin===k?'on':''}" data-a="atab" data-id="${k}">${l}</button>`).join('')}</div><div style="margin-top:14px">`;
  const s=state.admin;
@@ -311,7 +336,7 @@ function vAdmin(){const me=state.me&&mem(state.me);
   <div class="sh"><h2>Workload</h2><button class="link" data-a="tab" data-t="workload">Details${icon('chev')}</button></div><div class="card imp">${impactRows(weeklyLoad(),weeklyLoad())}</div></div></div>`}
  if(s==='members')html+=`<div class="card" style="padding:4px 16px">${members.map(m=>`<button class="mi" data-a="editmem" data-id="${m.id}">${av(m,'lg')}<span>${esc(m.name)} <span class="tag">${m.role==='admin'?'Administrator':'Family member'}</span>${m.active?'':' <span class="tag late">Inactive</span>'}<small>${m.email?esc(m.email):'No email'} · target ${m.target} min/wk</small></span>${icon('chev','chev')}</button>`).join('')}</div><button class="btn pri" style="margin-top:12px" data-a="addmem">${icon('plus')}Add family member</button>`;
  if(s==='chores'){const q=state.search.toLowerCase();const L=chores.filter(c=>(state.cat==='all'||c.cat===state.cat)&&c.name.toLowerCase().includes(q));
-  html+=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn pri" data-a="newchore">${icon('plus')}New chore</button><button class="btn" data-a="templates">${icon('copy')}From a template</button></div>
+  html+=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn pri" data-a="newchore">${icon('plus')}New chore</button><button class="btn" data-a="templates">${icon('copy')}From a template</button><button class="btn" data-a="board">${icon('cal')}Schedule board</button></div>
   ${chores.length?`<input type="search" placeholder="Search chores" value="${esc(state.search)}" data-search aria-label="Search chores" style="margin-bottom:10px"><div class="chips"><button class="chip ${state.cat==='all'?'on':''}" data-a="cat" data-id="all">All</button>${Object.entries(CATS).filter(([k])=>chores.some(c=>c.cat===k)).map(([k,l])=>`<button class="chip ${state.cat===k?'on':''}" data-a="cat" data-id="${k}">${icon(k)}${l}</button>`).join('')}</div>`:''}
   ${(()=>{const row=c=>{const m=mem(c.who);return `<div tabindex="0" role="button" class="row ${c.status!=='active'?'is-muted':''}" data-a="edit" data-id="${c.id}" style="--c:${m?m.color:'var(--ink)'}"><span class="cico">${icon(c.cat)}</span><div class="rbody"><div class="rname">${esc(c.name)}</div><div class="rmeta">${metaLine([m?`${av(m)}${esc(m.name)}`:'',ruleText(c.rule),`${c.min} min`,DIFF[c.diff]])}${c.flex?'':` <span class="tag">${icon('lock')}Fixed</span>`}${c.policy==='supersede'?' <span class="tag">Replaced if missed</span>':''}${c.status!=='active'?` <span class="tag">${c.status}</span>`:''}</div></div>${icon('chev','chev')}</div>`};const on=L.filter(c=>c.status!=='archived'),arch=L.filter(c=>c.status==='archived'),n=state.archN||20;
    return `<div class="list" style="margin-top:8px">${on.map(row).join('')||`<div class="empty"><b>${chores.length?'No chores match':'No chores yet'}</b>${chores.length?'':'Start from a template. It fills in the steps and minutes for you.'}</div>`}</div>`+(arch.length?(state.showArch?`<div class="grouphead">Archived <span class="count">${arch.length}</span><button class="link" style="margin-left:auto" data-a="showarch">Hide</button></div><div class="list">${arch.slice(0,n).map(row).join('')}</div>${arch.length>n?`<button class="btn" style="margin-top:10px;width:100%" data-a="archmore">Load more (${arch.length-n} left)</button>`:''}`:`<button class="link" style="margin-top:10px" data-a="showarch">Show archived chores (${arch.length})${icon('chev')}</button>`):'')})()}
@@ -496,6 +521,13 @@ const A={
  filter:d=>{state.filter=d.id;render()},
  ach:d=>{const same=state.tab==='achievements'&&!state.member;state.tab='achievements';state.member=null;state.achFor=d.id;render();if(!same)scrollTo(0,0)},
  report:d=>{state.report=+d.d;render()},
+ board:d=>auth(adminOnly,()=>{if(d.id==='close'){const n=state.board?bdChanges().length:0;state.board=null;render();if(n)toast('Changes discarded');return}state.board={from:'next',who:'all',draft:{}};state.admin='chores';render();scrollTo(0,0)},'to change the schedule'),
+ bdwho:d=>{state.board.who=d.id;render()},
+ bdfrom:d=>{state.board.from=d.id;render()},
+ bdday:d=>{const c=chores.find(x=>x.id===d.id),B=state.board;const cur=B.draft[c.id]||(B.draft[c.id]={});const days=cur.d||bdDays(c.rule).slice();const i=+d.d;cur.d=days.includes(i)?days.filter(x=>x!==i):[...days,i];render()},
+ bdundo:d=>{delete state.board.draft[d.id];render()},
+ bdsave:async()=>{const B=state.board,changes=bdChanges();if(!changes.length)return;const r=await act('chore_bulk',{changes,from:B.from==='today'?'today':'next'});
+  if(r){state.board=null;state.admin='chores';render();toast(`Saved. ${plural(changes.length,'chore')} updated from ${relLow(r.result.from)==='today'?'today':longDay(r.result.from)}.`)}},
  showarch:()=>{state.showArch=!state.showArch;state.archN=20;render()},
  archmore:()=>{state.archN=(state.archN||20)+20;render()},
  revwho:d=>{state.revWho=d.id;state.revAll=false;render()},
@@ -573,6 +605,7 @@ document.addEventListener('input',e=>{const el=e.target;
  if(el.dataset.m&&state.sheet?.draft)state.sheet.draft[el.dataset.m]=el.type==='number'?+el.value:el.value;
  if(el.hasAttribute('data-search')){state.search=el.value;const pos=el.selectionStart;render();const s=document.querySelector('[data-search]');s.focus();s.setSelectionRange(pos,pos)}});
 document.addEventListener('change',e=>{const el=e.target;
+ if(el.dataset&&el.dataset.bwho&&state.board){const c=chores.find(x=>x.id===el.dataset.bwho);const cur=state.board.draft[c.id]||(state.board.draft[c.id]={});cur.who=el.value;render();return}
  if(el.type==='checkbox'&&el.dataset.s&&state.setupForm)state.setupForm[el.dataset.s]=el.checked;
  if(el.type==='checkbox'&&el.dataset.j&&state.joinForm)state.joinForm[el.dataset.j]=el.checked;
  if(el.id==='hn'&&el.value.trim()&&el.value.trim()!==household.name)act('household_save',{name:el.value.trim()}).then(r=>r&&toast('Saved'));

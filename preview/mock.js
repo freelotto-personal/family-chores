@@ -102,6 +102,7 @@ function action(a){const admin=me&&me.role==='admin';if(!me)return err('Enter yo
  const need=()=>{if(!admin)throw err('Only a parent can do that.',403)};const find=id=>R.awards.find(x=>x.id===id);const hist=(x,text)=>(x.hist=x.hist||[]).push({at:today,text,by:me.id});
  try{switch(a.type){
   case'notes_read':S.notes.forEach(n=>{if(n.to===me.id)n.unread=false});break;
+  case'chore_bulk':{need();for(const ch of a.changes){const c=S.chores.find(q=>q.id===ch.id);if(ch.rule)c.rule=ch.rule;if(ch.who)c.who=ch.who}return{from:a.from==='today'?today:add(today,1),count:a.changes.length}}
   case'rw_settings':need();if(a.key==='on')R.on=a.value;else if(a.key==='budget')R.budget=a.value;else R.cfg[a.key]=a.value;break;
   case'rw_save':{need();const d=a.reward;const r={...d};delete r.dollars;if(a.id){const i=R.list.findIndex(x=>x.id===a.id);R.list[i]={...R.list[i],...r,id:a.id}}else R.list.push({...r,id:'r'+(++seq),status:'active'});break}
   case'rw_status':need();R.list.find(x=>x.id===a.id).status=a.status;break;

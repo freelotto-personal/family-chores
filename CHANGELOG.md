@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 — 2026-11-29
+- Schedule board (Admin › Chores): change the days and person for many chores on one screen, see minutes per person per day as you go, and save once, starting next Monday or today. Upcoming to-dos are rebuilt; moved, traded or started ones are kept.
+- Admin › Chores lists active chores first; archived ones load 20 at a time on request.
+- Recently completed (Admin › Overview) with Send back; sending back a chore from a finished week keeps that week's results unless you choose otherwise.
+- Printable chart: PDF + share sheet on iPhone/iPad, print dialog elsewhere.
+
 ## 0.3.0 — 2026-11-29
 - **Rewards** (optional, off until a parent turns it on): money, experiences, privileges, items and custom rewards for streaks, perfect weeks, months, badges, bonus chores, chore counts, hand-tracked goals and family goals. Approval queue on the Admin overview, a money ledger with payments and corrections, "ready to use" rewards, a Rewards page per child with balance and money history, and reward tags on chores. See REWARDS.md.
 - Badges are now defined on the server (same thresholds and look).
