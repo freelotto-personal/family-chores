@@ -60,6 +60,8 @@ R.ledger=[...older,
  led(ella.id,'2026-11-23','award',200,'Perfect week bonus',null,'a3'),
 ];
 const idem=new Set();let seq=100;
+const handled=(name)=>S.notes.forEach(n=>{if(n.to==='admins'&&/needs you/.test(n.text)&&n.text.includes(name))n.unread=false});
+const goalHandled=id=>S.notes.forEach(n=>{if(n.link==='goal:'+id&&n.kind==='goalidea')n.unread=false});
 const note=(to,kind,text,link=null)=>S.notes.unshift({id:'n'+(++seq),to,kind,text,link,trade:null,unread:true,when:'Just now'});
 // sample notifications, newest first (what the real build sends)
 S.notes.push(
@@ -124,12 +126,12 @@ function action(a){const admin=me&&me.role==='admin';if(!me)return err('Enter yo
    if(a.note&&me.id===g.who)note('admins','goalnote',`<b>${me.name}</b> on ${g.name}: “${a.note}”`,'goal:'+g.id);return{}}
   case'goal_unlog':{S.glogs=S.glogs.filter(l=>l.id!==a.id);return{}}
   case'goal_save':{const d=a.goal,f={name:d.name,emoji:d.emoji,unit:d.unit,target:+d.target,smin:+d.smin||0,ask:d.ask};
-   if(d.id){const g=S.goals.find(q=>q.id===d.id);const approve=g.status==='pending'&&admin;Object.assign(g,f,approve?{status:'active',created:today}:{});
+   if(d.id){const g=S.goals.find(q=>q.id===d.id);const approve=g.status==='pending'&&admin;if(approve)goalHandled(g.id);Object.assign(g,f,approve?{status:'active',created:today}:{});
     if(approve)note(g.who,'goal',`${me.name} said yes to your goal <b>${g.name}</b> (with a few changes). Let’s go!`,'goal:'+g.id);return{}}
    const g={id:'g'+(++seq),who:d.who,...f,why:d.why||'',status:admin?'active':'pending',created:today,by:me.id,pauses:[]};S.goals.push(g);
    if(admin)note(g.who,'goal',`${me.name} added a goal for you: <b>${g.name}</b>, ${g.target} ${g.unit==='min'?'minutes':'sessions'} a week.`,'goal:'+g.id);
    else note('admins','goalidea',`<b>${me.name}</b> suggested a goal: <b>${g.name}</b>${g.why?` · “${g.why}”`:''}`,'goal:'+g.id);return{}}
-  case'goal_decide':{need();const g=S.goals.find(q=>q.id===a.gid);if(a.ok){g.status='active';g.created=today;note(g.who,'goal',`${me.name} said yes to your goal <b>${g.name}</b>! 🎉`,'goal:'+g.id)}
+  case'goal_decide':{need();const g=S.goals.find(q=>q.id===a.gid);goalHandled(g.id);if(a.ok){g.status='active';g.created=today;note(g.who,'goal',`${me.name} said yes to your goal <b>${g.name}</b>! 🎉`,'goal:'+g.id)}
    else{g.status='removed';note(g.who,'goal',`${me.name} wants to talk about your goal idea <b>${g.name}</b> first.`,null)}return{}}
   case'goal_pause':{need();const g=S.goals.find(q=>q.id===a.gid);if(a.until){g.status='paused';g.until=a.until;g.pauses=[...(g.pauses||[]),{from:today,to:a.until}];note(g.who,'goal',`<b>${g.name}</b> is paused for now. Your streak is safe.`,'goal:'+g.id)}
    else{g.status='active';const p=(g.pauses||[]).at(-1);if(p)p.to=add(today,-1);delete g.until;note(g.who,'goal',`<b>${g.name}</b> is back on. Welcome back!`,'goal:'+g.id)}return{}}
@@ -145,16 +147,16 @@ function action(a){const admin=me&&me.role==='admin';if(!me)return err('Enter yo
   case'rw_settings':need();if(a.key==='on')R.on=a.value;else if(a.key==='budget')R.budget=a.value;else R.cfg[a.key]=a.value;break;
   case'rw_save':{need();const d=a.reward;const r={...d};delete r.dollars;if(a.id){const i=R.list.findIndex(x=>x.id===a.id);R.list[i]={...R.list[i],...r,id:a.id}}else R.list.push({...r,id:'r'+(++seq),status:'active'});break}
   case'rw_status':need();R.list.find(x=>x.id===a.id).status=a.status;break;
-  case'rw_decide':{need();const x=find(a.id);if(x.to===me.id)throw err('You can’t approve your own reward.',403);if(x.status!=='pending')throw err('Already decided.',409);x.status=a.approve?'approved':'declined';x.decided=today;x.decidedBy=me.id;if(a.note)x.note=a.note;
+  case'rw_decide':{need();const x=find(a.id);if(x.to===me.id)throw err('You can’t approve your own reward.',403);if(x.status!=='pending')throw err('Already decided.',409);handled(x.name);x.status=a.approve?'approved':'declined';x.decided=today;x.decidedBy=me.id;if(a.note)x.note=a.note;
    if(x.to!=='family'&&R.cfg.notes)note(x.to,'reward',a.approve?`<b>${me.name}</b> approved <b>${x.name}</b>${x.type==='money'?` · $${x.cents/100} added to your balance`:''}.`:`<b>${me.name}</b> didn’t approve <b>${x.name}</b>${a.note?`: “${a.note}”`:'.'}`);hist(x,a.approve?'Approved':'Declined'+(a.note?': '+a.note:''));if(a.approve&&x.type==='money')R.ledger.push(led(x.to,today,'award',x.cents,x.name,null,x.id));break}
   case'rw_return':{need();const x=find(a.id);x.status='canceled';hist(x,'Chore returned for a redo');break}
-  case'rw_review':{need();const x=find(a.id);x.status='approved';hist(x,'Reviewed: kept');break}
+  case'rw_review':{need();const x=find(a.id);handled(x.name);x.status='approved';hist(x,'Reviewed: kept');break}
   case'rw_pay':{need();if(idem.has(a.idem))break;const bal=R.ledger.filter(e=>e.to===a.to).reduce((s,e)=>s+e.cents,0);if(a.cents>bal)throw err('That’s more than is owed.',409);idem.add(a.idem);R.ledger.push(led(a.to,a.date,'payment',-a.cents,'Payment'+(a.note?` · ${a.note}`:''),me.id));break}
   case'rw_adjust':{need();if(idem.has(a.idem))break;idem.add(a.idem);R.ledger.push(led(a.to,a.date,a.kind,a.cents,(a.kind==='bonus'?'Bonus':'Correction')+` · ${a.note}`,me.id));if(a.award){const x=find(a.award);x.status='reversed';hist(x,'Taken back with a correction')}break}
   case'rw_manual':{need();if(idem.has(a.idem))break;idem.add(a.idem);const id='m'+(++seq);const x={id,rid:null,to:a.to,name:a.rtype==='money'?'Bonus from '+me.name:a.name,type:a.rtype,emoji:a.rtype==='money'?'💵':({experience:'🎉',privilege:'⭐',item:'🎁',custom:'✨'})[a.rtype],cents:a.cents,earned:today,status:'approved',why:a.why||'Given by '+me.name,hist:[{at:today,text:'Given',by:me.id}]};R.awards.push(x);if(a.rtype==='money')R.ledger.push(led(a.to,today,'award',a.cents,x.name,me.id,id));break}
   case'rw_request':{const x=find(a.id);if(x.to!==me.id&&!admin)throw err('Only '+(S.members.find(q=>q.id===x.to)||{}).name+' can use this one.',403);if(x.status!=='approved'||x.requested)break;x.requested=today;hist(x,'Asked to use it');break}
-  case'rw_fulfill':{need();const x=find(a.id);x.status='fulfilled';x.requested=null;x.fulfilled=a.date;if(a.note)x.note=a.note;hist(x,'Received');break}
-  case'rw_plan':{need();const x=find(a.id);x.planned=a.date;if(a.note)x.note=a.note;hist(x,'Planned for '+a.date);break}
+  case'rw_fulfill':{need();const x=find(a.id);handled(x.name);x.status='fulfilled';x.requested=null;x.fulfilled=a.date;if(a.note)x.note=a.note;hist(x,'Received');break}
+  case'rw_plan':{need();const x=find(a.id);handled(x.name);x.planned=a.date;if(a.note)x.note=a.note;hist(x,'Planned for '+a.date);break}
   case'complete':{const o=S.occs.find(x=>x.id===a.id);if(!o||o.status!=='open')throw err('Already done.',409);if(me.id!==o.who&&!admin)throw err('Only '+(S.members.find(m=>m.id===o.who)||{}).name+' or a parent can do that.',403);
    Object.assign(o,{status:'done',subs:o.subs.map(()=>1),doneDate:today,at:new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).toLowerCase(),by:me.id,onTime:o.returned?(o.onTime!==false&&today<=add(o.orig,6-((new Date(o.orig+'T00:00:00Z').getUTCDay()+6)%7))):today<=o.due,returned:null,returnedBy:null});
    for(const r of R.list.filter(r=>r.status==='active'&&r.trig.k==='chore'&&r.trig.chore===o.cid&&elig(r,o.who))){
