@@ -60,6 +60,13 @@ R.ledger=[...older,
 ];
 const idem=new Set();let seq=100;
 const note=(to,kind,text)=>S.notes.unshift({id:'n'+(++seq),to,kind,text,trade:null,unread:true,when:'Just now'});
+// sample notifications, newest first (what the real build sends)
+S.notes.push(
+ {id:'s1',to:'admins',kind:'reward',text:'<b>A reward needs you:</b> Vivi finished <b>Wash the car</b> ($5, needs your OK).',trade:null,unread:true,when:'Yesterday · 2:41 pm'},
+ {id:'s2',to:vince.id,kind:'reward',text:'<b>Dad</b> paid you <b>$7.00</b>.',trade:null,unread:false,when:'Sun, Nov 22 · 6:05 pm'},
+ {id:'s3',to:'admins',kind:'info',text:'<b>Weekly recap, Nov 16–22:</b> perfect weeks for Vivi, Ella and Vince. 3 rewards earned ($6). Owed now: Vivi $4, Ella $2, Vince $9.',trade:null,unread:false,when:'Mon, Nov 23 · 7:00 am'},
+ {id:'s4',to:vince.id,kind:'reward',text:'<b>You earned it!</b> Four-week streak · <b>$5</b> added to your balance.',trade:null,unread:false,when:'Tue, Nov 17 · 7:02 am'},
+ {id:'s5',to:ella.id,kind:'reward',text:'<b>You earned it!</b> Choose the family movie is ready to use.',trade:null,unread:false,when:'Tue, Nov 3 · 7:01 am'});
 
 function progFor(r,who){const s=who==='family'?null:S.stats[who];const t=r.trig,n=t.n;const hint=(left,w)=>left===1?`One more ${w}!`:`${left} more ${w}s`;
  switch(t.k){
