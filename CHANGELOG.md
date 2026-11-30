@@ -32,6 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Fix: the "Homebase was updated · Refresh" button did nothing on iPhone (it waited on a service-worker check that can stall). It now reloads within a second, shows "Refreshing…", and sits at the top of the screen so toasts never cover it.
 - Sheets keep their scroll position when they update (e.g. "Tap again to remove it" stays in view).
 - Buttons show a spinner while their action is saving (small buttons and switches pulse).
 - One-time and bonus chores can be edited or removed: tap one in Admin › Chores or Up for grabs, or use Edit on its to-do. "Open for claiming" moved into that sheet.
