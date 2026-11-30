@@ -15,8 +15,9 @@ const PH={total:{p:'finishes {n} chores',u:'chores',e:'🧹'},ontime:{p:'finishe
  fbest:{p:'has {n} perfect family weeks in a row',o:'has … perfect family weeks in a row',u:'weeks in a row',e:'🔥'},
  gmin:{p:'logs {n} minutes of {gkind}',o:'logs … minutes of a kind of goal',u:'minutes',e:'📚',goal:1},gses:{p:'logs {n} {gkind} sessions',o:'logs … sessions of a kind of goal',u:'sessions',e:'🏀',goal:1},
  gweeks:{p:'meets a goal {n} weeks in total',one:'meets a goal for a week',o:'meets a goal … weeks in total',u:'weeks',e:'🎯',goal:1},gstreak:{p:'meets a goal {n} weeks in a row',o:'meets a goal … weeks in a row',u:'weeks in a row',e:'🔥',goal:1},
+ gfin:{p:'finishes {n} finish goals',one:'finishes a finish goal',o:'finishes … finish goals',u:'goals',e:'🏁',goal:1},gfint:{p:'finishes {n} finish goals on time',one:'finishes a goal by its date',o:'finishes … goals on time',u:'goals',e:'⏱️',goal:1},
  fgsame:{p:'has every kid hit a goal in the same week {n} times',one:'has every kid hit a goal in the same week',u:'weeks',e:'🤝',goal:1}};
-const PERSON_STATS=['best','perfect','ontime','months','cat','chore','total','hours','early','team','gmin','gses','gstreak','gweeks'],FAM_STATS=['ftotal','fhours','fbest','fperfect','fgsame'];
+const PERSON_STATS=['best','perfect','ontime','months','cat','chore','total','hours','early','team','gmin','gses','gstreak','gweeks','gfin','gfint'],FAM_STATS=['ftotal','fhours','fbest','fperfect','fgsame'];
 const goalsOn=()=>typeof GOALS!=='undefined'&&!!GOALS;
 const sideOf=b=>typeof isGoalBadge==='function'&&isGoalBadge(b)?'goals':'chores';
 /* Chores | Goals pill tabs, used in the admin list, the ideas window and the editor */
@@ -52,6 +53,8 @@ function badgeIdeas(){const act_=chores.filter(c=>c.status==='active'),has=cat=>
   {g:'goal',name:'Practice makes progress',emoji:'🏀',scope:'person',stat:'gses',gkind:'sport',n:50},
   {g:'goal',name:'Curious mind',emoji:'🔭',scope:'person',stat:'gses',gkind:'learn',n:25},
   {g:'goal',name:'Goal getter',emoji:'🎯',scope:'person',stat:'gweeks',n:10},
+  {g:'goal',name:'Finisher',emoji:'🏁',scope:'person',stat:'gfin',n:1,why:'For finishing a book, a class or a project.'},
+  {g:'goal',name:'Right on time',emoji:'⏱️',scope:'person',stat:'gfint',n:1,why:'Finished by the finish date.'},
   {g:'goal',name:'All in, same week',emoji:'🤝',scope:'family',stat:'fgsame',n:1,why:'Every kid hits their own goal in the same week. Different goals, one celebration.'}]:[]),
  ].filter(Boolean);
  return L.filter(i=>!BADGES.some(b=>sameBadge(b,i)))}
@@ -103,12 +106,12 @@ function sBadge(){const s=state.sheet,d=s.d,isNew=!BADGES.some(b=>b.k===d.k),use
 /* ---------- Make your own, step by step: who → for what → how many → name it ---------- */
 const BW_WHO={each:'Everyone earns their own badge',kids:'Earned when the last kid gets there',all:'Earned when everyone, parents too, gets there',fam:'Counted for the whole family together'};
 const BW_PRE={best:[4,8,12],perfect:[1,5,10],ontime:[25,50,100],months:[1,3,6],cat:[10,25,50],chore:[10,25,50],total:[25,100,250],hours:[10,25,50],early:[5,10,25],team:[3,5,10],
- ftotal:[100,500,1000],fhours:[25,50,100],fperfect:[1,4,12],fbest:[2,4,8],gmin:[500,1000,2500],gses:[10,25,50],gweeks:[4,10,26],gstreak:[4,8,12],fgsame:[1,4,10]};
+ ftotal:[100,500,1000],fhours:[25,50,100],fperfect:[1,4,12],fbest:[2,4,8],gmin:[500,1000,2500],gses:[10,25,50],gweeks:[4,10,26],gstreak:[4,8,12],gfin:[1,3,5],gfint:[1,3,5],fgsame:[1,4,10]};
 const BW_TILE={best:['Perfect weeks in a row','A streak: no missed chores, week after week'],perfect:['Perfect weeks in total','Added up over time; they don’t need to be in a row'],
  ontime:['Chores done on time','Counted over time'],months:['Perfect months','Every week of the month perfect'],cat:['Chores in one area','Like kitchen or laundry'],chore:['One chore, many times','Like “Feed Monty” 50 times'],
  total:['Chores done','Every chore counts'],hours:['Hours of help','Minutes of chores, added up'],early:['Chores done early','Finished at least a day before'],team:['Trades and bonus chores','Helping out beyond their list'],
  ftotal:['Chores done together','Everyone’s chores added up'],fhours:['Hours of help together','Everyone’s minutes added up'],fperfect:['Perfect family weeks in total','Added up; don’t need to be in a row'],fbest:['Perfect family weeks in a row','A family streak'],
- gmin:['Minutes on a kind of goal','Like reading or music'],gses:['Sessions on a kind of goal','Like sports or learning'],gweeks:['Weeks a goal was met, in total','Added up over time'],gstreak:['Weeks a goal was met, in a row','A goal streak'],fgsame:['Every kid meets a goal the same week','Different goals, one celebration']};
+ gmin:['Minutes on a kind of goal','Like reading or music'],gses:['Sessions on a kind of goal','Like sports or learning'],gweeks:['Weeks a goal was met, in total','Added up over time'],gstreak:['Weeks a goal was met, in a row','A goal streak'],gfin:['Finish goals finished','Books read, classes done, projects built'],gfint:['Finish goals done on time','Finished by the finish date'],fgsame:['Every kid meets a goal the same week','Different goals, one celebration']};
 function sBadgeWiz(){const s=state.sheet,d=s.d,side=d.side||'chores',who=whoOf(d),k=innerStat(d),last=4;
  const top=`<div class="shead"><h3 style="flex:1">New ${side==='goals'?'goal':'chore'} achievement</h3><button class="iconbtn x" data-a="close" aria-label="Close">${icon('x')}</button></div><div class="gsteps">${[...Array(last)].map((_,i)=>`<i class="${i<s.step?'on':''}"></i>`).join('')}</div>`;
  const nav=(ok,label)=>`<div class="sfoot">${s.step>1?`<button class="btn" data-a="bwback">Back</button>`:''}<span style="flex:1"></span><button class="btn pri" data-a="${s.step===last?'bwsend':'bwnext'}" ${ok?'':'disabled'}>${label||'Next'}</button></div>`;
@@ -137,7 +140,7 @@ function sBadgeWiz(){const s=state.sheet,d=s.d,side=d.side||'chores',who=whoOf(d
 function autoName(d){const k=innerStat(d),n=Number(d.n||0),N=n.toLocaleString(),who=whoOf(d),pre=who==='kids'?'Every kid: ':who==='all'?'Everyone: ':'';
  const core=k==='best'?`${N}-week streak`:k==='fbest'?`${N}-week family streak`:k==='chore'?`${d.chore||'Chore'} ×${N}`:k==='cat'?`${N} ${(CATS[d.cat]||'').toLowerCase()} chores`
   :k==='hours'||k==='fhours'?`${N} hours of help`:k==='perfect'||k==='fperfect'?(n===1?'Perfect week':`${N} perfect weeks`):k==='months'?(n===1?'Perfect month':`${N} perfect months`)
-  :k==='gmin'?`${N} min of ${GKLABEL[d.gkind]||'goals'}`:k==='gses'?`${N} ${GKLABEL[d.gkind]||''} sessions`:k==='gweeks'?`Goal hit ${N} weeks`:k==='gstreak'?`${N}-week goal streak`:k==='fgsame'?'All in, same week'
+  :k==='gmin'?`${N} min of ${GKLABEL[d.gkind]||'goals'}`:k==='gses'?`${N} ${GKLABEL[d.gkind]||''} sessions`:k==='gweeks'?`Goal hit ${N} weeks`:k==='gstreak'?`${N}-week goal streak`:k==='gfin'?(+d.n===1?'Finisher':`${N} goals finished`):k==='gfint'?(+d.n===1?'Right on time':`${N} finished on time`):k==='fgsame'?'All in, same week'
   :k==='ontime'?`${N} on time`:k==='early'?`${N} early`:k==='team'?`${N} trades & bonuses`:`${N} chores${who==='fam'?' together':''}`;
  return (pre+core).slice(0,40)}
 /* Turn the editor's draft into what the server stores. */
@@ -185,5 +188,5 @@ document.addEventListener('change',e=>{const el=e.target,s=state.sheet;if(!s||s.
 document.addEventListener('input',e=>{const el=e.target,s=state.sheet;if(!s||s.type!=='badge'||!el.dataset||!el.dataset.bf||el.tagName==='SELECT')return;const k=el.dataset.bf;
  s.d[k]=k==='n'?el.value.replace(/[^0-9]/g,''):el.value;bdgPreview()});
 document.addEventListener('change',e=>{const el=e.target,s=state.sheet;if(!s||s.type!=='badge'||!el.dataset||!el.dataset.bf||el.tagName!=='SELECT')return;const k=el.dataset.bf,d=s.d;
- if(k==='what'){if(d.stat==='every')d.of=el.value;else d.stat=el.value;if(el.value==='gmin'&&!GKMIN.includes(d.gkind))d.gkind='read';if(el.value==='gses'&&!GKSES.includes(d.gkind))d.gkind='sport';const dflt={gmin:1000,gses:50,gweeks:10,gstreak:8,fgsame:1,best:4,perfect:4,months:1,ontime:50,total:50,cat:25,chore:25,hours:10,early:10,team:5,ftotal:500,fhours:50,fperfect:4,fbest:4};d.n=dflt[el.value]||d.n}
+ if(k==='what'){if(d.stat==='every')d.of=el.value;else d.stat=el.value;if(el.value==='gmin'&&!GKMIN.includes(d.gkind))d.gkind='read';if(el.value==='gses'&&!GKSES.includes(d.gkind))d.gkind='sport';const dflt={gmin:1000,gses:50,gweeks:10,gstreak:8,gfin:1,gfint:1,fgsame:1,best:4,perfect:4,months:1,ontime:50,total:50,cat:25,chore:25,hours:10,early:10,team:5,ftotal:500,fhours:50,fperfect:4,fbest:4};d.n=dflt[el.value]||d.n}
  else d[k]=el.value;renderLayer()});

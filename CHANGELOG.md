@@ -32,6 +32,8 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Finish goals: one-time goals with a finish date ("Finish Wonder by Dec 20", "Build a website"). Count to a total (pages, sessions, minutes) or check off steps; a pace line shows what it takes to finish on time; finishing celebrates and moves it to Past goals; a missed date just says keep going (parents can move it). New goal achievements: Finisher and Right on time.
+- The goal wizard asks "Every week" or "Finish something" first, and the goal name can be changed (it no longer has to be the built-in name).
 - Fix: the "Homebase was updated · Refresh" button did nothing on iPhone (it waited on a service-worker check that can stall). It now reloads within a second, shows "Refreshing…", and sits at the top of the screen so toasts never cover it.
 - Sheets keep their scroll position when they update (e.g. "Tap again to remove it" stays in view).
 - Buttons show a spinner while their action is saving (small buttons and switches pulse).

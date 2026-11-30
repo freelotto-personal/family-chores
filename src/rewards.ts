@@ -58,11 +58,13 @@ export const MEASURES: Record<string, { scope: 'person' | 'family'; label: strin
   gses: { scope: 'person', label: 'Sessions logged on a kind of goal', unit: 'sessions' },
   gweeks: { scope: 'person', label: 'Weeks a goal was met', unit: 'weeks' },
   gstreak: { scope: 'person', label: 'Goal streak', unit: 'weeks in a row' },
+  gfin: { scope: 'person', label: 'Finish goals finished', unit: 'goals' },
+  gfint: { scope: 'person', label: 'Finish goals finished on time', unit: 'goals' },
   fgsame: { scope: 'family', label: 'Every kid meets a goal the same week', unit: 'weeks' },
 };
 export const GOAL_KINDS = ['read', 'music', 'sport', 'learn', 'art', 'move', 'other'];
 /** Goal facts for one person (built in goals.ts), used by goal achievements. */
-export type GoalFacts = { has: { kind: string; unit: string }[]; logs: { date: string; amt: number; kind: string; unit: string }[]; weeks: string[]; best: number; strk: Record<number, string> };
+export type GoalFacts = { has: { kind: string; unit: string }[]; logs: { date: string; amt: number; kind: string; unit: string }[]; weeks: string[]; best: number; strk: Record<number, string>; fin?: string[]; fint?: string[] };
 const P = 'person' as const, F = 'family' as const;
 /** What makes an 'every' milestone the same milestone (name, emoji and number can change without losing an earned date). */
 export const everySig = (b: Badge) => [b.of, b.who, b.cat || '', (b.chore || '').toLowerCase(), b.gkind || ''].join('|');
@@ -181,6 +183,7 @@ export function badgeFacts(occs: L.StatOcc[], weeks: Week[], today: string, trad
     if (b.scope !== 'person') continue;
     if (b.stat === 'gmin' || b.stat === 'gses') { out[b.k] = gsum(b.stat === 'gmin' ? 'min' : 'session', b.gkind)(b.n); continue; }
     if (b.stat === 'gweeks') { const w = gf?.weeks || []; out[b.k] = { v: w.length, d: w[b.n - 1] || null }; continue; }
+    if (b.stat === 'gfin' || b.stat === 'gfint') { const l = (b.stat === 'gfin' ? gf?.fin : gf?.fint) || []; out[b.k] = { v: l.length, d: l[b.n - 1] || null }; continue; }
     if (b.stat === 'gstreak') { out[b.k] = { v: gf?.best || 0, d: gf?.strk?.[b.n] || null }; continue; }
     out[b.k] = b.stat === 'total' ? cnt(done, b.n) : b.stat === 'ontime' ? cnt(ontime, b.n) : b.stat === 'early' ? cnt(early, b.n)
       : b.stat === 'perfect' ? cnt(perfect, b.n) : b.stat === 'months' ? cnt(months, b.n) : b.stat === 'best' ? { v: best, d: bestHit(b.n) }
