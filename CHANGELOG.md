@@ -32,6 +32,9 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Practice timer on minute goals: ▶ Start, then Done fills in the minutes (survives closing the app on that device).
+- Sessions can be named (practice, lesson, class, run, game): "+1 practice", "3 of 10 classes".
+- Parents can react ❤️ 🎉 👏 to a goal entry; the kid sees it and gets a note.
 - Goal cards get a third button: "+ Other" opens the log with the number box ready. Book goals ask "What page are you on?" (or "What chapter did you finish?") and work out how much was read.
 - Finish goals for books can count chapters as well as pages ("About 1 chapter a day to finish on time").
 - A goal with nothing logged is deleted outright ("Delete goal"), not kept under Past goals. Goals with history still "End goal" and stay in Past goals.

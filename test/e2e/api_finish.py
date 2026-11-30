@@ -64,3 +64,17 @@ check('empty goal deleted',c==200 and r['result'].get('deleted') and not any(g['
 c,r=dad.act('goal_save',goal={'who':V,'name':'Kept','emoji':'⭐','unit':'min','target':10});kid_=r['result']['id'];viv.act('goal_log',gid=kid_,amt=5)
 dad.act('goal_remove',gid=kid_);check('goal with history kept as past',[g['status'] for g in dad.state()['goals'] if g['id']==kid_]==['ended'])
 print(f'{ok} passed, {len(bad)} failed');[print(' FAIL',x) for x in bad]
+# session names and reactions
+c,r=dad.act('goal_save',goal={'who':V,'kind':'sport','name':'Soccer','emoji':'⚽','unit':'session','sname':'Practice!','target':3})
+sg=r['result']['id'];g=[x for x in viv.state()['goals'] if x['id']==sg][0]
+check('session name saved clean',g['sname']=='practice' and any('3 practices a week' in n['text'] for n in viv.state()['notes']),g['sname'])
+check('"session" stays blank',dad.act('goal_save',goal={'id':sg,'name':'Soccer','emoji':'⚽','unit':'session','sname':'session','target':3})[0]==200 and [x for x in viv.state()['goals'] if x['id']==sg][0]['sname']=='')
+viv.act('goal_log',gid=sg,amt=1,note='Worked on corners')
+lid=[l for l in viv.state()['glogs'] if l['gid']==sg][0]['id']
+check('kid cannot react',viv.act('goal_react',id=lid,emoji='🎉')[0]==403)
+check('odd emoji refused',dad.act('goal_react',id=lid,emoji='💩')[0]==400)
+check('parent reacts',dad.act('goal_react',id=lid,emoji='🎉')[0]==200)
+st=viv.state();l=[x for x in st['glogs'] if x['id']==lid][0]
+check('kid sees it and is told',l['react']=='🎉' and l['rby'] and any('🎉' in n['text'] and 'corners' in n['text'] for n in st['notes']))
+check('reaction can be taken back',dad.act('goal_react',id=lid,emoji=None)[0]==200 and not [x for x in viv.state()['glogs'] if x['id']==lid][0]['react'])
+print(f'{ok} passed, {len(bad)} failed');[print(' FAIL',x) for x in bad]
