@@ -40,6 +40,7 @@ export class Q {
   /** Runs statements in atomic groups of 50; returns how many rows changed. */
   async batch(stmts: D1PreparedStatement[]) { let n = 0; for (let i = 0; i < stmts.length; i += 50) for (const r of await this.db.batch(stmts.slice(i, i + 50))) n += r.meta?.changes ?? 0; return n; }
 }
+const reward_cfgOrNull = (hh: any, cfg: any) => hh.reward_cfg ? JSON.stringify(cfg) : null; // households that never set up rewards stay that way
 const parse = (s: any, fallback: any) => { if (s === null || s === undefined) return fallback; try { return JSON.parse(s); } catch { return fallback; } };
 const occRow = (o: any) => o && ({ ...o, subs: parse(o.subs, []), snap: parse(o.snap, {}), hist: parse(o.hist, []), vol: !!o.vol, on_time: o.on_time === null ? null : !!o.on_time });
 const choreRow = (c: any) => c && ({ ...c, subs: parse(c.subs, []), rule: parse(c.rule, { k: 'daily' }), flex: !!c.flex, claimable: !!c.claimable, required: !!c.required });
@@ -424,6 +425,53 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
       on conflict(endpoint) do update set member_id = excluded.member_id, p256dh = excluded.p256dh, auth = excluded.auth, ua = excluded.ua, fails = 0`,
       uuid(), hh.id, me.id, ep, String(k.p256dh).slice(0, 200), String(k.auth).slice(0, 100), String(a.ua || '').slice(0, 120), now());
     return {};
+  }
+  // Start fresh: erase everything that happened (to-dos, trades, notifications, activity, goal entries, rewards earned)
+  // and start every current chore and goal on the chosen day. People, PINs, settings, chores, goals and setups are kept.
+  if (a.type === 'fresh_start') {
+    needAdmin();
+    const from = L.isDate(a.from) && a.from >= today && a.from <= L.add(today, 14) ? a.from : L.add(today, 1);
+    const counts = await db.first(`select
+      (select count(*) from occurrences where household_id = ?1) as todos,
+      (select count(*) from occurrences where household_id = ?1 and status = 'done') as done,
+      (select count(*) from trades where household_id = ?1) as trades,
+      (select count(*) from notes where household_id = ?1) as notes,
+      (select count(*) from activity where household_id = ?1) as activity,
+      (select count(*) from goal_logs where household_id = ?1) as goal_entries,
+      (select count(*) from goals where household_id = ?1 and status in ('ended','removed')) as old_goals,
+      (select count(*) from reward_awards where household_id = ?1) as awards,
+      (select count(*) from reward_ledger where household_id = ?1) as money_lines,
+      (select count(*) from chores where household_id = ?1 and status = 'active' and kind = 'recurring') as chores,
+      (select count(*) from goals where household_id = ?1 and status in ('active','paused','pending')) as goals`, hh.id);
+    if (!a.confirm) return { from, counts };
+    const cfg = { ...parse(hh.reward_cfg, {}), since: from };
+    await db.batch([
+      db.stmt('delete from occurrences where household_id = ?', hh.id),
+      db.stmt('delete from trades where household_id = ?', hh.id),
+      db.stmt('delete from notes where household_id = ?', hh.id),
+      db.stmt('delete from activity where household_id = ?', hh.id),
+      db.stmt('delete from goal_logs where household_id = ?', hh.id),
+      db.stmt(`delete from goals where household_id = ? and status in ('ended','removed')`, hh.id),
+      db.stmt(`update goals set start_date = ?, pauses = '[]', until = null, status = case when status = 'paused' then 'active' else status end where household_id = ?`, from, hh.id),
+      db.stmt('delete from reward_ledger where household_id = ?', hh.id),
+      db.stmt('delete from reward_awards where household_id = ?', hh.id),
+      db.stmt('delete from pauses where household_id = ? and to_date < ?', hh.id, from),
+      db.stmt('delete from push_sent'),
+      db.stmt(`update chores set start_date = ?, gen_from = ? where household_id = ? and kind = 'recurring' and status = 'active'`, from, from, hh.id),
+      // one-time chores dated before day one move to day one
+      db.stmt(`update chores set rule = json_set(rule, '$.date', ?), start_date = ? where household_id = ? and kind = 'oneoff' and status = 'active' and json_extract(rule, '$.date') < ?`, from, from, hh.id, from),
+      db.stmt('update households set reward_cfg = ?, badge_won = null, stats_cache = null, stats_key = null, gen_through = null where id = ?', reward_cfgOrNull(hh, cfg), hh.id),
+    ]);
+    hh.gen_through = null; hh.reward_cfg = reward_cfgOrNull(hh, cfg);
+    // one-time chores: "Redo" ones from before are archived; ones already given to someone get their to-do back on their (new) date
+    await db.run(`update chores set status = 'archived' where household_id = ? and kind = 'oneoff' and status = 'active' and name like 'Redo:%'`, hh.id);
+    const ones = (await db.all(`select * from chores where household_id = ? and kind = 'oneoff' and status = 'active' and who is not null`, hh.id)).map(choreRow);
+    if (ones.length) await db.batch(ones.map((c: any) => db.stmt(`insert into occurrences (id, household_id, chore_id, orig, due, who, orig_who, vol, snap, hist) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      uuid(), hh.id, c.id, c.rule.date, c.rule.date, c.who, c.who, !c.required, snapOf(c), ['Kept when the family started fresh'])));
+    await generate(db, hh, from, L.add(from, 14));
+    await db.run('update households set gen_through = ? where id = ?', L.add(from, 14), hh.id);
+    await log(`started fresh: everything begins ${L.dayLabel(from)}`);
+    return { from, counts };
   }
   if (a.type === 'push_unsub') { await db.run('delete from push_subs where endpoint = ? and member_id = ?', String(a.endpoint || ''), me.id); return {}; }
   if (a.type === 'push_prefs') {
