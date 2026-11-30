@@ -666,3 +666,4 @@ html.acting,html.acting *{cursor:progress}
 .gstep.on .gck{background:var(--c);border-color:var(--c)}.gstep.on .gst-t{text-decoration:line-through;color:var(--muted)}.gstep .gst-t{flex:1}.gstep small{color:var(--muted)}.gstep:disabled{cursor:default;opacity:.85}
 .gsteplist{display:flex;flex-direction:column;gap:8px}.gstep-ed{display:flex;align-items:center;gap:8px}.gstep-ed input{flex:1}.gstep-n{width:22px;text-align:center;color:var(--muted);font-weight:700}.gsteplist>.btn{align-self:flex-start}
 .gnextstep{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gother{color:var(--muted)}

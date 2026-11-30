@@ -32,6 +32,8 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Goal cards get a third button: "+ Other" opens the log with the number box ready. Book goals ask "What page are you on?" (or "What chapter did you finish?") and work out how much was read.
+- Finish goals for books can count chapters as well as pages ("About 1 chapter a day to finish on time").
 - A goal with nothing logged is deleted outright ("Delete goal"), not kept under Past goals. Goals with history still "End goal" and stay in Past goals.
 - Finish goals: one-time goals with a finish date ("Finish Wonder by Dec 20", "Build a website"). Count to a total (pages, sessions, minutes) or check off steps; a pace line shows what it takes to finish on time; finishing celebrates and moves it to Past goals; a missed date just says keep going (parents can move it). New goal achievements: Finisher and Right on time.
 - The goal wizard asks "Every week" or "Finish something" first, and the goal name can be changed (it no longer has to be the built-in name).

@@ -11,9 +11,9 @@ const uuid = () => crypto.randomUUID();
 const parse = (s: any, f: any) => { if (s === null || s === undefined) return f; try { return JSON.parse(s); } catch { return f; } };
 
 export const KINDS = ['read', 'music', 'sport', 'learn', 'art', 'move', 'other'];
-const UNITS = ['min', 'session', 'page'], FUNITS = ['min', 'session', 'page', 'step'];
+const UNITS = ['min', 'session', 'page'], FUNITS = ['min', 'session', 'page', 'chapter', 'step'];
 const LADDER: Record<string, number[]> = { min: [100, 250, 500, 1000, 2500, 5000, 10000], session: [10, 25, 50, 100, 250, 500], page: [100, 250, 500, 1000, 2500, 5000] };
-const unitWord = (u: string, n: number) => u === 'min' ? (n === 1 ? 'minute' : 'minutes') : u === 'page' ? (n === 1 ? 'page' : 'pages') : u === 'step' ? (n === 1 ? 'step' : 'steps') : (n === 1 ? 'session' : 'sessions');
+const unitWord = (u: string, n: number) => u === 'min' ? (n === 1 ? 'minute' : 'minutes') : u === 'page' ? (n === 1 ? 'page' : 'pages') : u === 'step' ? (n === 1 ? 'step' : 'steps') : u === 'chapter' ? (n === 1 ? 'chapter' : 'chapters') : (n === 1 ? 'session' : 'sessions');
 const dayLabel = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const amt = (u: string, n: number) => `${n.toLocaleString('en-US')} ${unitWord(u, n)}`;
 
