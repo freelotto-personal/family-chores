@@ -32,6 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Rewards store ("Saving for"): parents paste a product link (photo, name and price filled in when the store shares them) or pick a gift card; kids can ask for something too. A savings bar shows how close they are; when the balance covers it they redeem it (the price comes off their balance), and parents get Buy it ↗ → Mark ordered → Delivered, or Refund. Kids never see the outbound link. Product photos load through the app.
 - Header: a kid's reward balance now sits inside their profile button (tap the amount for rewards, the lock still locks), and page titles get a little smaller on small phones, so long titles like "Achievements" no longer run under the buttons.
 - Rewards on one-time and bonus chores offer every reward type (money, experience, privilege, item, custom), and editing keeps the reward's own type.
 - One-time and bonus chores can carry a reward right when you make them (money or a prize, paid right away or after a parent checks). Editing or removing the chore keeps its reward in step. The regular chore editor shows any bonus linked to that chore, with a Change button.

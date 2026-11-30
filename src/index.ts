@@ -5,6 +5,7 @@ import { HttpError, fail } from './errors';
 import * as RDB from './rewards-db';
 import * as RW from './rewards';
 import * as G from './goals';
+import * as ST from './store';
 import * as PUSH from './push';
 
 export interface Env {
@@ -127,6 +128,7 @@ async function route(req: Request, url: URL, env: Env, db: Q): Promise<Response>
       return json({ unchanged: true });
     return json(await buildState(ctx));
   }
+  if (path.startsWith('/api/store/img/')) return ST.image(ctx, path.slice(15));
   if (path === '/api/ledger') return json(await RDB.ledgerPage(ctx, url.searchParams.get('member') || '', url.searchParams.get('before') || ''));
   if (path === '/api/unlock' && post) return unlock(ctx, dev, body);
   if (path === '/api/lock' && post) {
@@ -137,6 +139,7 @@ async function route(req: Request, url: URL, env: Env, db: Q): Promise<Response>
   if (path === '/api/action' && post) {
     if (!me) fail('This device locked itself. Enter your PIN again.', 401, { code: 'locked' });
     const result = await doAction(ctx, body);
+    if (body.type === 'store_preview') return json({ result }); // just reading a web page: nothing changed
     if (body.type !== 'notes_read') await bump(db, hh);
     ctx.hh = await loadHousehold(db);
     return json({ ...(await buildState(ctx)), result });
@@ -400,6 +403,7 @@ async function buildState(ctx: Ctx) {
     badges: RW.badgeList(hh.badge_cfg), measures: RW.MEASURES, bv: bv || {}, fbv: fbv || {},
     // who has reached an 'everyone' milestone is for parents only; kids just see how many are there
     fev: Object.fromEntries(Object.entries(fev || {}).map(([k, x]: [string, any]) => [k, admin ? x : { ...x, ok: undefined }])), rewards,
+    store: await ST.storeState(ctx).catch(e => { console.error('store state', e); return []; }),
   };
 }
 
@@ -417,6 +421,7 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
   const ownerOrAdmin = (o: any) => { if (o.who !== me.id && !admin) fail('Only the person it belongs to, or a parent, can change this.', 403); };
   const name = (o: any) => o.snap?.name || o.cname;
   if (String(a.type || '').startsWith('goal_')) return G.goalAction(ctx, a, log);
+  if (String(a.type || '').startsWith('store_')) return ST.storeAction(ctx, a, log);
   // push notifications: each person turns them on for their own phone and picks what buzzes
   if (a.type === 'push_sub') {
     const s = a.sub || {}, ep = String(s.endpoint || ''), k = s.keys || {};
@@ -455,6 +460,7 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
       db.stmt(`update goals set start_date = ?, pauses = '[]', until = null, status = case when status = 'paused' then 'active' else status end,
         steps = (select coalesce(json_group_array(json_object('t', json_extract(value, '$.t'))), '[]') from json_each(goals.steps)) where household_id = ?`, from, hh.id),
       db.stmt('delete from reward_ledger where household_id = ?', hh.id),
+      db.stmt(`delete from store_items where household_id = ? and status in ('redeemed','ordered','done')`, hh.id), // wishlists stay; what was bought goes with the money
       db.stmt('delete from reward_awards where household_id = ?', hh.id),
       db.stmt('delete from pauses where household_id = ? and to_date < ?', hh.id, from),
       db.stmt('delete from push_sent'),
