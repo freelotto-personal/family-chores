@@ -403,7 +403,7 @@ async function buildState(ctx: Ctx) {
     badges: RW.badgeList(hh.badge_cfg), measures: RW.MEASURES, bv: bv || {}, fbv: fbv || {},
     // who has reached an 'everyone' milestone is for parents only; kids just see how many are there
     fev: Object.fromEntries(Object.entries(fev || {}).map(([k, x]: [string, any]) => [k, admin ? x : { ...x, ok: undefined }])), rewards,
-    store: await ST.storeState(ctx).catch(e => { console.error('store state', e); return []; }),
+    store: await ST.storeState(ctx).catch(e => { console.error('store state', e); return { items: [], cash: [] }; }),
   };
 }
 
@@ -461,6 +461,7 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
         steps = (select coalesce(json_group_array(json_object('t', json_extract(value, '$.t'))), '[]') from json_each(goals.steps)) where household_id = ?`, from, hh.id),
       db.stmt('delete from reward_ledger where household_id = ?', hh.id),
       db.stmt(`delete from store_items where household_id = ? and status in ('redeemed','ordered','done')`, hh.id), // wishlists stay; what was bought goes with the money
+      db.stmt('delete from cash_requests where household_id = ?', hh.id),
       db.stmt('delete from reward_awards where household_id = ?', hh.id),
       db.stmt('delete from pauses where household_id = ? and to_date < ?', hh.id, from),
       db.stmt('delete from push_sent'),

@@ -701,3 +701,4 @@ html.acting,html.acting *{cursor:progress}
 .st-strip{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;margin:14px 0 4px;cursor:pointer;font:inherit;color:var(--ink)}
 .st-strip .st-body{gap:1px}.st-left{display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums}.st-left small{color:var(--muted)}
 .st-look{display:flex;gap:8px}.st-look input{flex:1}.st-prev{margin:-4px 0 12px}.st-prev .st-img{width:110px;height:110px}
+.st-cashbtn{margin-top:12px}.st-cashq{margin-top:12px;font-size:14px;color:var(--muted)}

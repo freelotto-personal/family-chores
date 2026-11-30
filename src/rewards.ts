@@ -5,11 +5,11 @@ import * as L from './lib';
 
 export type Cfg = {
   on: boolean; since: string | null; money: boolean; goods: boolean; indiv: boolean; family: boolean; bonus: boolean; notes: boolean;
-  peersAvail: boolean; peersEarned: boolean; peersMoney: boolean; onChores: boolean; upcoming: boolean; approval: 'smart' | 'manual'; budget: number;
+  peersAvail: boolean; peersEarned: boolean; peersMoney: boolean; onChores: boolean; upcoming: boolean; approval: 'smart' | 'manual'; budget: number; cashout: boolean;
 };
 export const DEFAULT_CFG: Cfg = {
   on: false, since: null, money: true, goods: true, indiv: true, family: true, bonus: true, notes: true,
-  peersAvail: true, peersEarned: true, peersMoney: false, onChores: true, upcoming: true, approval: 'smart', budget: 0,
+  peersAvail: true, peersEarned: true, peersMoney: false, onChores: true, upcoming: true, approval: 'smart', budget: 0, cashout: true,
 };
 export const TYPES = ['money', 'experience', 'privilege', 'item', 'custom'] as const;
 export type Trig = { k: string; n?: number; pct?: number; chore?: string; occ?: string; badge?: string; count?: 'all' | 'req' | 'vol' | 'ontime'; label?: string };

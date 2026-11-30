@@ -216,7 +216,7 @@ export async function ledgerPage(ctx: Ctx, member: string, before: string) {
 }
 
 // ---------- parent and child actions ----------
-const BOOL_KEYS = ['money', 'goods', 'indiv', 'family', 'bonus', 'notes', 'peersAvail', 'peersEarned', 'peersMoney', 'onChores', 'upcoming'];
+const BOOL_KEYS = ['money', 'goods', 'indiv', 'family', 'bonus', 'notes', 'peersAvail', 'peersEarned', 'peersMoney', 'onChores', 'upcoming', 'cashout'];
 export async function rewardAction(ctx: Ctx, a: any, members: RW.Member[]): Promise<unknown> {
   const { db, hh, today, me } = ctx, admin = me.role === 'admin', cfg = cfgOf(hh);
   const needAdmin = () => { if (!admin) fail('Only a parent can do that.', 403); };
