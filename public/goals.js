@@ -56,7 +56,7 @@ const gWeek=(g,ws)=>GLOGS.filter(l=>l.gid===g.id&&l.date>=ws&&l.date<=add(ws,6))
 /* weeks in a row the target was met; this week counts once it's met, and an unmet week so far doesn't break it */
 function gStreak(g){const cws=monday(TODAY);let n=gWeek(g,cws)>=g.target?1:0;
  for(let ws=add(cws,-7);ws>=monday(g.created||TODAY);ws=add(ws,-7)){if(gPausedIn(g,ws))continue;if(gWeek(g,ws)>=g.target)n++;else break}return n}
-const gPausedIn=(g,ws)=>(g.pauses||[]).some(p=>p.from<=add(ws,6)&&p.to>=ws);
+const gPausedIn=(g,ws)=>(g.pauses||[]).some(p=>p.from<=p.to&&p.from<=add(ws,6)&&p.to>=ws);
 const gPaused=g=>g.status==='paused';
 const goalsOf=id=>(GOALS||[]).filter(g=>g.who===id&&g.status!=='removed'&&g.status!=='ended');
 const pastGoalsOf=id=>(GOALS||[]).filter(g=>g.who===id&&g.status==='ended');
@@ -208,5 +208,5 @@ function achGoals(id){if(!GOALS)return'';const me=state.me;if(!(me&&(me===id||is
  ${B.length?`<div class="sh"><h3 class="achsub">Goal badges</h3></div><div class="badges">${B.map(badgeCard).join('')}</div>`:''}
  ${G.length?`<div class="sh"><h3 class="achsub">Goal milestones</h3><span class="meta">Earned on each goal</span></div>`:''}<div class="list">${G.map(g=>{const M=gMiles(g),top=[...M.tot.filter(x=>x.on).map(x=>gMileLabel(g,x.n)),...M.str.filter(x=>x.on).map(x=>`${x.n}-week streak`)];
   return `<button class="row gach" data-a="goalopen" data-id="${g.id}" style="--c:${m.color}"><span class="cico" style="font-size:20px">${esc(g.emoji)}</span><div class="rbody"><div class="rname">${esc(g.name)}${g.status==='ended'?' <span class="tag">Past</span>':''}</div><div class="rmeta">${top.length?`🏅 ${top.slice(-3).join(' · ')}${top.length>3?` +${top.length-3} more`:''}`:'No milestones yet'}${M.next&&g.status!=='ended'?` · next ${gMileLabel(g,M.next)}`:''}</div></div>${icon('chev','chev')}</button>`}).join('')}</div>`}
-function goalBadgesFor(id){return BADGES.filter(b=>b.scope!=='family'&&isGoalBadge(b)&&goalBadgeFits(b,id)).map(b=>{const v=goalBadgeValue(b,id),r=typeof rewardFor==='function'?rewardFor(b):null;
+function goalBadgesFor(id){return BADGES.filter(b=>b.scope!=='family'&&isGoalBadge(b)&&goalBadgeFits(b,id)).map(b=>{const sv=(BV[id]||{})[b.k],v=sv!==undefined?sv:goalBadgeValue(b,id),r=typeof rewardFor==='function'?rewardFor(b):null;
  return{...b,rw:r&&eligible(r,id)?r:null,v:Math.min(v,b.n),on:v>=b.n,c:memOr(id).color}})}

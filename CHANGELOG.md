@@ -32,6 +32,15 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- **Goals** (Admin › Settings › Goals for kids; on for this family, off for new ones): kids' self-improvement — reading, practice, learning — tracked toward a weekly target in minutes, sessions (with an optional minimum length) or pages. Never late or missed, never part of chore streaks, workload, trades or rewards-per-minute.
+  - Kids suggest goals in four steps (kind → which one + emoji → how much → why); parents say yes, change it first, or "not now". Parents can add goals too, log for younger kids, pause for the off-season (paused weeks never break a streak) and end a goal (its history is kept under Past goals).
+  - Goal cards: weekly ring, quick +15/+30 min or +1 session, own streak, next milestone. Goal sheet: lifetime totals, built-in milestones (100 → 10,000 minutes; 10 → 500 sessions; 4 → 52-week streaks), week circles by month, recent entries with notes.
+  - Goal achievements: minutes or sessions of a kind of goal, weeks a goal was met, goal streak, and the family milestone "every kid meets a goal the same week". Goal badges only show for kids with that kind of goal.
+  - Privacy: only the kid and parents see a kid's goals. Parents' Overview has a "Goals this week" check-in and a nudge for goals with nothing logged in 2 weeks.
+  - Notifications for ideas, answers, goals added, paused/resumed, goal met for the week, milestones and kids' notes; handling an idea clears its note.
+- Achievements page: labelled sections (Chores, Goals, Family) with jump links; a kid sees their own sections first. Rewards are linked rather than repeated. Admin › Achievements has Chores/Goals tabs.
+- One "N things need you" banner for parents on the Family page (rewards and goal ideas). One-time chore button moved into the Today header. Back-to-top button on long pages.
+- Fix: a pause resumed the same day no longer counts as paused. (migration 0008)
 - "Family goals" on the home page is now "Family rewards", so "goals" can mean kids' own goals.
 - The bell count drops as soon as a parent handles a reward: approving, declining, reviewing, planning or marking it used marks its "A reward needs you" note read for every parent.
 - Adding an achievement starts with a gallery of ready-made ideas (built from the family's own chores; one tap adds it). "Make your own" reads as a sentence: who earns it (Each person, Every kid, Everyone, The family) + what for, with a live preview and an automatic name.

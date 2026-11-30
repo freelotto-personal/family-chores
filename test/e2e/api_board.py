@@ -2,7 +2,9 @@ exec(open('api_rewards.py').read().split('dad,viv,ella=Dev(),Dev(),Dev()')[0])
 dad,viv=Dev(),Dev();dad.pin('1111');viv.pin('3333')
 st=dad.state();today=st['household']['today'];V=viv.state()['me']['id']
 E=[m['id'] for m in st['members'] if m['name']=='Ella'][0]
-c=[x for x in st['chores'] if x['kind']=='recurring' and x['status']=='active' and x['who']==V and x['rule']['k']=='weekly'][0]
+pick=lambda st:[x for x in st['chores'] if x['kind']=='recurring' and x['status']=='active' and x['who']==V and x['rule']['k']=='weekly']
+if not pick(st): dad.act('chore_save',chore={'name':'Board test chore','who':V,'rule':{'k':'weekly','d':[2]},'min':10,'diff':'easy','cat':'misc','subs':[],'ins':''});st=dad.state()
+c=pick(st)[0]
 check('kid cannot bulk edit',viv.act('chore_bulk',changes=[{'id':c['id'],'rule':{'k':'weekly','d':[0]}}])[0]==403)
 code,r=dad.act('chore_bulk',from_='x',changes=[{'id':c['id'],'rule':{'k':'weekly','d':[0,3]},'who':E}])
 check('bulk save',code==200,r.get('error'));frm=r['result']['from']

@@ -34,7 +34,7 @@ export const FREQS: Record<string, string[]> = {
 };
 
 // ---------- badges (moved here from the browser so the server can reward them; thresholds unchanged) ----------
-export type Badge = { k: string; name: string; emoji: string; d?: string; scope: 'person' | 'family'; stat: string; n: number; cat?: string; chore?: string;
+export type Badge = { k: string; name: string; emoji: string; d?: string; scope: 'person' | 'family'; stat: string; n: number; cat?: string; chore?: string; gkind?: string;
   /** 'every' milestones: the personal measure everyone has to reach, and who counts */ of?: string; who?: 'kids' | 'all' };
 /** What an achievement can count. Person measures are per family member; family ones are for everyone together. */
 export const MEASURES: Record<string, { scope: 'person' | 'family'; label: string; unit: string }> = {
@@ -53,10 +53,19 @@ export const MEASURES: Record<string, { scope: 'person' | 'family'; label: strin
   fperfect: { scope: 'family', label: 'Perfect family weeks', unit: 'perfect family weeks' },
   fbest: { scope: 'family', label: 'Family streak', unit: 'weeks in a row' },
   every: { scope: 'family', label: 'Everyone reaches…', unit: '' },
+  // goals (only shown when the family has Goals on)
+  gmin: { scope: 'person', label: 'Minutes logged on a kind of goal', unit: 'minutes' },
+  gses: { scope: 'person', label: 'Sessions logged on a kind of goal', unit: 'sessions' },
+  gweeks: { scope: 'person', label: 'Weeks a goal was met', unit: 'weeks' },
+  gstreak: { scope: 'person', label: 'Goal streak', unit: 'weeks in a row' },
+  fgsame: { scope: 'family', label: 'Every kid meets a goal the same week', unit: 'weeks' },
 };
+export const GOAL_KINDS = ['read', 'music', 'sport', 'learn', 'art', 'move', 'other'];
+/** Goal facts for one person (built in goals.ts), used by goal achievements. */
+export type GoalFacts = { has: { kind: string; unit: string }[]; logs: { date: string; amt: number; kind: string; unit: string }[]; weeks: string[]; best: number; strk: Record<number, string> };
 const P = 'person' as const, F = 'family' as const;
 /** What makes an 'every' milestone the same milestone (name, emoji and number can change without losing an earned date). */
-export const everySig = (b: Badge) => [b.of, b.who, b.cat || '', (b.chore || '').toLowerCase()].join('|');
+export const everySig = (b: Badge) => [b.of, b.who, b.cat || '', (b.chore || '').toLowerCase(), b.gkind || ''].join('|');
 export const DEFAULT_BADGES: Badge[] = [
   { k: 'first', name: 'First chore', emoji: '🌟', scope: P, stat: 'total', n: 1 },
   { k: 'c25', name: '25 chores', emoji: '🧽', scope: P, stat: 'total', n: 25 },
@@ -97,6 +106,7 @@ export function cleanBadge(d: any, list: Badge[], cats: string[]): Badge {
   const inner = stat === 'every' ? String(d?.of || '') : stat;
   if (stat === 'every') { if (MEASURES[inner]?.scope !== 'person') throw new Error('Pick what everyone has to reach'); b.of = inner; b.who = d?.who === 'all' ? 'all' : 'kids'; }
   if (inner === 'cat') { if (!cats.includes(d?.cat)) throw new Error('Pick an area'); b.cat = d.cat; }
+  if (inner === 'gmin' || inner === 'gses') { if (!GOAL_KINDS.includes(d?.gkind)) throw new Error('Pick a kind of goal'); b.gkind = d.gkind; }
   if (inner === 'chore') { const c = String(d?.chore || '').trim().slice(0, 80); if (!c) throw new Error('Pick a chore'); b.chore = c; }
   const k = String(d?.k || ''); b.k = k && list.some(x => x.k === k) ? k : 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   return b;
@@ -153,7 +163,7 @@ const doneOf = (occs: L.StatOcc[], kind: Trig['count'] = 'all') => occs
   .map(o => o.done_date!).sort();
 
 /** For each personal achievement: progress so far (v) and the day it was earned (d, or null), so a badge reward is dated, not guessed. */
-export function badgeFacts(occs: L.StatOcc[], weeks: Week[], today: string, trades: number, list: Badge[]): Record<string, { v: number; d: string | null }> {
+export function badgeFacts(occs: L.StatOcc[], weeks: Week[], today: string, trades: number, list: Badge[], gf?: GoalFacts): Record<string, { v: number; d: string | null }> {
   const doneO = occs.filter(o => o.status === 'done' && o.done_date).sort((a, b) => (a.done_date! < b.done_date! ? -1 : 1));
   const dates = (f: (o: L.StatOcc) => boolean) => doneO.filter(f).map(o => o.done_date!);
   const done = dates(() => true), early = dates(o => o.done_date! < o.due), ontime = dates(o => !!o.on_time), vol = dates(o => o.vol);
@@ -164,8 +174,14 @@ export function badgeFacts(occs: L.StatOcc[], weeks: Week[], today: string, trad
   const nth = (l: string[], n: number) => l[n - 1] || null, cnt = (l: string[], n: number) => ({ v: l.length, d: nth(l, n) });
   const hours = (n: number) => { let t = 0; for (const o of doneO) { t += o.min || 0; if (t >= n * 60) return { v: Math.floor(doneO.reduce((s, x) => s + (x.min || 0), 0) / 60), d: o.done_date! }; } return { v: Math.floor(t / 60), d: null }; };
   const out: Record<string, { v: number; d: string | null }> = {};
+  // goal measures: dated amounts on that kind of goal, weeks any goal was met, and goal streaks
+  const gsum = (unit: string, kind?: string) => { const L2 = (gf?.logs || []).filter(l => l.unit === unit && l.kind === kind).sort((a, b) => (a.date < b.date ? -1 : 1));
+    return (n: number) => { let t = 0, d: string | null = null; for (const l of L2) { t += l.amt; if (!d && t >= n) d = l.date; } return { v: t, d }; }; };
   for (const b of list) {
     if (b.scope !== 'person') continue;
+    if (b.stat === 'gmin' || b.stat === 'gses') { out[b.k] = gsum(b.stat === 'gmin' ? 'min' : 'session', b.gkind)(b.n); continue; }
+    if (b.stat === 'gweeks') { const w = gf?.weeks || []; out[b.k] = { v: w.length, d: w[b.n - 1] || null }; continue; }
+    if (b.stat === 'gstreak') { out[b.k] = { v: gf?.best || 0, d: gf?.strk?.[b.n] || null }; continue; }
     out[b.k] = b.stat === 'total' ? cnt(done, b.n) : b.stat === 'ontime' ? cnt(ontime, b.n) : b.stat === 'early' ? cnt(early, b.n)
       : b.stat === 'perfect' ? cnt(perfect, b.n) : b.stat === 'months' ? cnt(months, b.n) : b.stat === 'best' ? { v: best, d: bestHit(b.n) }
       : b.stat === 'hours' ? hours(b.n)

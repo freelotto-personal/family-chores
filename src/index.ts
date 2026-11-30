@@ -4,6 +4,7 @@ import * as L from './lib';
 import { HttpError, fail } from './errors';
 import * as RDB from './rewards-db';
 import * as RW from './rewards';
+import * as G from './goals';
 
 export interface Env {
   ASSETS?: { fetch(req: Request): Promise<Response> };
@@ -13,7 +14,7 @@ export interface Env {
 }
 export type Ctx = { db: Q; hh: any; today: string; me: any; env: Env; dev?: any };
 
-const DEFAULT_RULES = { selfMove: true, crossWeek: false, overdueMove: false, trades: true, tradeApproval: false, partialTrade: false, supersedeMiss: true, timeout: 5, pinLength: 4 };
+const DEFAULT_RULES = { selfMove: true, crossWeek: false, overdueMove: false, trades: true, tradeApproval: false, partialTrade: false, supersedeMiss: true, timeout: 5, pinLength: 4, goals: false };
 const CATS = ['kitchen', 'bathroom', 'bedroom', 'living', 'laundry', 'outdoors', 'pets', 'garbage', 'maint', 'misc'];
 const COLOR = /^#[0-9a-fA-F]{6}$/;
 
@@ -299,12 +300,15 @@ async function statsFor(ctx: Ctx, members: any[], applied: any[]) {
   const out: any = { stats, fam: L.familyStats(byMember, today, hh.rules.supersedeMiss), prog: {} };
   // Achievements: the household's own list (or the standard set). Progress for each person, and for the family together.
   const defs = RW.badgeList(hh.badge_cfg), weeks = new Map<string, RW.Week[]>(), bfacts = new Map<string, Record<string, { v: number; d: string | null }>>();
+  const gall = hh.rules.goals ? await G.loadAll(db, hh.id) : { goals: [], logs: [] }, gfx = new Map<string, G.PersonFacts>();
+  for (const m of members) if (m.active) gfx.set(m.id, G.personFacts(m.id, gall, today));
   for (const [id, list] of byMember) {
     const w = RW.weeksOf(list, today, hh.rules.supersedeMiss); weeks.set(id, w);
-    bfacts.set(id, RW.badgeFacts(list, w, today, applied.filter((t: any) => t.from_id === id || t.to_id === id).length, defs));
+    bfacts.set(id, RW.badgeFacts(list, w, today, applied.filter((t: any) => t.from_id === id || t.to_id === id).length, defs, gfx.get(id)));
   }
   const allDone = [...byMember.values()].flat().filter(o => o.status === 'done');
-  const fv: Record<string, number> = { ftotal: allDone.length, fhours: Math.floor(allDone.reduce((t, o) => t + (o.min || 0), 0) / 60), fperfect: out.fam.perfect, fbest: out.fam.best };
+  const fv: Record<string, number> = { ftotal: allDone.length, fhours: Math.floor(allDone.reduce((t, o) => t + (o.min || 0), 0) / 60), fperfect: out.fam.perfect, fbest: out.fam.best,
+    fgsame: G.famSameWeeks(members.filter((m: any) => m.active && m.role !== 'admin').map((m: any) => gfx.get(m.id)!).filter(Boolean)) };
   out.bv = Object.fromEntries([...bfacts].map(([id, x]) => [id, Object.fromEntries(Object.entries(x).map(([k, y]) => [k, y.v]))]));
   out.fbv = Object.fromEntries(defs.filter(b => b.scope === 'family' && b.stat !== 'every').map(b => [b.k, fv[b.stat] || 0]));
   // "Everyone reaches…" milestones: earned the day the last counted person gets there, then kept (badge_won) even if someone joins later.
@@ -313,7 +317,7 @@ async function statsFor(ctx: Ctx, members: any[], applied: any[]) {
     const ppl = members.filter((m: any) => m.active && (bd.who === 'all' || m.role !== 'admin'));
     const inner: RW.Badge = { ...bd, k: 'x', scope: 'person', stat: bd.of! };
     const res = ppl.map((m: any) => { const f = RW.badgeFacts(byMember.get(m.id) || [], weeks.get(m.id) || [], today,
-      applied.filter((t: any) => t.from_id === m.id || t.to_id === m.id).length, [inner]).x; return { id: m.id as string, ok: f.v >= bd.n, d: f.d }; });
+      applied.filter((t: any) => t.from_id === m.id || t.to_id === m.id).length, [inner], gfx.get(m.id)).x; return { id: m.id as string, ok: f.v >= bd.n, d: f.d }; });
     let d: string | null = won[bd.k] || null;
     if (!d && ppl.length && res.every(r => r.ok)) { d = res.map(r => r.d || today).sort().at(-1)!; won[bd.k] = d; fresh.push(bd); }
     out.fev[bd.k] = { r: d ? ppl.length : res.filter(r => r.ok).length, t: ppl.length, d, ok: res.filter(r => r.ok).map(r => r.id) };
@@ -376,6 +380,7 @@ async function buildState(ctx: Ctx) {
     notes: notes.filter(visible).map((n: any) => ({ id: n.id, to: n.to_id || 'admins', kind: n.kind, text: n.body, trade: n.trade_id, link: n.link, unread: !!n.unread, when: when(n.created_at) })),
     log: activity.map((a: any) => ({ who: a.who, text: a.body, when: when(a.at) })),
     pauses: pauses.map((p: any) => ({ id: p.id, who: p.who, label: p.label, from: p.from_date, to: p.to_date })),
+    ...(hh.rules.goals ? G.forViewer(await G.loadAll(db, hh.id), me) : { goals: null, glogs: [] }),
     badges: RW.badgeList(hh.badge_cfg), measures: RW.MEASURES, bv: bv || {}, fbv: fbv || {},
     // who has reached an 'everyone' milestone is for parents only; kids just see how many are there
     fev: Object.fromEntries(Object.entries(fev || {}).map(([k, x]: [string, any]) => [k, admin ? x : { ...x, ok: undefined }])), rewards,
@@ -395,6 +400,7 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
     where o.id = ? and o.household_id = ?`, id, hh.id)) || fail('That chore no longer exists. Refresh and try again.', 404);
   const ownerOrAdmin = (o: any) => { if (o.who !== me.id && !admin) fail('Only the person it belongs to, or a parent, can change this.', 403); };
   const name = (o: any) => o.snap?.name || o.cname;
+  if (String(a.type || '').startsWith('goal_')) return G.goalAction(ctx, a, log);
   if (String(a.type || '').startsWith('rw_')) {
     const ms = (await db.all('select id, name, role, active from members where household_id = ?', hh.id)).map((m: any) => ({ ...m, active: !!m.active }));
     const r = await RDB.rewardAction(ctx, a, ms);
@@ -792,7 +798,7 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
     case 'rules_save': {
       needAdmin();
       const next = { ...R };
-      for (const k of ['selfMove', 'crossWeek', 'overdueMove', 'trades', 'tradeApproval', 'partialTrade', 'supersedeMiss'])
+      for (const k of ['selfMove', 'crossWeek', 'overdueMove', 'trades', 'tradeApproval', 'partialTrade', 'supersedeMiss', 'goals'])
         if (k in (a.rules || {})) next[k] = !!a.rules[k];
       if ('timeout' in (a.rules || {})) next.timeout = [2, 5, 10, 30].includes(Number(a.rules.timeout)) ? Number(a.rules.timeout) : 5;
       await db.run('update households set rules = ? where id = ?', next, hh.id);

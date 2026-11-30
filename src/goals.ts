@@ -1,0 +1,183 @@
+// Goals: storage, actions, what each person may see, and the facts goal achievements count.
+// Kept apart from chores on purpose: goals are never late or missed, never traded, and never touch chore streaks or workload.
+import * as L from './lib';
+import { fail } from './errors';
+import type { Ctx, Q } from './index';
+
+const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+const b = (s: unknown) => `<b>${esc(s)}</b>`;
+const now = () => new Date().toISOString();
+const uuid = () => crypto.randomUUID();
+const parse = (s: any, f: any) => { if (s === null || s === undefined) return f; try { return JSON.parse(s); } catch { return f; } };
+
+export const KINDS = ['read', 'music', 'sport', 'learn', 'art', 'move', 'other'];
+const UNITS = ['min', 'session', 'page'];
+const LADDER: Record<string, number[]> = { min: [100, 250, 500, 1000, 2500, 5000, 10000], session: [10, 25, 50, 100, 250, 500], page: [100, 250, 500, 1000, 2500, 5000] };
+const unitWord = (u: string, n: number) => u === 'min' ? (n === 1 ? 'minute' : 'minutes') : u === 'page' ? (n === 1 ? 'page' : 'pages') : (n === 1 ? 'session' : 'sessions');
+const amt = (u: string, n: number) => `${n.toLocaleString('en-US')} ${unitWord(u, n)}`;
+
+export type Goal = { id: string; who: string; kind: string; name: string; emoji: string; unit: string; target: number; smin: number; ask: string; why: string;
+  status: string; start: string; ended: string | null; until: string | null; pauses: { from: string; to: string }[]; by: string | null };
+export type Log = { id: string; gid: string; date: string; amt: number; note: string; by: string | null; at: string };
+const goalRow = (r: any): Goal => ({ id: r.id, who: r.who, kind: r.kind, name: r.name, emoji: r.emoji, unit: r.unit, target: r.target, smin: r.smin, ask: r.ask, why: r.why,
+  status: r.status, start: r.start_date, ended: r.ended, until: r.until, pauses: parse(r.pauses, []), by: r.by_id });
+const logRow = (r: any): Log => ({ id: r.id, gid: r.goal_id, date: r.date, amt: r.amt, note: r.note, by: r.by_id, at: r.at });
+
+export async function loadAll(db: Q, hhId: string) {
+  const [g, l] = await Promise.all([db.all('select * from goals where household_id = ?', hhId), db.all('select * from goal_logs where household_id = ? order by date, at', hhId)]);
+  return { goals: g.map(goalRow), logs: l.map(logRow) };
+}
+
+/** What a viewer may see: parents see everyone's goals, a kid only their own, a locked screen none. */
+export function forViewer(all: { goals: Goal[]; logs: Log[] }, me: any) {
+  if (!me) return { goals: [], glogs: [] };
+  const goals = all.goals.filter(g => g.status !== 'removed' && (me.role === 'admin' || g.who === me.id));
+  const ids = new Set(goals.map(g => g.id));
+  return { goals: goals.map(g => ({ ...g, created: g.start })), glogs: all.logs.filter(l => ids.has(l.gid)) };
+}
+
+// ---------- week facts (shared by notifications and goal achievements) ----------
+const weekSum = (logs: Log[], gid: string, ws: string) => { const we = L.add(ws, 6); let t = 0; for (const l of logs) if (l.gid === gid && l.date >= ws && l.date <= we) t += l.amt; return t; };
+const pausedIn = (g: Goal, ws: string) => g.pauses.some(p => p.from <= p.to && p.from <= L.add(ws, 6) && p.to >= ws);
+/** Each week a goal was met (week's Monday), skipping paused weeks; the current week counts once it's met. */
+export function weeksMet(g: Goal, logs: Log[], today: string) {
+  const out: { ws: string; met: boolean; paused: boolean }[] = [], last = g.ended ? L.monday(g.ended) : L.monday(today);
+  for (let ws = L.monday(g.start); ws <= last; ws = L.add(ws, 7)) out.push({ ws, met: weekSum(logs, g.id, ws) >= g.target, paused: pausedIn(g, ws) });
+  return out;
+}
+/** Best run of weeks in a row, and the Sunday (or today, for this week) each run length was first reached. */
+export function streakFacts(g: Goal, logs: Log[], today: string) {
+  const reached: Record<number, string> = {}; let run = 0, best = 0; const cws = L.monday(today);
+  for (const w of weeksMet(g, logs, today)) {
+    if (w.paused) continue;
+    if (w.met) { run++; best = Math.max(best, run); if (!reached[run]) reached[run] = w.ws === cws ? today : L.add(w.ws, 6); }
+    else if (w.ws < cws) run = 0;
+  }
+  return { best, reached };
+}
+/** The facts goal achievements count for one person: dated amounts by kind+unit, weeks any goal was met, and goal streak dates. */
+export function personFacts(memberId: string, all: { goals: Goal[]; logs: Log[] }, today: string) {
+  const goals = all.goals.filter(g => g.who === memberId && ['active', 'paused', 'ended'].includes(g.status));
+  const ids = new Map(goals.map(g => [g.id, g]));
+  const logs = all.logs.filter(l => ids.has(l.gid)).map(l => ({ date: l.date, amt: l.amt, kind: ids.get(l.gid)!.kind, unit: ids.get(l.gid)!.unit }));
+  const met = new Map<string, string>(); // week Monday -> date it counts as met
+  const strk: Record<number, string> = {}; let best = 0;
+  for (const g of goals) {
+    for (const w of weeksMet(g, all.logs, today)) if (w.met && !w.paused) { const d = w.ws === L.monday(today) ? today : L.add(w.ws, 6); if (!met.has(w.ws) || met.get(w.ws)! > d) met.set(w.ws, d); }
+    const s = streakFacts(g, all.logs, today); best = Math.max(best, s.best);
+    for (const [n, d] of Object.entries(s.reached)) if (!strk[+n] || strk[+n] > d) strk[+n] = d;
+  }
+  return { has: goals.map(g => ({ kind: g.kind, unit: g.unit })), logs, weeks: [...met.values()].sort(), best, strk, weekSet: new Set(met.keys()) };
+}
+export type PersonFacts = ReturnType<typeof personFacts>;
+/** Weeks when every kid who has a goal met one of theirs (needs at least two kids). */
+export function famSameWeeks(kidFacts: PersonFacts[]) {
+  const withGoals = kidFacts.filter(f => f.has.length); if (withGoals.length < 2) return 0;
+  return [...withGoals[0].weekSet].filter(w => withGoals.every(f => f.weekSet.has(w))).length;
+}
+
+// ---------- actions ----------
+function clean(d: any, adminView: boolean) {
+  const name = String(d?.name || '').trim().slice(0, 40); if (!name) fail('Give the goal a name.');
+  const emoji = String(d?.emoji || '🌱').trim(); if (!emoji || emoji.length > 16 || /[<>&"'\\\sA-Za-z0-9]/.test(emoji)) fail('Pick an emoji.');
+  const unit = UNITS.includes(d?.unit) ? d.unit : 'min';
+  const target = Math.round(Number(d?.target)); if (!(target >= 1 && target <= 10000)) fail('Enter a weekly amount.');
+  const smin = unit === 'session' ? Math.max(0, Math.min(300, Math.round(Number(d?.smin) || 0))) : 0;
+  return { name, emoji, unit, target, smin, kind: KINDS.includes(d?.kind) ? d.kind : 'other', ask: String(d?.ask || '').trim().slice(0, 60), why: adminView ? '' : String(d?.why || '').trim().slice(0, 140) };
+}
+
+export async function goalAction(ctx: Ctx, a: any, logAct: (t: string) => Promise<unknown>): Promise<unknown> {
+  const { db, hh, today, me } = ctx, admin = me.role === 'admin';
+  if (!hh.rules.goals) fail('Goals are turned off for this family.', 403);
+  const needAdmin = () => { if (!admin) fail('Only a parent can do that.', 403); };
+  const goal = async (id: unknown) => { const r = await db.first('select * from goals where id = ? and household_id = ?', String(id), hh.id); if (!r) fail('That goal is gone. Refresh and try again.', 404); return goalRow(r); };
+  const nameOf = async (id: string) => (await db.first('select name from members where id = ?', id))?.name || 'Someone';
+  const note = (id: string, to: string | null, kind: string, text: string, link: string | null) =>
+    db.stmt('insert or ignore into notes (id, household_id, to_id, kind, body, link, created_at) values (?, ?, ?, ?, ?, ?, ?)', id, hh.id, to, kind, text, link, now());
+  const ideaHandled = (gid: string) => db.stmt(`update notes set unread = 0 where household_id = ? and to_id is null and id = ?`, hh.id, `goal:${gid}:idea`);
+
+  switch (a.type) {
+    case 'goal_save': {
+      const d = a.goal || {}, v = clean(d, admin);
+      if (d.id) { // change a goal (parents), or approve a kid's idea with changes
+        needAdmin(); const g = await goal(d.id); if (g.status === 'removed' || g.status === 'ended') fail('That goal has ended.');
+        const approve = g.status === 'pending';
+        await db.batch([db.stmt(`update goals set name = ?, emoji = ?, unit = ?, target = ?, smin = ?, ask = ?, kind = coalesce(?, kind)${approve ? `, status = 'active', start_date = ?` : ', start_date = start_date'} where id = ?`,
+          v.name, v.emoji, v.unit, v.target, v.smin, v.ask, KINDS.includes(d.kind) ? d.kind : null, ...(approve ? [today] : []), g.id),
+          ...(approve ? [ideaHandled(g.id), note(`goal:${g.id}:yes`, g.who, 'goal', `${b(me.name)} said yes to your goal ${b(v.name)} (with a few changes). Let’s go!`, `goal:${g.id}`)] : [])]);
+        await logAct(approve ? `approved ${b(v.name)} for ${esc(await nameOf(g.who))}` : `changed the goal ${b(v.name)}`);
+        return { id: g.id };
+      }
+      const who = String(d.who || me.id);
+      if (!admin && who !== me.id) fail('You can only suggest goals for yourself.', 403);
+      const m = await db.first('select id, name, active from members where id = ? and household_id = ?', who, hh.id); if (!m || !m.active) fail('Unknown family member.', 404);
+      const id = uuid(), status = admin ? 'active' : 'pending';
+      await db.batch([db.stmt(`insert into goals (id, household_id, who, kind, name, emoji, unit, target, smin, ask, why, status, start_date, by_id, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, hh.id, who, v.kind, v.name, v.emoji, v.unit, v.target, v.smin, v.ask, v.why, status, today, me.id, now()),
+        admin ? note(`goal:${id}:added`, who, 'goal', `${b(me.name)} added a goal for you: ${b(v.name)}, ${amt(v.unit, v.target)} a week.`, `goal:${id}`)
+          : note(`goal:${id}:idea`, null, 'goalidea', `${b(me.name)} suggested a goal: ${b(v.name)}${v.why ? ` · “${esc(v.why)}”` : ''}`, `goal:${id}`)]);
+      await logAct(admin ? `added the goal ${b(v.name)} for ${esc(m.name)}` : `suggested the goal ${b(v.name)}`);
+      return { id };
+    }
+    case 'goal_decide': {
+      needAdmin(); const g = await goal(a.gid); if (g.status !== 'pending') fail('Someone already answered this one.', 409);
+      const ok = !!a.ok;
+      await db.batch([db.stmt(`update goals set status = ?, start_date = ? where id = ? and status = 'pending'`, ok ? 'active' : 'removed', today, g.id), ideaHandled(g.id),
+        note(`goal:${g.id}:${ok ? 'yes' : 'talk'}`, g.who, 'goal', ok ? `${b(me.name)} said yes to your goal ${b(g.name)}! 🎉` : `${b(me.name)} wants to talk about your goal idea ${b(g.name)} first.`, ok ? `goal:${g.id}` : null)]);
+      await logAct(`${ok ? 'said yes to' : 'wants to talk about'} ${b(g.name)} for ${esc(await nameOf(g.who))}`);
+      return {};
+    }
+    case 'goal_pause': {
+      needAdmin(); const g = await goal(a.gid);
+      if (a.until) {
+        if (g.status !== 'active') fail('Only an active goal can be paused.');
+        const until = L.isDate(a.until) && a.until > today ? a.until : L.add(today, 90);
+        await db.batch([db.stmt(`update goals set status = 'paused', until = ?, pauses = ? where id = ?`, until, JSON.stringify([...g.pauses, { from: today, to: until }]), g.id),
+          note(`goal:${g.id}:pause:${today}`, g.who, 'goal', `${b(g.name)} is paused for now. Your streak is safe.`, `goal:${g.id}`)]);
+      } else {
+        if (g.status !== 'paused') fail('That goal isn’t paused.');
+        // the last pause ends yesterday; a pause resumed the same day it started is dropped
+        const p = g.pauses.slice(); if (p.length) { const last = { ...p[p.length - 1], to: L.add(today, -1) }; if (last.to < last.from) p.pop(); else p[p.length - 1] = last; }
+        await db.batch([db.stmt(`update goals set status = 'active', until = null, pauses = ? where id = ?`, JSON.stringify(p), g.id),
+          note(`goal:${g.id}:resume:${today}`, g.who, 'goal', `${b(g.name)} is back on. Welcome back!`, `goal:${g.id}`)]);
+      }
+      return {};
+    }
+    case 'goal_remove': {
+      needAdmin(); const g = await goal(a.gid); if (g.status === 'ended') return {};
+      await db.run(`update goals set status = 'ended', ended = ? where id = ?`, today, g.id);
+      await logAct(`ended the goal ${b(g.name)} for ${esc(await nameOf(g.who))} (its history is kept)`);
+      return {};
+    }
+    case 'goal_log': {
+      const g = await goal(a.gid);
+      if (g.who !== me.id && !admin) fail('Only they or a parent can log this.', 403);
+      if (g.status !== 'active') fail(g.status === 'paused' ? 'This goal is paused.' : 'This goal isn’t active.');
+      const n = Math.round(Number(a.amt)); if (!(n >= 1 && n <= 1000)) fail('Enter how many.');
+      const date = L.isDate(a.date) && a.date <= today && a.date >= L.add(today, -7) ? a.date : today;
+      const logs = (await db.all('select * from goal_logs where goal_id = ?', g.id)).map(logRow);
+      const total0 = logs.reduce((t, l) => t + l.amt, 0), ws = L.monday(today), week0 = weekSum(logs, g.id, ws);
+      const add: Log = { id: uuid(), gid: g.id, date, amt: n, note: String(a.note || '').trim().slice(0, 140), by: me.id, at: now() };
+      const S = [db.stmt('insert into goal_logs (id, household_id, goal_id, date, amt, note, by_id, at) values (?, ?, ?, ?, ?, ?, ?, ?)', add.id, hh.id, g.id, add.date, add.amt, add.note, add.by, add.at)];
+      const kid = await nameOf(g.who), total1 = total0 + n, week1 = date >= ws ? week0 + n : week0;
+      // goal met this week (once a week), and a new total milestone
+      if (week0 < g.target && week1 >= g.target) S.push(note(`goal:${g.id}:met:${ws}`, g.who, 'goal', `🎉 You met your ${b(g.name)} goal this week!`, `goal:${g.id}`),
+        note(`goal:${g.id}:met:${ws}:p`, null, 'goal', `${b(kid)} met their ${b(g.name)} goal this week (${week1.toLocaleString('en-US')} of ${g.target.toLocaleString('en-US')}).`, `goal:${g.id}`));
+      const hit = (LADDER[g.unit] || []).filter(x => total0 < x && total1 >= x).at(-1);
+      if (hit) S.push(note(`goal:${g.id}:mile:${hit}`, g.who, 'goal', `🏅 New milestone: ${b(amt(g.unit, hit))} of ${esc(g.name.toLowerCase())}!`, `goal:${g.id}`),
+        note(`goal:${g.id}:mile:${hit}:p`, null, 'goal', `🏅 ${b(kid)} reached ${b(amt(g.unit, hit))} of ${esc(g.name.toLowerCase())}.`, `goal:${g.id}`));
+      if (add.note && me.id === g.who) S.push(note(`goal:${add.id}:note`, null, 'goalnote', `${b(kid)} on ${esc(g.name)}: “${esc(add.note)}”`, `goal:${g.id}`));
+      await db.batch(S);
+      return { id: add.id };
+    }
+    case 'goal_unlog': {
+      const l = await db.first('select l.*, g.who from goal_logs l join goals g on g.id = l.goal_id where l.id = ? and l.household_id = ?', String(a.id), hh.id);
+      if (!l) fail('That entry is gone.', 404);
+      if (!admin && !(l.who === me.id && l.by_id === me.id)) fail('Only a parent can remove someone else’s entry.', 403);
+      if (!admin && l.date < L.add(today, -7)) fail('That entry is too old to remove.');
+      await db.run('delete from goal_logs where id = ?', l.id);
+      return {};
+    }
+  }
+  return fail('Unknown action.');
+}
