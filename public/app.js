@@ -90,7 +90,7 @@ const pct=(a,b)=>b?Math.round(a/b*100):0;
 function head(title,sub,back){return `<div class="top"><div>${back?`<button class="back" data-a="${back}">${icon('left')}Back</button>`:''}<h1>${title}</h1>${sub?`<div class="sub">${sub}</div>`:''}</div><div class="tools">${tools()}</div></div>${state.online?'':`<div class="offline" role="status">${icon('alert')}You’re offline. Checking off chores is paused until you reconnect.</div>`}`}
 const myNotes=()=>notes.filter(n=>!state.me?true:n.to===state.me||(n.to==='admins'&&isAdmin(state.me)));
 function tools(){const n=state.me?myNotes().filter(x=>x.unread).length:0;const me=state.me&&mem(state.me);
- return rwHeaderChip()+`<button class="iconbtn" data-a="tab" data-t="notifications" aria-label="Notifications">${icon('bell')}${n?`<span class="n">${n}</span>`:''}</button>`+
+ return rwHeaderChip()+(me&&me.role==='admin'?`<button class="iconbtn qadd" data-a="quick" aria-label="Add something">${icon('plus')}</button>`:'')+`<button class="iconbtn" data-a="tab" data-t="notifications" aria-label="Notifications">${icon('bell')}${n?`<span class="n">${n}</span>`:''}</button>`+
  (me?`<button class="who" data-a="lock" aria-label="Lock ${esc(me.name)}">${av(me,'sm')}<span>${esc(me.name)}</span><span class="lk">${icon('lock')}</span></button>`:`<button class="who locked" data-a="unlock">${icon('unlock')}<span>Unlock</span></button>`)}
 function row(o,opt={}){const c=oc(o),m=memOr(o.who),done=o.status==='done',isLate=late(o);const n=o.subs.length,d=o.subs.filter(Boolean).length;const tags=[];
  if(isLate)tags.push(`<span class="tag late">${icon('clock')}${plural(daysLate(o),'day')} late</span>`);
@@ -198,6 +198,7 @@ function vSchedule(){const ws=add(TODAY,state.wk*7); /* rolling 7 days starting 
  const loads=days.map(d=>byDay(d).filter(live).reduce((s,o)=>s+minOf(o),0)),mx=Math.max(30,...loads);
  const ex=pauses.filter(p=>p.from<=add(ws,6)&&p.to>=ws);
  let html=head('Schedule',state.wk===0?'Today and the next 6 days':state.wk>0?'The 7 days after that':`${plural(-state.wk,'week')} ago`);
+ if(state.me&&isAdmin(state.me))html+=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 12px"><button class="btn sm" data-a="board">${icon('cal')}Edit schedule</button><button class="btn sm" data-a="newchore">${icon('plus')}New chore</button></div>`;
  html+=`<div class="wkbar"><h2>${md(ws)} – ${md(add(ws,6))}</h2><button class="iconbtn" data-a="wk" data-d="-1" aria-label="Previous 7 days" ${state.wk<=-8?'disabled':''}>${icon('left')}</button>${state.wk?`<button class="btn sm" data-a="wk" data-d="0">Today</button>`:''}<button class="iconbtn" data-a="wk" data-d="1" aria-label="Next 7 days" ${state.wk>=1?'disabled':''}>${icon('chev')}</button></div>`;
  html+=`<div class="chips" style="margin-top:12px"><button class="chip ${f==='all'?'on':''}" data-a="filter" data-id="all">${icon('users')}Everyone</button>${active().map(m=>`<button class="chip ${f===m.id?'on':''}" data-a="filter" data-id="${m.id}">${av(m)}${esc(m.name)}</button>`).join('')}</div>`;
  if(ex.length)html+=`<div class="banner" style="margin-top:12px">${icon('pause')}${ex.map(p=>`${esc(p.label)}: ${esc(p.scope)} paused ${md(p.from)}–${md(p.to)}`).join(' · ')}</div>`;
@@ -232,7 +233,7 @@ function vAch(){const act=active(),me_=state.me&&mem(state.me),firstKid=act.find
  F+=`<div class="card fhero"><span class="flame">${icon('flame')}</span><div><h2>${fam.streak}-week family streak</h2><div class="sub statlines">Longest: ${plural(fam.best,'week')}<br>${plural(fam.perfect,'perfect family week')}<br>${plural(tot,'chore').replace(/^\d+/,tot.toLocaleString())} and ${plural(hrs,'hour')} together</div>
  <div class="wkstat">${act.map(x=>{const s=weekOf(x.id).status;return `<span>${av(x)}${esc(x.name)}: ${s==='track'?'on track':s==='missed'?'not this week':'no chores'}</span>`}).join('')}</div></div></div>`;
  F+=`<div class="rw-famsec">${rwAchFamily()}</div>`;
- const adm=state.me&&isAdmin(state.me),edit=adm?`<button class="link" data-a="atab" data-id="achievements">Edit${icon('chev')}</button>`:'';
+ const adm=state.me&&isAdmin(state.me),edit=adm?`<span class="achedit"><button class="link" data-a="achadd">${icon('plus')}Add</button><button class="link" data-a="atab" data-id="achievements">Edit${icon('chev')}</button></span>`:'';
  const fb=famBadges();if(fb.length)F+=`<div class="sh"><h3 class="achsub">Family milestones</h3>${edit}</div><div class="badges">${fb.map(badgeCard).join('')}</div>`;
  F+=`</section>`;
  P+=`<div class="achwho"><span class="small">Showing</span><div class="chips">${act.map(x=>`<button class="chip ${x.id===id?'on':''}" data-a="ach" data-id="${x.id}">${av(x)}${esc(x.name)}</button>`).join('')}</div></div>`;
@@ -495,7 +496,7 @@ function render(){
  app.innerHTML=`<div class="app"><nav class="nav" aria-label="Main"><div class="brand"><span class="logo"><img src="/icons/icon-192.png" alt=""></span>Homebase</div>${navBtn('family','home','Family')}${navBtn('mine','check','My Chores')}${navBtn('schedule','cal','Schedule')}${navBtn('achievements','trophy','Achievements')}${navBtn('more','more','More',hasDot)}<div class="navfoot">${esc(household.name)}</div></nav><main id="main">${v}</main></div>`;
  renderLayer();fixSeps()}
 function renderLayer(){let h='';const s=state.sheet;document.documentElement.classList.toggle('sheet-open',!!(s||state.pin));
- if(s){const body=s.type==='chore'?sChore():s.type==='member'?sMemberEdit():s.type==='templates'?sTemplates():s.type==='install'?sInstall():s.type==='pause'?sPause():s.type==='oneoff'?sOneOff():s.type==='photo'?sPhoto():s.type==='badge'?sBadge():s.type==='badgewiz'?sBadgeWiz():s.type==='badgeideas'?sBadgeIdeas():s.type==='goal'?sGoal():s.type==='goaledit'?sGoalEdit():s.type==='goalwiz'?sGoalWiz():s.type==='fresh'?sFresh():rwSheet(s);h+=`<div class="scrim ${s.enter?'enter':''}" data-a="scrim"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div></div>`;s.enter=false}
+ if(s){const body=s.type==='chore'?sChore():s.type==='member'?sMemberEdit():s.type==='templates'?sTemplates():s.type==='install'?sInstall():s.type==='pause'?sPause():s.type==='oneoff'?sOneOff():s.type==='photo'?sPhoto():s.type==='badge'?sBadge():s.type==='badgewiz'?sBadgeWiz():s.type==='badgeideas'?sBadgeIdeas():s.type==='goal'?sGoal():s.type==='goaledit'?sGoalEdit():s.type==='goalwiz'?sGoalWiz():s.type==='fresh'?sFresh():s.type==='quick'?sQuick():rwSheet(s);h+=`<div class="scrim ${s.enter?'enter':''}" data-a="scrim"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div></div>`;s.enter=false}
  if(state.pin){h+=`<div class="scrim ${state.pin.enter?'enter':''}" data-a="scrim" style="z-index:70"><div class="sheet" role="dialog" aria-modal="true" aria-label="Enter PIN" style="max-width:420px">${sPin()}</div></div>`;state.pin.enter=false;state.pin.shake=false}
  if(state.toast)h+=`<div class="toast" role="status"><span>${state.toast.msg}</span>${state.toast.undo?`<button data-a="undo">Undo</button>`:''}</div>`;
  layer.innerHTML=h;fixSeps()}
@@ -548,10 +549,26 @@ function sFresh(){const s=state.sheet,c=s.counts;const n=(v,one,many)=>`<b>${(v|
  <div class="field"><label>Day one</label><div class="seg"><button class="${s.from===TODAY?'on':''}" data-a="freshday" data-id="${TODAY}">Today, ${md(TODAY)}</button><button class="${s.from===add(TODAY,1)?'on':''}" data-a="freshday" data-id="${add(TODAY,1)}">Tomorrow, ${md(add(TODAY,1))}</button></div></div>
  <label class="fresh-ok"><input type="checkbox" data-freshok ${s.ok?'checked':''}> I understand this can’t be undone</label>
  <div class="sfoot"><span style="flex:1"></span><button class="btn" data-a="close">Cancel</button><button class="btn danger" data-a="freshgo" ${s.ok?'':'disabled'}>Erase and start fresh</button></div>`}
+/* Parents' quick add (the + in the header): the things you add most, one tap from anywhere. */
+function sQuick(){const kids=active().filter(m=>m.role!=='admin'),goalsOn=typeof GOALS!=='undefined'&&GOALS,rwon=typeof rwOn==='function'&&rwOn();
+ const item=(a,e,t,d,extra='')=>`<button class="qitem" ${a}><span class="qe">${e}</span><span><b>${t}</b><small>${d}</small></span>${icon('chev','chev')}</button>${extra}`;
+ return `<div class="shead"><h3 style="flex:1">Add</h3><button class="iconbtn x" data-a="close" aria-label="Close">${icon('x')}</button></div><div class="qlist">
+ ${item('data-a="qgo" data-id="chore"','🧹','New chore','Repeats on a schedule')}
+ ${item('data-a="qgo" data-id="oneoff"','⚡','One-time or bonus chore','Just once, or up for grabs')}
+ ${item('data-a="qgo" data-id="badge"','🏅','New achievement','A badge or family milestone')}
+ ${goalsOn&&kids.length?`<div class="qitem qkids"><span class="qe">🌱</span><span><b>New goal for…</b><span class="chips" style="margin-top:6px">${kids.map(m=>`<button class="chip" data-a="qgo" data-id="goal" data-who="${m.id}">${av(m)}${esc(m.name)}</button>`).join('')}</span></span></div>`:''}
+ ${rwon?item('data-a="qgo" data-id="reward"','🎁','New reward','Money, an experience, a privilege'):''}
+ ${item('data-a="qgo" data-id="pause"','⏸','Pause chores','Sick day, trip or vacation')}
+ ${item('data-a="qgo" data-id="board"','🗓','Schedule board','Change days or people for many chores')}</div>`}
 const A={
+ quick:()=>auth(adminOnly,()=>{state.sheet={type:'quick',enter:true};renderLayer()},'to add something'),
+ qgo:d=>{state.sheet=null;renderLayer();const k=d.id;
+  if(k==='chore')return A.newchore();if(k==='oneoff')return A.oneoff({});if(k==='badge'){state.bdgSide='chores';return A.bdgadd()}
+  if(k==='goal')return A.goalwiz({id:d.who});if(k==='reward')return A.rwnew();if(k==='pause')return A.addpause({});if(k==='board')return A.board({})},
  fresh:()=>auth(adminOnly,async()=>{state.sheet={type:'fresh',enter:true};renderLayer();const r=await act('fresh_start',{});if(r&&state.sheet&&state.sheet.type==='fresh'){state.sheet.counts=r.result.counts;state.sheet.from=r.result.from;renderLayer()}},'to start fresh'),
  freshday:d=>{state.sheet.from=d.id;renderLayer()},
  freshgo:async()=>{const s=state.sheet;if(!s.ok)return;const r=await act('fresh_start',{confirm:true,from:s.from});if(r){state.sheet=null;renderLayer();state.tab='family';state.member=null;render();scrollTo(0,0);toast(`All set. Everything starts ${longDay(r.result.from)}.`)}},
+ achadd:()=>{state.bdgSide='chores';A.bdgadd()},
  achjump:d=>{const el=document.getElementById(d.id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},
  tab:d=>{state.tab=d.t;state.member=null;state.editor=null;state.sheet=null;render();scrollTo(0,0)},
  member:d=>{if(state.tab!=='family'&&state.tab!=='mine')state.tab='family';state.member=d.id;render();scrollTo(0,0)},

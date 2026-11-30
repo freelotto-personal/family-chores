@@ -32,6 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Parents get a + in the header (any page) to add a chore, one-time chore, achievement, goal for a kid, reward or pause, or open the schedule board. Schedule has Edit schedule / New chore; Achievements has Add next to Edit.
 - Achievements: "Make your own" is now four short steps (who earns it → for what → how many, with Easy / A stretch / Big goal → name it, with a live preview). Editing an existing achievement keeps the one-page form.
 - Every sheet keeps its main buttons pinned to the bottom while it scrolls.
 - Chore editor: Save is always in reach (a pinned Cancel / Save bar on phones and tablets; the side panel on wide screens).

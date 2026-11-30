@@ -161,6 +161,7 @@ function sGoalWiz(){const s=state.sheet,d=s.d,m=mem(d.who),adm=state.me&&isAdmin
 function gMileCheer(g,before){const M=gMiles(g),t=M.tot.filter((x,i)=>x.on&&!before.tot[i].on).at(-1),s=M.str.filter((x,i)=>x.on&&!before.str[i].on).at(-1);if(!t&&!s)return false;
  toast(`🏅 New milestone: ${t?gMileLabel(g,t.n):`${s.n}-week streak`} of ${esc(g.name.toLowerCase())}!`);celebrate(mem(g.who).color);return true}
 Object.assign(A,{
+ achaddg:()=>{state.bdgSide='goals';A.bdgadd()},
  goalwiz:d=>{state.sheet={type:'goalwiz',enter:true,step:1,d:{who:d.id,kind:'',emoji:'🌱',name:'',unit:'min',target:0,smin:0,ask:'',why:''}};renderLayer()},
  gwkind:d=>{const s=state.sheet,K=GKINDS.find(x=>x.k===d.id);Object.assign(s.d,{kind:K.k,emoji:K.e,unit:K.unit,target:K.pre[1],smin:K.smin||0,ask:K.ask,what:'',name:K.name('')});s.step=2;renderLayer()},
  gwemo:d=>{state.sheet.d.emoji=d.id;renderLayer()},
@@ -205,7 +206,7 @@ document.addEventListener('change',e=>{const el=e.target,s=state.sheet;if(s&&s.t
 function achGoals(id){if(!GOALS)return'';const me=state.me;if(!(me&&(me===id||isAdmin(me))))return'';const G=kidGoals(id).filter(g=>g.status!=='pending');
  const B=goalBadgesFor(id);if(!G.length&&!B.length)return'';const m=mem(id);
  return `<h2 class="achh">🌱 ${me===id?'Your goals':`${esc(m.name)}’s goals`}<span>Only ${me===id?'you':esc(m.name)} and parents see these</span></h2>
- ${B.length?`<div class="sh"><h3 class="achsub">Goal badges</h3></div><div class="badges">${B.map(badgeCard).join('')}</div>`:''}
+ ${B.length?`<div class="sh"><h3 class="achsub">Goal badges</h3>${state.me&&isAdmin(state.me)?`<button class="link" data-a="achaddg">${icon('plus')}Add</button>`:''}</div><div class="badges">${B.map(badgeCard).join('')}</div>`:''}
  ${G.length?`<div class="sh"><h3 class="achsub">Goal milestones</h3><span class="meta">Earned on each goal</span></div>`:''}<div class="list">${G.map(g=>{const M=gMiles(g),top=[...M.tot.filter(x=>x.on).map(x=>gMileLabel(g,x.n)),...M.str.filter(x=>x.on).map(x=>`${x.n}-week streak`)];
   return `<button class="row gach" data-a="goalopen" data-id="${g.id}" style="--c:${m.color}"><span class="cico" style="font-size:20px">${esc(g.emoji)}</span><div class="rbody"><div class="rname">${esc(g.name)}${g.status==='ended'?' <span class="tag">Past</span>':''}</div><div class="rmeta">${top.length?`🏅 ${top.slice(-3).join(' · ')}${top.length>3?` +${top.length-3} more`:''}`:'No milestones yet'}${M.next&&g.status!=='ended'?` · next ${gMileLabel(g,M.next)}`:''}</div></div>${icon('chev','chev')}</button>`}).join('')}</div>`}
 function goalBadgesFor(id){return BADGES.filter(b=>b.scope!=='family'&&isGoalBadge(b)&&goalBadgeFits(b,id)).map(b=>{const sv=(BV[id]||{})[b.k],v=sv!==undefined?sv:goalBadgeValue(b,id),r=typeof rewardFor==='function'?rewardFor(b):null;

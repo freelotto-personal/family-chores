@@ -634,3 +634,10 @@ html.sheet-open,html.sheet-open body{overflow:hidden}
 @media(min-width:760px){.sheet .sfoot{bottom:-22px;margin-bottom:-22px;padding-bottom:14px}.sheet>.btn.pri.big{bottom:-8px}}
 .bw-who .gkind small{color:var(--muted);font-size:12px;line-height:1.3}
 .gkinds .gkind small{color:var(--muted);font-size:12px;line-height:1.3;font-weight:500}
+/* parents' quick add */
+.qlist{display:flex;flex-direction:column;gap:8px}
+.qitem{display:flex;gap:12px;align-items:center;width:100%;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.qitem>span:nth-child(2){flex:1;display:flex;flex-direction:column;gap:2px}.qitem small{color:var(--muted)}
+.qe{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--surface2);font-size:20px}
+.qkids{cursor:default}.qkids .chips{flex-wrap:wrap}
+.achedit{display:flex;gap:14px;align-items:center}
