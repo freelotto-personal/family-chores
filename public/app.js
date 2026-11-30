@@ -484,10 +484,10 @@ function sPause(){const s=state.sheet;return `<div class="shead"><h3>${s.all?'Va
 /* Optional reward while making a one-time or bonus chore (only when Rewards and bonus-chore rewards are on) */
 const rwChoreOn=()=>typeof rwOn==='function'&&rwOn()&&cfg().bonus&&(cfg().money||cfg().goods);
 const linkedRewards=cid=>typeof rwList==='function'?rwList().filter(r=>r.trig&&r.trig.k==='chore'&&r.trig.chore===cid&&r.status!=='archived'):[];
-function oneoffReward(d){if(!rwChoreOn())return'';const r=d.rw||{type:''},types=[['','None'],...(cfg().money?[['money','Money']]:[]),...(cfg().goods?[['item','A prize']]:[])];
- return `<div class="field orw"><label>Reward <span class="small">(optional)</span></label><div class="seg">${types.map(([k,l])=>`<button class="${(r.type||'')===k?'on':''}" data-a="orwtype" data-id="${k}">${l}</button>`).join('')}</div>
+function oneoffReward(d){if(!rwChoreOn())return'';const r=d.rw||{type:''},types=[['','None'],...Object.entries(RW_TYPES).filter(([k])=>k==='money'?cfg().money:cfg().goods).map(([k,[l,e]])=>[k,`${e} ${l}`])];
+ return `<div class="field orw"><label>Reward <span class="small">(optional)</span></label><div class="chips orwchips">${types.map(([k,l])=>`<button class="chip ${(r.type||'')===k?'on':''}" data-a="orwtype" data-id="${k}">${l}</button>`).join('')}</div>
  ${r.type==='money'?`<div class="field" style="margin-top:10px;max-width:160px"><label for="o-rwd">Amount ($)</label><input id="o-rwd" type="number" inputmode="decimal" min="0.25" step="0.25" data-m="rwd" value="${esc(d.rwd??(r.cents?r.cents/100:''))}" placeholder="5"></div>`
-  :r.type==='item'?`<div class="field" style="margin-top:10px"><label for="o-rwn">The prize</label><input id="o-rwn" data-m="rwn" maxlength="60" value="${esc(d.rwn??(r.name||''))}" placeholder="e.g. Pick Friday’s movie"></div>`:''}
+  :r.type?`<div class="field" style="margin-top:10px"><label for="o-rwn">${{privilege:'The privilege',experience:'The experience',item:'The item',custom:'The reward'}[r.type]}</label><input id="o-rwn" data-m="rwn" maxlength="60" value="${esc(d.rwn??(r.name||''))}" placeholder="${{privilege:'e.g. 30 extra minutes of screen time',experience:'e.g. Ice cream with Dad',item:'e.g. A new book',custom:'e.g. Pick Friday’s movie'}[r.type]}"></div>`:''}
  ${r.type?`<div class="toggle" style="margin-top:6px"><div><b>A parent checks it first</b><span>${r.approval==='auto'?'Paid as soon as it’s marked done':'You approve it after the chore is done'}</span></div><button class="sw ${r.approval!=='auto'?'on':''}" data-a="orwappr" aria-label="A parent checks it first" aria-pressed="${r.approval!=='auto'}"></button></div>`:''}</div>`}
 function sOneOff(){const d=state.sheet.draft;const tgt=d.who==='grabs'?null:mem(d.who);
  const ed=state.sheet.id,past=ed&&d.date<TODAY;
@@ -680,7 +680,7 @@ const A={
  oremove:async()=>{const s=state.sheet;if(!s.sure){s.sure=true;return renderLayer()}const n=s.draft.name;if(await act('oneoff_remove',{id:s.id})){state.sheet=null;render();toast(`Removed ${esc(n)}`)}},
  osave:async()=>{const s=state.sheet,x=s.draft;if(!x.name.trim())return toast('Give the chore a name');
   const r=x.rw||{type:''};if(x.rwd!==undefined||x.rwn!==undefined)x.rwTouched=true;
-  if(r.type==='money'&&!(Math.round(+(x.rwd??(r.cents||0)/100)*100)>0))return toast('Enter the reward amount');if(r.type==='item'&&!String(x.rwn??r.name??'').trim())return toast('Name the prize');
+  if(r.type==='money'&&!(Math.round(+(x.rwd??(r.cents||0)/100)*100)>0))return toast('Enter the reward amount');if(r.type&&r.type!=='money'&&!String(x.rwn??r.name??'').trim())return toast('Name the reward');
   const reward=r.type?{type:r.type,cents:Math.round(+(x.rwd??(r.cents||0)/100)*100),name:String(x.rwn??r.name??'').trim(),approval:r.approval||'manual'}:null;
   const rwPart=rwChoreOn()&&(!s.id||x.rwTouched)?{reward}:{};
   if(s.id){if(!x.date)return toast('Pick a date');if(await act('oneoff_save',{...x,...rwPart,id:s.id,who:x.who==='grabs'?null:x.who})){state.sheet=null;render();toast('Saved')}return}
@@ -690,7 +690,7 @@ const A={
  templates:()=>{state.sheet={type:'templates',enter:true};renderLayer()},
  usetpl:d=>{const t=TEMPLATES[+d.id];state.sheet={type:'chorewiz',enter:true,step:2,tpl:+d.id,catSet:true,d:cwDraft({name:t.name,cat:t.cat,min:t.min,diff:t.diff,subs:[...t.subs]})};renderLayer()},
  edit:d=>auth(adminOnly,()=>{const v=vols.find(x=>x.id===d.id);if(v){const lr=linkedRewards(v.id)[0];state.sheet={type:'oneoff',enter:true,id:v.id,draft:{name:v.name,who:v.by||'grabs',date:v.date,min:v.min,cat:v.cat,diff:v.diff,ins:v.ins||'',required:!!v.required,claimable:!!v.claimable,
-   rw:lr?{type:lr.type==='money'?'money':'item',cents:lr.cents,name:lr.name,approval:lr.approval}:{type:''}}};return render()}
+   rw:lr?{type:lr.type,cents:lr.cents,name:lr.name,approval:lr.approval}:{type:''}}};return render()}
   const c=chores.find(x=>x.id===d.id);if(!c)return;state.sheet=null;state.tab='admin';state.editor={id:c.id,draft:JSON.parse(JSON.stringify({name:c.name,cat:c.cat,min:c.min,diff:c.diff,ins:c.ins,subs:c.subs,rule:c.rule,who:c.who,flex:c.flex,policy:c.policy,start:c.start,end:c.end}))};render();scrollTo(0,0)},'to edit chores'),
  closeeditor:()=>{state.editor=null;render()},
  ediff:d=>{state.editor.draft.diff=d.id;render()},

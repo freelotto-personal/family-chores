@@ -490,8 +490,9 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
   const nameOf = async (id: string) => (await member(id)).name;
   // A reward set while making a one-time or bonus chore: the same chore reward a parent could make under Rewards, kept in step with the chore.
   const rwMembers = async () => (await db.all('select id, name, role, active from members where household_id = ?', hh.id)).map((m: any) => ({ ...m, active: !!m.active }));
-  const rewardOf = (cid: string, who: string | null, cname: string, r: any) => ({ type: r.type === 'money' ? 'money' : 'item', name: r.type === 'money' ? cname : String(r.name || '').trim(),
-    emoji: r.type === 'money' ? '💵' : '🎁', cents: Math.round(Number(r.cents) || 0), scope: 'individual', elig: who ? { k: 'some', ids: [who] } : { k: 'all' },
+  const RW_EMOJI: Record<string, string> = { money: '💵', privilege: '⭐', experience: '🎉', item: '🎁', custom: '✨' };
+  const rewardOf = (cid: string, who: string | null, cname: string, r: any) => ({ type: RW_EMOJI[r.type] ? r.type : 'item', name: r.type === 'money' ? cname : String(r.name || '').trim(),
+    emoji: RW_EMOJI[r.type] || '🎁', cents: Math.round(Number(r.cents) || 0), scope: 'individual', elig: who ? { k: 'some', ids: [who] } : { k: 'all' },
     trig: { k: 'chore', chore: cid }, freq: { k: 'once' }, approval: r.approval === 'auto' ? 'auto' : 'manual', showOnChore: true });
   const rewardCheck = async (r: any) => { if (!r || !r.type) return; try { RW.cleanReward(rewardOf('check', null, 'check', r), today, await rwMembers()); } catch (e: any) { fail(e.message); } };
   const choreReward = async (cid: string, who: string | null, cname: string, r: any) => {

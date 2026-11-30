@@ -8,9 +8,9 @@ c,r=dad.act('oneoff_create',name='Clean the garage',who=V,date=today,min=60,cat=
 check('chore with a reward',c==200,r.get('error'));cid=r['result']['id']
 rw=[x for x in lst() if x['trig']['chore']==cid]
 check('reward linked to it',len(rw)==1 and rw[0]['cents']==1000 and rw[0]['approval']=='manual' and rw[0]['elig']=={'k':'some','ids':[V]} and rw[0]['name']=='Clean the garage',rw)
-c,r=dad.act('oneoff_save',id=cid,name='Clean the garage',who=V,date=today,min=60,cat='misc',diff='hard',ins='',reward={'type':'item','name':'Pick Friday’s movie','approval':'auto'})
+c,r=dad.act('oneoff_save',id=cid,name='Clean the garage',who=V,date=today,min=60,cat='misc',diff='hard',ins='',reward={'type':'privilege','name':'30 extra minutes of screen time','approval':'auto'})
 rw=[x for x in lst() if x['trig']['chore']==cid]
-check('edit switches it to a prize',c==200 and len(rw)==1 and rw[0]['type']=='item' and rw[0]['name']=='Pick Friday’s movie' and rw[0]['approval']=='auto',rw)
+check('edit switches it to a privilege',c==200 and len(rw)==1 and rw[0]['type']=='privilege' and rw[0]['emoji']=='⭐' and rw[0]['name']=='30 extra minutes of screen time' and rw[0]['approval']=='auto',rw)
 c,r=dad.act('oneoff_save',id=cid,name='Clean the garage',who=V,date=today,min=60,cat='misc',diff='hard',ins='')
 check('edit without the reward part leaves it alone',len([x for x in lst() if x['trig']['chore']==cid])==1)
 c,r=dad.act('oneoff_save',id=cid,name='Clean the garage',who=V,date=today,min=60,cat='misc',diff='hard',ins='',reward=None)

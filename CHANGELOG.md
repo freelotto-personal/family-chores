@@ -32,6 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Rewards on one-time and bonus chores offer every reward type (money, experience, privilege, item, custom), and editing keeps the reward's own type.
 - One-time and bonus chores can carry a reward right when you make them (money or a prize, paid right away or after a parent checks). Editing or removing the chore keeps its reward in step. The regular chore editor shows any bonus linked to that chore, with a Change button.
 - Practice timer on minute goals: ▶ Start, then Done fills in the minutes (survives closing the app on that device).
 - Sessions can be named (practice, lesson, class, run, game): "+1 practice", "3 of 10 classes".
