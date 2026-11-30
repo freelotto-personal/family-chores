@@ -7,16 +7,16 @@ const BADGE_EMOJI=['🌟','⭐','✨','🏅','🏆','🥇','🎖️','👑','�
 const BWHO={each:{t:'Each person',scope:'person'},kids:{t:'Every kid',scope:'family',every:'kids'},all:{t:'Everyone',scope:'family',every:'all'},fam:{t:'The family',scope:'family'}};
 const whoOf=b=>b.scope!=='family'?'each':b.stat==='every'?(b.who==='all'?'all':'kids'):'fam';
 /* Plain-language phrases. {n} is the number; {area} and {chore} come from the pickers. "more" ones sit lower in the list. */
-const PH={total:{p:'finishes {n} chores',u:'chores',e:'🧹'},ontime:{p:'finishes {n} chores on time',u:'chores',e:'✅'},perfect:{p:'has {n} perfect weeks',one:'has a perfect week',u:'perfect weeks',e:'⭐'},
- best:{p:'has a {n}-week streak',u:'weeks in a row',e:'🔥'},months:{p:'has {n} perfect months',one:'has a perfect month',u:'perfect months',e:'📅'},cat:{p:'finishes {n} {area} chores',o:'finishes … chores in one area',u:'chores',e:'🧽'},
+const PH={total:{p:'finishes {n} chores',u:'chores',e:'🧹'},ontime:{p:'finishes {n} chores on time',u:'chores',e:'✅'},perfect:{p:'has {n} perfect weeks in total',one:'has a perfect week',o:'has … perfect weeks in total',u:'perfect weeks',e:'⭐'},
+ best:{p:'has {n} perfect weeks in a row',o:'has … perfect weeks in a row',u:'weeks in a row',e:'🔥'},months:{p:'has {n} perfect months',one:'has a perfect month',u:'perfect months',e:'📅'},cat:{p:'finishes {n} {area} chores',o:'finishes … chores in one area',u:'chores',e:'🧽'},
  chore:{p:'does “{chore}” {n} times',one:'does “{chore}” once',o:'does one chore … times',u:'times',e:'🎯'},hours:{p:'helps for {n} hours',one:'helps for an hour',u:'hours',e:'⏰'},
  early:{p:'finishes {n} chores a day early',u:'chores',e:'🌅',more:1},team:{p:'makes {n} trades or bonus chores',u:'trades or bonus chores',e:'🤝',more:1},
- ftotal:{p:'finishes {n} chores together',u:'chores',e:'🏆'},fhours:{p:'helps for {n} hours together',u:'hours',e:'⏰'},fperfect:{p:'has {n} perfect family weeks',one:'has a perfect family week',u:'perfect weeks',e:'🌟'},
- fbest:{p:'has a {n}-week family streak',u:'weeks in a row',e:'🔥'},
+ ftotal:{p:'finishes {n} chores together',u:'chores',e:'🏆'},fhours:{p:'helps for {n} hours together',u:'hours',e:'⏰'},fperfect:{p:'has {n} perfect family weeks in total',one:'has a perfect family week',o:'has … perfect family weeks in total',u:'perfect weeks',e:'🌟'},
+ fbest:{p:'has {n} perfect family weeks in a row',o:'has … perfect family weeks in a row',u:'weeks in a row',e:'🔥'},
  gmin:{p:'logs {n} minutes of {gkind}',o:'logs … minutes of a kind of goal',u:'minutes',e:'📚',goal:1},gses:{p:'logs {n} {gkind} sessions',o:'logs … sessions of a kind of goal',u:'sessions',e:'🏀',goal:1},
- gweeks:{p:'hits a goal {n} weeks',one:'hits a goal for a week',u:'weeks',e:'🎯',goal:1},gstreak:{p:'has a {n}-week goal streak',u:'weeks in a row',e:'🔥',goal:1},
+ gweeks:{p:'meets a goal {n} weeks in total',one:'meets a goal for a week',o:'meets a goal … weeks in total',u:'weeks',e:'🎯',goal:1},gstreak:{p:'meets a goal {n} weeks in a row',o:'meets a goal … weeks in a row',u:'weeks in a row',e:'🔥',goal:1},
  fgsame:{p:'has every kid hit a goal in the same week {n} times',one:'has every kid hit a goal in the same week',u:'weeks',e:'🤝',goal:1}};
-const PERSON_STATS=['best','perfect','ontime','months','cat','chore','total','hours','early','team','gmin','gses','gweeks','gstreak'],FAM_STATS=['ftotal','fhours','fperfect','fbest','fgsame'];
+const PERSON_STATS=['best','perfect','ontime','months','cat','chore','total','hours','early','team','gmin','gses','gstreak','gweeks'],FAM_STATS=['ftotal','fhours','fbest','fperfect','fgsame'];
 const goalsOn=()=>typeof GOALS!=='undefined'&&!!GOALS;
 const sideOf=b=>typeof isGoalBadge==='function'&&isGoalBadge(b)?'goals':'chores';
 /* Chores | Goals pill tabs, used in the admin list, the ideas window and the editor */
@@ -104,15 +104,17 @@ function sBadge(){const s=state.sheet,d=s.d,isNew=!BADGES.some(b=>b.k===d.k),use
 const BW_WHO={each:'Everyone earns their own badge',kids:'Earned when the last kid gets there',all:'Earned when everyone, parents too, gets there',fam:'Counted for the whole family together'};
 const BW_PRE={best:[4,8,12],perfect:[1,5,10],ontime:[25,50,100],months:[1,3,6],cat:[10,25,50],chore:[10,25,50],total:[25,100,250],hours:[10,25,50],early:[5,10,25],team:[3,5,10],
  ftotal:[100,500,1000],fhours:[25,50,100],fperfect:[1,4,12],fbest:[2,4,8],gmin:[500,1000,2500],gses:[10,25,50],gweeks:[4,10,26],gstreak:[4,8,12],fgsame:[1,4,10]};
-const BW_TILE={best:'A streak of perfect weeks',perfect:'Perfect weeks',ontime:'Chores done on time',months:'Perfect months',cat:'Chores in one area',chore:'One chore, many times',total:'Chores done',hours:'Hours of help',
- early:'Chores done early',team:'Trades and bonus chores',ftotal:'Chores done together',fhours:'Hours of help together',fperfect:'Perfect family weeks',fbest:'A family streak',
- gmin:'Minutes on a kind of goal',gses:'Sessions on a kind of goal',gweeks:'Weeks a goal was met',gstreak:'A goal streak',fgsame:'Every kid meets a goal the same week'};
+const BW_TILE={best:['Perfect weeks in a row','A streak: no missed chores, week after week'],perfect:['Perfect weeks in total','Added up over time; they don’t need to be in a row'],
+ ontime:['Chores done on time','Counted over time'],months:['Perfect months','Every week of the month perfect'],cat:['Chores in one area','Like kitchen or laundry'],chore:['One chore, many times','Like “Feed Monty” 50 times'],
+ total:['Chores done','Every chore counts'],hours:['Hours of help','Minutes of chores, added up'],early:['Chores done early','Finished at least a day before'],team:['Trades and bonus chores','Helping out beyond their list'],
+ ftotal:['Chores done together','Everyone’s chores added up'],fhours:['Hours of help together','Everyone’s minutes added up'],fperfect:['Perfect family weeks in total','Added up; don’t need to be in a row'],fbest:['Perfect family weeks in a row','A family streak'],
+ gmin:['Minutes on a kind of goal','Like reading or music'],gses:['Sessions on a kind of goal','Like sports or learning'],gweeks:['Weeks a goal was met, in total','Added up over time'],gstreak:['Weeks a goal was met, in a row','A goal streak'],fgsame:['Every kid meets a goal the same week','Different goals, one celebration']};
 function sBadgeWiz(){const s=state.sheet,d=s.d,side=d.side||'chores',who=whoOf(d),k=innerStat(d),last=4;
  const top=`<div class="shead"><h3 style="flex:1">New ${side==='goals'?'goal':'chore'} achievement</h3><button class="iconbtn x" data-a="close" aria-label="Close">${icon('x')}</button></div><div class="gsteps">${[...Array(last)].map((_,i)=>`<i class="${i<s.step?'on':''}"></i>`).join('')}</div>`;
  const nav=(ok,label)=>`<div class="sfoot">${s.step>1?`<button class="btn" data-a="bwback">Back</button>`:''}<span style="flex:1"></span><button class="btn pri" data-a="${s.step===last?'bwsend':'bwnext'}" ${ok?'':'disabled'}>${label||'Next'}</button></div>`;
  if(s.step===1)return top+`<h2 class="gw-q">Who earns it?</h2><div class="gkinds bw-who">${Object.entries(BWHO).map(([w,x])=>`<button class="gkind ${s.picked&&w===who?'on':''}" data-a="bwwho" data-id="${w}"><span>${{each:'🙋',kids:'🧒',all:'👨‍👩‍👧‍👦',fam:'🏠'}[w]}</span><b>${x.t}</b><small>${BW_WHO[w]}</small></button>`).join('')}</div>`;
  if(s.step===2){const stats=(who==='fam'?FAM_STATS:PERSON_STATS).filter(x=>!!PH[x].goal===(side==='goals'));
-  return top+`<h2 class="gw-q">${BWHO[who].t}… for what?</h2><div class="gkinds">${stats.map(x=>`<button class="gkind ${s.picked2&&x===k?'on':''}" data-a="bwwhat" data-id="${x}"><span>${PH[x].e}</span><b>${BW_TILE[x]}</b></button>`).join('')}</div>${nav(s.picked2,'Next')}`}
+  return top+`<h2 class="gw-q">${BWHO[who].t}… for what?</h2><div class="gkinds">${stats.map(x=>`<button class="gkind" data-a="bwwhat" data-id="${x}" ${s.picked2&&x===k?'aria-pressed="true"':''}><span>${PH[x].e}</span><b>${BW_TILE[x][0]}</b><small>${BW_TILE[x][1]}</small></button>`).join('')}</div>${nav(s.picked2,'Next')}`}
  if(s.step===3){const pre=BW_PRE[k]||[1,5,10],labels=['Easy','A stretch','Big goal'],ph=PH[k]||{};
   const counted=who==='each'||who==='fam'?[]:active().filter(m=>who==='all'||m.role!=='admin'),key=x=>String(x||'').replace(/^Redo:\s*/i,'').trim().toLowerCase();
   const without=k==='chore'&&d.chore?counted.filter(m=>!chores.some(c=>c.status==='active'&&c.who===m.id&&key(c.name)===key(d.chore))).map(m=>m.name):[];
