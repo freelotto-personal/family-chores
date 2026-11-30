@@ -32,6 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Chore editor: Save is always in reach (a pinned Cancel / Save bar on phones and tablets; the side panel on wide screens).
 - Admin › Settings › Start fresh: shows what will be erased (to-dos done or missed, trades, notifications, activity, goal entries, rewards earned) and what is kept, then starts every current chore and goal on day one (today or tomorrow) after a confirmation.
 - **Push notifications** (More › Notifications › Notifications on this phone). Each person turns them on for their own phone (iPhone: Homebase must be on the Home Screen, iOS 16.4+) and picks what buzzes.
   - Kids: daily 6 pm reminder when chores are left that day, chores sent back, trades, rewards, goals, new badges. Parents: things that need them (on), kids' progress and the weekly recap (off by default).
