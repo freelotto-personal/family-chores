@@ -488,6 +488,18 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
     if (r !== undefined) return r;
   }
   const nameOf = async (id: string) => (await member(id)).name;
+  // A reward set while making a one-time or bonus chore: the same chore reward a parent could make under Rewards, kept in step with the chore.
+  const rwMembers = async () => (await db.all('select id, name, role, active from members where household_id = ?', hh.id)).map((m: any) => ({ ...m, active: !!m.active }));
+  const rewardOf = (cid: string, who: string | null, cname: string, r: any) => ({ type: r.type === 'money' ? 'money' : 'item', name: r.type === 'money' ? cname : String(r.name || '').trim(),
+    emoji: r.type === 'money' ? '💵' : '🎁', cents: Math.round(Number(r.cents) || 0), scope: 'individual', elig: who ? { k: 'some', ids: [who] } : { k: 'all' },
+    trig: { k: 'chore', chore: cid }, freq: { k: 'once' }, approval: r.approval === 'auto' ? 'auto' : 'manual', showOnChore: true });
+  const rewardCheck = async (r: any) => { if (!r || !r.type) return; try { RW.cleanReward(rewardOf('check', null, 'check', r), today, await rwMembers()); } catch (e: any) { fail(e.message); } };
+  const choreReward = async (cid: string, who: string | null, cname: string, r: any) => {
+    const ms = await rwMembers();
+    const linked = (await db.all(`select id, trig from rewards where household_id = ? and status <> 'archived'`, hh.id)).filter((x: any) => { const t = parse(x.trig, {}); return t.k === 'chore' && t.chore === cid; });
+    if (!r || !r.type) { for (const x of linked) await RDB.rewardAction(ctx, { type: 'rw_status', id: x.id, status: 'archived' }, ms); return; }
+    await RDB.rewardAction(ctx, { type: 'rw_save', id: linked[0]?.id, reward: rewardOf(cid, who, cname, r) }, ms);
+  };
   const isLate = (o: any) => o.status === 'open' && o.due < today;
   const addHist = (id: string, line: string) => db.stmt(`update occurrences set hist = json_insert(hist, '$[#]', ?), version = version + 1 where id = ?`, line, id);
 
@@ -661,7 +673,7 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
       return {};
     }
     case 'oneoff_create': {
-      needAdmin();
+      needAdmin(); await rewardCheck(a.reward);
       const n = String(a.name || '').trim(); if (!n) fail('Give the chore a name.');
       if (!L.isDate(a.date) || a.date < today) fail('Pick today or a later date.');
       const who = a.who ? (await member(a.who)).id : null;
@@ -677,10 +689,11 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
         await note(who, 'info', `${b(me.name)} added ${required ? 'a chore' : 'a bonus chore'} for you: ${b(n)}, ${L.dayLabel(a.date)}.`, null, 'mine');
         await log(`gave ${esc(await nameOf(who))} a one-time ${required ? '' : 'bonus '}chore: ${b(n)} (${L.dayLabel(a.date)})`);
       } else await log(`posted ${b(n)} as up for grabs`);
-      return {};
+      await choreReward(c.id, who, c.name, a.reward);
+      return { id: c.id };
     }
     case 'oneoff_save': {
-      needAdmin();
+      needAdmin(); await rewardCheck(a.reward);
       const c0 = choreRow(await db.first(`select * from chores where id = ? and household_id = ? and kind = 'oneoff'`, a.id, hh.id)) || fail('Chore not found.', 404);
       const n = String(a.name || '').trim(); if (!n) fail('Give the chore a name.');
       if (!L.isDate(a.date) || (a.date < today && a.date !== c0.rule.date)) fail('Pick today or a later date.');
@@ -700,6 +713,7 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
             uuid(), hh.id, c0.id, a.date, a.date, who, who, !required, snapOf(c), [`Added by ${me.name}`]);
       }
       if (who && who !== c0.who) await note(who, 'info', `${b(me.name)} added ${required ? 'a chore' : 'a bonus chore'} for you: ${b(n)}, ${L.dayLabel(a.date)}.`, null, 'mine');
+      if (a.reward !== undefined) await choreReward(c0.id, who, c.name, a.reward);
       await log(`edited ${b(n)}`);
       return {};
     }
@@ -707,6 +721,7 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
       needAdmin();
       const c = (await db.first(`select * from chores where id = ? and household_id = ? and kind = 'oneoff'`, a.id, hh.id)) || fail('Chore not found.', 404);
       await db.batch([db.stmt(`update chores set status = 'archived', claimable = 0 where id = ?`, c.id), db.stmt(`delete from occurrences where chore_id = ? and ${UNTOUCHED}`, c.id)]);
+      await choreReward(c.id, null, c.name, null);
       await log(`removed ${b(c.name)}`);
       return {};
     }
