@@ -204,9 +204,9 @@ document.addEventListener('change',e=>{const el=e.target,s=state.sheet;if(s&&s.t
 
 function achGoals(id){if(!GOALS)return'';const me=state.me;if(!(me&&(me===id||isAdmin(me))))return'';const G=kidGoals(id).filter(g=>g.status!=='pending');
  const B=goalBadgesFor(id);if(!G.length&&!B.length)return'';const m=mem(id);
- return `<div class="sh"><h2>Goals</h2><span class="meta">Only ${me===id?'you':esc(m.name)} and parents see these</span></div>
- ${B.length?`<div class="badges">${B.map(badgeCard).join('')}</div>`:''}
- <div class="list" style="margin-top:${B.length?10:0}px">${G.map(g=>{const M=gMiles(g),top=[...M.tot.filter(x=>x.on).map(x=>gMileLabel(g,x.n)),...M.str.filter(x=>x.on).map(x=>`${x.n}-week streak`)];
+ return `<h2 class="achh">🌱 Goals<span>Only ${me===id?'you':esc(m.name)} and parents see these</span></h2>
+ ${B.length?`<div class="sh"><h3 class="achsub">Goal badges</h3></div><div class="badges">${B.map(badgeCard).join('')}</div>`:''}
+ ${G.length?`<div class="sh"><h3 class="achsub">Goal milestones</h3><span class="meta">Earned on each goal</span></div>`:''}<div class="list">${G.map(g=>{const M=gMiles(g),top=[...M.tot.filter(x=>x.on).map(x=>gMileLabel(g,x.n)),...M.str.filter(x=>x.on).map(x=>`${x.n}-week streak`)];
   return `<button class="row gach" data-a="goalopen" data-id="${g.id}" style="--c:${m.color}"><span class="cico" style="font-size:20px">${esc(g.emoji)}</span><div class="rbody"><div class="rname">${esc(g.name)}${g.status==='ended'?' <span class="tag">Past</span>':''}</div><div class="rmeta">${top.length?`🏅 ${top.slice(-3).join(' · ')}${top.length>3?` +${top.length-3} more`:''}`:'No milestones yet'}${M.next&&g.status!=='ended'?` · next ${gMileLabel(g,M.next)}`:''}</div></div>${icon('chev','chev')}</button>`}).join('')}</div>`}
 function goalBadgesFor(id){return BADGES.filter(b=>b.scope!=='family'&&isGoalBadge(b)&&goalBadgeFits(b,id)).map(b=>{const v=goalBadgeValue(b,id),r=typeof rewardFor==='function'?rewardFor(b):null;
  return{...b,rw:r&&eligible(r,id)?r:null,v:Math.min(v,b.n),on:v>=b.n,c:memOr(id).color}})}

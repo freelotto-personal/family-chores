@@ -18,6 +18,9 @@ const PH={total:{p:'finishes {n} chores',u:'chores',e:'🧹'},ontime:{p:'finishe
  fgsame:{p:'has every kid hit a goal in the same week {n} times',one:'has every kid hit a goal in the same week',u:'weeks',e:'🤝',goal:1}};
 const PERSON_STATS=['best','perfect','ontime','months','cat','chore','total','hours','early','team','gmin','gses','gweeks','gstreak'],FAM_STATS=['ftotal','fhours','fperfect','fbest','fgsame'];
 const goalsOn=()=>typeof GOALS!=='undefined'&&!!GOALS;
+const sideOf=b=>typeof isGoalBadge==='function'&&isGoalBadge(b)?'goals':'chores';
+/* Chores | Goals pill tabs, used in the admin list, the ideas window and the editor */
+const sideTabs=(cur,act_)=>goalsOn()?`<div class="seg bdg-side" role="tablist">${[['chores','🧹 Chores'],['goals','🌱 Goals']].map(([k,t])=>`<button role="tab" class="${cur===k?'on':''}" aria-selected="${cur===k}" data-a="${act_}" data-id="${k}">${t}</button>`).join('')}</div>`:'';
 const innerStat=b=>b.stat==='every'?b.of:b.stat;
 const phrase=b=>{const k=innerStat(b),ph=PH[k];if(!ph)return'';const n=Number(b.n||0);
  return (n===1&&ph.one?ph.one:ph.p).replace('{n}',n.toLocaleString()).replace('{area}',(CATS[b.cat]||'Other').toLowerCase()).replace('{chore}',esc(b.chore||'…')).replace('{gkind}',(typeof GKLABEL!=='undefined'&&GKLABEL[b.gkind])||'…')};
@@ -55,26 +58,28 @@ function badgeIdeas(){const act_=chores.filter(c=>c.status==='active'),has=cat=>
 const BADGE_IDEA_KEY=i=>[i.stat,i.of||'',i.who||'',i.cat||'',i.chore||'',i.gkind||'',i.n].join('~');
 
 /* ---------- Admin › Achievements list ---------- */
-function vBadgeAdmin(){const per=BADGES.filter(b=>b.scope!=='family'),fam=BADGES.filter(b=>b.scope==='family');
- const row=(b,i,l)=>{const used=badgeRewards(b.k),x=b.stat==='every'&&FEV[b.k];return `<div class="row bdg-row" data-a="bdgedit" data-id="${b.k}" tabindex="0" role="button" style="--c:var(--sun)"><span class="bdg-emo">${esc(b.emoji)}</span><div class="rbody"><div class="rname">${esc(b.name)}${typeof isGoalBadge==='function'&&isGoalBadge(b)?' <span class="tag">Goals</span>':''}</div><div class="rmeta">${measureText(b)}${x?` · ${x.d?'earned':`${x.r} of ${x.t} there`}`:''}${used.length?` <span class="tag rw">${rwEmoji(used[0])} Reward: ${esc(used[0].name)}</span>`:''}</div></div>
+function vBadgeAdmin(){const side=goalsOn()?(state.bdgSide||'chores'):'chores',mine=b=>sideOf(b)===side,per=BADGES.filter(b=>b.scope!=='family'&&mine(b)),fam=BADGES.filter(b=>b.scope==='family'&&mine(b));
+ const row=(b,i,l)=>{const used=badgeRewards(b.k),x=b.stat==='every'&&FEV[b.k];return `<div class="row bdg-row" data-a="bdgedit" data-id="${b.k}" tabindex="0" role="button" style="--c:var(--sun)"><span class="bdg-emo">${esc(b.emoji)}</span><div class="rbody"><div class="rname">${esc(b.name)}</div><div class="rmeta">${measureText(b)}${x?` · ${x.d?'earned':`${x.r} of ${x.t} there`}`:''}${used.length?` <span class="tag rw">${rwEmoji(used[0])} Reward: ${esc(used[0].name)}</span>`:''}</div></div>
   <div class="bdg-mv"><button class="iconbtn" data-a="bdgmove" data-id="${b.k}" data-dir="up" ${i===0?'disabled':''} aria-label="Move ${esc(b.name)} up">${icon('chev')}</button><button class="iconbtn dn" data-a="bdgmove" data-id="${b.k}" data-dir="down" ${i===l.length-1?'disabled':''} aria-label="Move ${esc(b.name)} down">${icon('chev')}</button></div></div>`};
  return `<p class="small" style="margin:0 0 12px">These show on everyone’s Achievements page. Tap one to change it. Progress is counted from past chores, so a new one can be earned right away.</p>
- <button class="btn pri" data-a="bdgadd">${icon('plus')}Add an achievement</button>
- <div class="sh"><h2>Personal badges</h2><span class="meta">Each person earns these</span></div><div class="list">${per.map(row).join('')||'<div class="empty"><b>No personal badges</b></div>'}</div>
- <div class="sh"><h2>Family milestones</h2><span class="meta">Earned together</span></div><div class="list">${fam.map(row).join('')||'<div class="empty"><b>No family milestones</b></div>'}</div>
+ ${sideTabs(side,'bdgside')}
+ <button class="btn pri" style="margin-top:12px" data-a="bdgadd">${icon('plus')}Add ${side==='goals'?'a goal':'a chore'} achievement</button>
+ <div class="sh"><h2>${side==='goals'?'Goal badges':'Chore badges'}</h2><span class="meta">${side==='goals'?'Only for kids with that kind of goal':'Each person earns these'}</span></div><div class="list">${per.map(row).join('')||`<div class="empty"><b>None yet</b>Tap Add to pick from ideas.</div>`}</div>
+ <div class="sh"><h2>${side==='goals'?'Family goal milestones':'Family milestones'}</h2><span class="meta">Earned together</span></div><div class="list">${fam.map(row).join('')||'<div class="empty"><b>None yet</b></div>'}</div>
  <div style="margin-top:20px"><button class="btn" data-a="bdgreset">${state.bdgReset?'Tap again to restore the standard set':'Restore the standard achievements'}</button></div>`}
 
 /* ---------- gallery ---------- */
-function sBadgeIdeas(){const I=badgeIdeas(),grp=(g,t,sub)=>{const l=I.filter(i=>i.g===g);return l.length?`<div class="sh" style="margin-top:14px"><h2 style="font-size:16px">${t}</h2><span class="meta">${sub}</span></div><div class="bdg-ideas">${l.map(i=>`<button class="bdg-idea" data-a="bdgidea" data-id="${esc(BADGE_IDEA_KEY(i))}"><span class="bdg-emo">${i.emoji}</span><span class="bdg-it"><b>${esc(i.name)}</b><small>${measureText(i)}${i.why?`<br><i>${esc(i.why)}</i>`:''}</small></span><span class="bdg-plus">${icon('plus')}</span></button>`).join('')}</div>`:''};
+function sBadgeIdeas(){const s=state.sheet,side=goalsOn()?(s.side||'chores'):'chores',I=badgeIdeas().filter(i=>(i.g==='goal')===(side==='goals')),grp=(g,t,sub)=>{const l=I.filter(i=>i.g===g);return l.length?`<div class="sh" style="margin-top:14px"><h2 style="font-size:16px">${t}</h2><span class="meta">${sub}</span></div><div class="bdg-ideas">${l.map(i=>`<button class="bdg-idea" data-a="bdgidea" data-id="${esc(BADGE_IDEA_KEY(i))}"><span class="bdg-emo">${i.emoji}</span><span class="bdg-it"><b>${esc(i.name)}</b><small>${measureText(i)}${i.why?`<br><i>${esc(i.why)}</i>`:''}</small></span><span class="bdg-plus">${icon('plus')}</span></button>`).join('')}</div>`:''};
  return `<div class="shead"><h3 style="flex:1">Add an achievement</h3><button class="iconbtn x" data-a="close" aria-label="Close">${icon('x')}</button></div>
- <button class="btn pri" style="width:100%" data-a="bdgown">${icon('plus')}Make your own</button>
+ ${sideTabs(side,'bdgideaside')}
+ <button class="btn pri" style="width:100%;margin-top:12px" data-a="bdgown" data-id="${side}">${icon('plus')}Make your own ${side==='goals'?'goal':'chore'} achievement</button>
  <p class="small" style="margin:12px 0 0">Or tap an idea to add it. You can change the name, emoji or number afterwards.</p>
- ${grp('goal','For goals','Only shown to kids with that kind of goal')}${grp('kid','Every kid together','Earned when the last kid gets there')}${grp('fam','The whole family','Counted together')}${grp('each','Each person','Everyone earns their own')}
+ ${grp('goal','Goal ideas','Only shown to kids with that kind of goal')}${grp('kid','Every kid together','Earned when the last kid gets there')}${grp('fam','The whole family','Counted together')}${grp('each','Each person','Everyone earns their own')}
  ${I.length?'':'<div class="empty"><b>You’ve added all the ideas</b>Make your own above.</div>'}`}
 
 /* ---------- the sentence editor ---------- */
 function sBadge(){const s=state.sheet,d=s.d,isNew=!BADGES.some(b=>b.k===d.k),used=d.k?badgeRewards(d.k):[],who=whoOf(d),k=innerStat(d),ph=PH[k]||{};
- const stats=(who==='fam'?FAM_STATS:PERSON_STATS).filter(x=>!PH[x].goal||goalsOn());
+ const side=d.side||sideOf(d),stats=(who==='fam'?FAM_STATS:PERSON_STATS).filter(x=>!!PH[x].goal===(side==='goals'));
  const counted=who==='each'?[]:active().filter(m=>who==='all'||m.role!=='admin'),key=x=>String(x||'').replace(/^Redo:\s*/i,'').trim().toLowerCase();
  const without=(who==='kids'||who==='all')&&k==='chore'&&d.chore?counted.filter(m=>!chores.some(c=>c.status==='active'&&c.who===m.id&&key(c.name)===key(d.chore))).map(m=>m.name):[];
  const names=[...new Set([...chores,...vols].map(c=>c.name.replace(/^Redo:\s*/i,'')))].sort((a,b)=>a.localeCompare(b));
@@ -82,9 +87,10 @@ function sBadge(){const s=state.sheet,d=s.d,isNew=!BADGES.some(b=>b.k===d.k),use
  return `<div class="shead"><h3 style="flex:1">${isNew?'Make your own':'Edit achievement'}</h3><button class="iconbtn x" data-a="close" aria-label="Close">${icon('x')}</button></div>
  <div class="bdg-top"><div class="bdg-prev"><div class="badge on" style="--c:var(--sun)"><span class="medal"><span class="bemo">${esc(d.emoji||PH[k]?.e||'🏅')}</span></span><b>${esc(d.name||autoName(d))}</b></div></div>
   <p class="bdg-sentence" aria-live="polite">${measureText(d)}.</p></div>
+ ${isNew?sideTabs(side,'bdgeside'):`<span class="tag" style="margin-bottom:10px;display:inline-block">${side==='goals'?'🌱 Goal achievement':'🧹 Chore achievement'}</span>`}
  <div class="field"><label>Who earns it</label><div class="bdg-who">${Object.entries(BWHO).map(([w,x])=>`<button class="chip ${w===who?'on':''}" data-a="bdgwho" data-id="${w}" ${used.length&&w!=='each'?'disabled':''}>${x.t}</button>`).join('')}</div>
   <span class="small">${who==='each'?'Everyone earns their own badge.':who==='fam'?'Counted for the whole family together.':`Earned the day the last ${who==='kids'?'kid':'person'} gets there, then it stays earned. Kids see how many are there, not who’s left.`}</span></div>
- <div class="field"><label for="bf-stat">For what</label><select id="bf-stat" data-bf="what"><optgroup label="Chores">${stats.filter(x=>!PH[x].more&&!PH[x].goal).map(opt).join('')}</optgroup>${stats.some(x=>PH[x].goal)?`<optgroup label="Goals">${stats.filter(x=>PH[x].goal).map(opt).join('')}</optgroup>`:''}${stats.some(x=>PH[x].more)?`<optgroup label="More">${stats.filter(x=>PH[x].more).map(opt).join('')}</optgroup>`:''}</select></div>
+ <div class="field"><label for="bf-stat">For what</label><select id="bf-stat" data-bf="what">${stats.filter(x=>!PH[x].more).map(opt).join('')}${stats.some(x=>PH[x].more)?`<optgroup label="More">${stats.filter(x=>PH[x].more).map(opt).join('')}</optgroup>`:''}</select></div>
  <div class="frow">${k==='gmin'||k==='gses'?`<div class="field"><label for="bf-gk">Which kind of goal</label><select id="bf-gk" data-bf="gkind">${(k==='gmin'?GKMIN:GKSES).map(x=>`<option value="${x}" ${x===d.gkind?'selected':''}>${GKLABEL[x][0].toUpperCase()+GKLABEL[x].slice(1)}</option>`).join('')}</select></div>`:''}${k==='cat'?`<div class="field"><label for="bf-cat">Which area</label><select id="bf-cat" data-bf="cat">${Object.entries(CATS).map(([c,l])=>`<option value="${c}" ${c===d.cat?'selected':''}>${l}</option>`).join('')}</select></div>`:''}
   ${k==='chore'?`<div class="field"><label for="bf-chore">Which chore</label><select id="bf-chore" data-bf="chore"><option value="">Pick a chore</option>${names.map(n=>`<option ${n===d.chore?'selected':''}>${esc(n)}</option>`).join('')}</select></div>`:''}
   <div class="field" style="max-width:150px"><label for="bf-n">How many ${esc(ph.u||'')}</label><input id="bf-n" data-bf="n" type="number" inputmode="numeric" min="1" max="100000" value="${d.n||''}"></div></div>
@@ -104,15 +110,20 @@ function autoName(d){const k=innerStat(d),n=Number(d.n||0),N=n.toLocaleString(),
 /* Turn the editor's draft into what the server stores. */
 function badgeOut(d){const w=BWHO[whoOf(d)],k=innerStat(d),o={k:d.k||'',name:(d.name||'').trim()||autoName(d),emoji:d.emoji||PH[k]?.e||'🏅',d:d.d||'',n:d.n,cat:d.cat,chore:d.chore,gkind:d.gkind};
  return w.every?{...o,stat:'every',of:k,who:w.every}:{...o,stat:k}}
-function setWho(d,w){const x=BWHO[w],k=innerStat(d);d.scope=x.scope;
+function setWho(d,w){const x=BWHO[w],k=innerStat(d),goal=(d.side||sideOf(d))==='goals';d.scope=x.scope;
  // remember the personal measure while visiting "The family", so switching back doesn't lose it
  if(PERSON_STATS.includes(k))d._p={k,n:d.n};else if(FAM_STATS.includes(k))d._f={k,n:d.n};
- if(w==='fam'){const fk=FAM_STATS.includes(k)?k:d._f?d._f.k:'ftotal';if(fk!==k)d.n=d._f?d._f.n:500;d.stat=fk;delete d.of;delete d.who}
- else{const pk=PERSON_STATS.includes(k)?k:d._p?d._p.k:'best';if(pk!==k)d.n=d._p?d._p.n:4;if(x.every){d.stat='every';d.of=pk;d.who=x.every}else{d.stat=pk;delete d.of;delete d.who}}}
+ if(w==='fam'){const fk=FAM_STATS.includes(k)?k:d._f?d._f.k:goal?'fgsame':'ftotal';if(fk!==k)d.n=d._f?d._f.n:goal?1:500;d.stat=fk;delete d.of;delete d.who}
+ else{const pk=PERSON_STATS.includes(k)?k:d._p?d._p.k:goal?'gmin':'best';if(pk!==k)d.n=d._p?d._p.n:goal?1000:4;if(pk==='gmin'&&!d.gkind)d.gkind='read';if(x.every){d.stat='every';d.of=pk;d.who=x.every}else{d.stat=pk;delete d.of;delete d.who}}}
 
 Object.assign(A,{
- bdgadd:()=>{state.sheet={type:'badgeideas',enter:true};renderLayer()},
- bdgown:()=>{state.sheet={type:'badge',enter:true,d:{k:'',scope:'family',stat:'every',of:'best',who:'kids',n:4,emoji:'',name:'',cat:'kitchen',chore:''}};renderLayer()},
+ bdgadd:()=>{state.sheet={type:'badgeideas',enter:true,side:state.bdgSide||'chores'};renderLayer()},
+ bdgside:d=>{state.bdgSide=d.id;render()},
+ bdgideaside:d=>{state.sheet.side=d.id;renderLayer()},
+ bdgeside:d=>{const x=state.sheet.d;x.side=d.id;delete x._p;delete x._f;const w=whoOf(x);
+  if(d.id==='goals'){if(w==='fam'){x.stat='fgsame';x.n=1}else{const k='gmin';x.gkind='read';x.n=1000;if(x.stat==='every')x.of=k;else x.stat=k}}
+  else{if(w==='fam'){x.stat='ftotal';x.n=500}else{const k='best';x.n=4;if(x.stat==='every')x.of=k;else x.stat=k}}renderLayer()},
+ bdgown:d=>{const g=d.id==='goals';state.sheet={type:'badge',enter:true,d:g?{k:'',side:'goals',scope:'person',stat:'gmin',gkind:'read',n:1000,emoji:'',name:'',cat:'kitchen',chore:''}:{k:'',side:'chores',scope:'family',stat:'every',of:'best',who:'kids',n:4,emoji:'',name:'',cat:'kitchen',chore:''}};renderLayer()},
  bdgidea:async d=>{const i=badgeIdeas().find(x=>BADGE_IDEA_KEY(x)===d.id);if(!i)return;const{g,why,...b}=i;
   if(await act('badge_save',{badge:b})){state.sheet=null;renderLayer();render();toast(`Added ${esc(i.name)}. Tap it to change anything.`)}},
  bdgedit:d=>{const b=BADGES.find(x=>x.k===d.id);if(!b)return;state.sheet={type:'badge',enter:true,d:{cat:'kitchen',chore:'',...b}};renderLayer()},

@@ -221,16 +221,24 @@ const famBadges=()=>BADGES.filter(b=>b.scope==='family').filter(b=>!(typeof isGo
 const badgeCard=b=>`<div class="badge ${b.on?'on':''}" style="--c:${b.c}"><span class="medal"><span class="bemo">${esc(b.emoji||'🏅')}</span></span><b>${esc(b.name)}</b>${b.rw?`<span class="tag rw">${rwEmoji(b.rw)} ${rwPrize(b.rw)}</span>`:''}${b.on?`<small>Earned${badgeHint(b)?` · ${badgeHint(b)}`:''}</small>`:`${bar(b.v/b.n)}<small>${b.v.toLocaleString()} of ${b.n.toLocaleString()}${b.there?' there':''}${badgeHint(b)?` · ${badgeHint(b)}`:''}</small>`}</div>`;
 function vAch(){const act=active();const id=mem(state.achFor)?state.achFor:state.me||act[0]?.id;if(!id)return head('Achievements','');
  const hs=stats[id]||ZERO;const tot=act.reduce((s,x)=>s+(stats[x.id]||ZERO).total,0),hrs=act.reduce((s,x)=>s+(stats[x.id]||ZERO).hours,0);
+ const gl=typeof achGoals==='function'?achGoals(id):'',rp=rwAchPerson(id),who=mem(id),mine=state.me===id;
+ const jumps=[['ach-family','🏠','Family'],['ach-chores','🧹','Chores'],rp?['ach-rewards','🎁','Rewards']:null,gl?['ach-goals','🌱','Goals']:null].filter(Boolean);
  let html=head('Achievements','Celebrating progress, never ranking people.');
+ html+=`<nav class="achnav" aria-label="Jump to">${jumps.map(([k,e,t])=>`<button class="chip" data-a="achjump" data-id="${k}">${e} ${t}</button>`).join('')}</nav>`;
+ html+=`<section id="ach-family" class="achsec"><h2 class="achh">🏠 Family<span>Everyone together</span></h2>`;
  html+=`<div class="card fhero"><span class="flame">${icon('flame')}</span><div><h2>${fam.streak}-week family streak</h2><div class="sub statlines">Longest: ${plural(fam.best,'week')}<br>${plural(fam.perfect,'perfect family week')}<br>${plural(tot,'chore').replace(/^\d+/,tot.toLocaleString())} and ${plural(hrs,'hour')} together</div>
  <div class="wkstat">${act.map(x=>{const s=weekOf(x.id).status;return `<span>${av(x)}${esc(x.name)}: ${s==='track'?'on track':s==='missed'?'not this week':'no chores'}</span>`}).join('')}</div></div></div>`;
  html+=`<div class="rw-famsec">${rwAchFamily()}</div>`;
  const adm=state.me&&isAdmin(state.me),edit=adm?`<button class="link" data-a="atab" data-id="achievements">Edit${icon('chev')}</button>`:'';
- const fb=famBadges();if(fb.length)html+=`<div class="sh"><h2>Family milestones</h2>${edit}</div><div class="badges">${fb.map(badgeCard).join('')}</div>`;
- html+=`<div class="sh"><h2>Personal</h2></div><div class="chips">${act.map(x=>`<button class="chip ${x.id===id?'on':''}" data-a="ach" data-id="${x.id}">${av(x)}${esc(x.name)}</button>`).join('')}</div>`;
- html+=`<div class="tiles" style="margin:12px 0 16px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"><div class="tile sun"><b>${hs.streak} wk</b><span>Current streak</span></div><div class="tile"><b>${hs.best} wk</b><span>Longest streak</span></div><div class="tile"><b>${hs.perfect}</b><span>Perfect weeks</span></div><div class="tile"><b>${hs.total}</b><span>Chores done</span></div><div class="tile"><b>${hs.ontime}%</b><span>On time</span></div><div class="tile"><b>${hs.hours} h</b><span>Time contributed</span></div></div>`;
- html+=rwAchPerson(id);
- const pb=badgesFor(id),gl=typeof achGoals==='function'?achGoals(id):'';return html+(pb.length?`<div class="sh"><h2>Badges</h2>${edit}</div><div class="badges">${pb.map(badgeCard).join('')}</div>`:adm?`<div class="empty"><b>No badges yet</b><button class="btn" data-a="atab" data-id="achievements">Add achievements</button></div>`:'')+gl}
+ const fb=famBadges();if(fb.length)html+=`<div class="sh"><h3 class="achsub">Family milestones</h3>${edit}</div><div class="badges">${fb.map(badgeCard).join('')}</div>`;
+ html+=`</section>`;
+ html+=`<div class="achwho"><span class="small">Showing</span><div class="chips">${act.map(x=>`<button class="chip ${x.id===id?'on':''}" data-a="ach" data-id="${x.id}">${av(x)}${esc(x.name)}</button>`).join('')}</div></div>`;
+ html+=`<section id="ach-chores" class="achsec"><h2 class="achh">🧹 Chores<span>${mine?'Your':`${esc(who.name)}’s`} chore streaks and badges</span></h2>`;
+ html+=`<div class="tiles" style="margin:4px 0 16px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"><div class="tile sun"><b>${hs.streak} wk</b><span>Current streak</span></div><div class="tile"><b>${hs.best} wk</b><span>Longest streak</span></div><div class="tile"><b>${hs.perfect}</b><span>Perfect weeks</span></div><div class="tile"><b>${hs.total}</b><span>Chores done</span></div><div class="tile"><b>${hs.ontime}%</b><span>On time</span></div><div class="tile"><b>${hs.hours} h</b><span>Time contributed</span></div></div>`;
+ const pb=badgesFor(id);html+=(pb.length?`<div class="sh"><h3 class="achsub">Chore badges</h3>${edit}</div><div class="badges">${pb.map(badgeCard).join('')}</div>`:adm?`<div class="empty"><b>No badges yet</b><button class="btn" data-a="atab" data-id="achievements">Add achievements</button></div>`:'')+`</section>`;
+ if(rp)html+=`<section id="ach-rewards" class="achsec"><h2 class="achh">🎁 Rewards<span>Earned and on the way</span></h2>${rp}</section>`;
+ if(gl)html+=`<section id="ach-goals" class="achsec">${gl}</section>`;
+ return html}
 
 function vMore(){const me=state.me&&mem(state.me);const item=(a,ic,t,s)=>`<button class="mi" ${a}><span class="ic">${icon(ic)}</span><span>${t}<small>${s}</small></span>${icon('chev','chev')}</button>`;
  const th=document.documentElement.dataset.theme;
@@ -503,7 +511,11 @@ let idleT;function touch(){clearTimeout(idleT);if(!state.me)return;const minutes
 async function finish(o,res){const m=memOr(o.who);if(!res)return;state.sheet=null;
  const t=todayOf(o.who),left=t.total-t.done+overdueOf(o.who).length;celebrate(m.color);render();
  toast(left?`Nice work, ${esc(m.name)}! ${plural(left,'chore')} to go.`:`That’s everything, ${esc(m.name)}. Great job!`,()=>act('uncomplete',{id:o.id}))}
+/* Back to top: a small button bottom-right once you've scrolled down a long page. */
+(()=>{const btn=document.createElement('button');btn.className='totop';btn.type='button';btn.setAttribute('aria-label','Back to top');btn.textContent='↑';btn.onclick=()=>scrollTo({top:0,behavior:'smooth'});
+ const place=()=>{if(!btn.isConnected&&document.body)document.body.appendChild(btn);btn.classList.toggle('show',scrollY>700)};addEventListener('scroll',place,{passive:true});addEventListener('DOMContentLoaded',place)})();
 const A={
+ achjump:d=>{const el=document.getElementById(d.id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},
  tab:d=>{state.tab=d.t;state.member=null;state.editor=null;state.sheet=null;render();scrollTo(0,0)},
  member:d=>{if(state.tab!=='family'&&state.tab!=='mine')state.tab='family';state.member=d.id;render();scrollTo(0,0)},
  open:d=>{state.sheet={type:'chore',id:d.id,mode:'detail',enter:true};touch();renderLayer()},
