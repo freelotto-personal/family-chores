@@ -628,3 +628,8 @@ html.sheet-open,html.sheet-open body{overflow:hidden}
 .edbar{justify-content:flex-end}.edbar .btn{flex:1;max-width:220px}
 .edside{display:none}
 @media(min-width:1021px){.edbar{display:none}.edside{display:block}}
+/* every sheet: its main buttons stay pinned to the bottom while the sheet scrolls */
+.sheet .sfoot{position:sticky;bottom:calc(-22px - env(safe-area-inset-bottom));z-index:3;background:var(--surface);margin:16px -20px calc(-22px - env(safe-area-inset-bottom));padding:12px 20px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.sheet>.btn.pri.big{position:sticky;bottom:calc(-8px - env(safe-area-inset-bottom));z-index:3;box-shadow:0 10px 0 10px var(--surface),0 -14px 18px -6px var(--surface)}
+@media(min-width:760px){.sheet .sfoot{bottom:-22px;margin-bottom:-22px;padding-bottom:14px}.sheet>.btn.pri.big{bottom:-8px}}
+.bw-who .gkind small{color:var(--muted);font-size:12px;line-height:1.3}

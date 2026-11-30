@@ -23,7 +23,7 @@ const sideOf=b=>typeof isGoalBadge==='function'&&isGoalBadge(b)?'goals':'chores'
 const sideTabs=(cur,act_)=>goalsOn()?`<div class="seg bdg-side" role="tablist">${[['chores','🧹 Chores'],['goals','🌱 Goals']].map(([k,t])=>`<button role="tab" class="${cur===k?'on':''}" aria-selected="${cur===k}" data-a="${act_}" data-id="${k}">${t}</button>`).join('')}</div>`:'';
 const innerStat=b=>b.stat==='every'?b.of:b.stat;
 const phrase=b=>{const k=innerStat(b),ph=PH[k];if(!ph)return'';const n=Number(b.n||0);
- return (n===1&&ph.one?ph.one:ph.p).replace('{n}',n.toLocaleString()).replace('{area}',(CATS[b.cat]||'Other').toLowerCase()).replace('{chore}',esc(b.chore||'…')).replace('{gkind}',(typeof GKLABEL!=='undefined'&&GKLABEL[b.gkind])||'…')};
+ return (n===1&&ph.one?ph.one:ph.p).replace('{n}',n.toLocaleString()).replace('{area}',(CATS[b.cat]||'Other').toLowerCase()).replace('{chore}',esc(b.chore||'…')).replace('{gkind}',(typeof GKLABEL!=='undefined'&&GKLABEL[b.gkind])||'…').replace(/\ba (?=(8|11-|18-|8\d))/,'an ')};
 const measureText=b=>`${BWHO[whoOf(b)].t} ${phrase(b)}`;
 const badgeRewards=k=>rw&&rw.list?rw.list.filter(r=>r.status!=='archived'&&r.trig&&r.trig.badge===k):[];
 const sameBadge=(a,b)=>whoOf(a)===whoOf(b)&&innerStat(a)===innerStat(b)&&+a.n===+b.n&&(a.cat||'')===(b.cat||'')&&String(a.chore||'').toLowerCase()===String(b.chore||'').toLowerCase()&&(a.gkind||'')===(b.gkind||'');
@@ -100,6 +100,37 @@ function sBadge(){const s=state.sheet,d=s.d,isNew=!BADGES.some(b=>b.k===d.k),use
   <input data-bf="emoji" value="${esc(d.emoji||'')}" maxlength="16" placeholder="Or type any emoji" aria-label="Your own emoji" style="margin-top:8px;max-width:180px"></div>
  ${used.length?`<p class="small">The reward <b>${esc(used[0].name)}</b> is earned with this badge, so it stays a personal badge and can’t be removed until that reward is archived.</p>`:''}
  <div class="sfoot">${isNew||used.length?'':`<button class="btn danger" data-a="bdgdel">${s.del?'Tap again to remove':'Remove'}</button>`}<span style="flex:1"></span><button class="btn" data-a="close">Cancel</button><button class="btn pri" data-a="bdgsave">${isNew?'Add':'Save'}</button></div>`}
+/* ---------- Make your own, step by step: who → for what → how many → name it ---------- */
+const BW_WHO={each:'Everyone earns their own badge',kids:'Earned when the last kid gets there',all:'Earned when everyone, parents too, gets there',fam:'Counted for the whole family together'};
+const BW_PRE={best:[4,8,12],perfect:[1,5,10],ontime:[25,50,100],months:[1,3,6],cat:[10,25,50],chore:[10,25,50],total:[25,100,250],hours:[10,25,50],early:[5,10,25],team:[3,5,10],
+ ftotal:[100,500,1000],fhours:[25,50,100],fperfect:[1,4,12],fbest:[2,4,8],gmin:[500,1000,2500],gses:[10,25,50],gweeks:[4,10,26],gstreak:[4,8,12],fgsame:[1,4,10]};
+const BW_TILE={best:'A streak of perfect weeks',perfect:'Perfect weeks',ontime:'Chores done on time',months:'Perfect months',cat:'Chores in one area',chore:'One chore, many times',total:'Chores done',hours:'Hours of help',
+ early:'Chores done early',team:'Trades and bonus chores',ftotal:'Chores done together',fhours:'Hours of help together',fperfect:'Perfect family weeks',fbest:'A family streak',
+ gmin:'Minutes on a kind of goal',gses:'Sessions on a kind of goal',gweeks:'Weeks a goal was met',gstreak:'A goal streak',fgsame:'Every kid meets a goal the same week'};
+function sBadgeWiz(){const s=state.sheet,d=s.d,side=d.side||'chores',who=whoOf(d),k=innerStat(d),last=4;
+ const top=`<div class="shead"><h3 style="flex:1">New ${side==='goals'?'goal':'chore'} achievement</h3><button class="iconbtn x" data-a="close" aria-label="Close">${icon('x')}</button></div><div class="gsteps">${[...Array(last)].map((_,i)=>`<i class="${i<s.step?'on':''}"></i>`).join('')}</div>`;
+ const nav=(ok,label)=>`<div class="sfoot">${s.step>1?`<button class="btn" data-a="bwback">Back</button>`:''}<span style="flex:1"></span><button class="btn pri" data-a="${s.step===last?'bwsend':'bwnext'}" ${ok?'':'disabled'}>${label||'Next'}</button></div>`;
+ if(s.step===1)return top+`<h2 class="gw-q">Who earns it?</h2><div class="gkinds bw-who">${Object.entries(BWHO).map(([w,x])=>`<button class="gkind ${s.picked&&w===who?'on':''}" data-a="bwwho" data-id="${w}"><span>${{each:'🙋',kids:'🧒',all:'👨‍👩‍👧‍👦',fam:'🏠'}[w]}</span><b>${x.t}</b><small>${BW_WHO[w]}</small></button>`).join('')}</div>`;
+ if(s.step===2){const stats=(who==='fam'?FAM_STATS:PERSON_STATS).filter(x=>!!PH[x].goal===(side==='goals'));
+  return top+`<h2 class="gw-q">${BWHO[who].t}… for what?</h2><div class="gkinds">${stats.map(x=>`<button class="gkind ${s.picked2&&x===k?'on':''}" data-a="bwwhat" data-id="${x}"><span>${PH[x].e}</span><b>${BW_TILE[x]}</b></button>`).join('')}</div>${nav(s.picked2,'Next')}`}
+ if(s.step===3){const pre=BW_PRE[k]||[1,5,10],labels=['Easy','A stretch','Big goal'],ph=PH[k]||{};
+  const counted=who==='each'||who==='fam'?[]:active().filter(m=>who==='all'||m.role!=='admin'),key=x=>String(x||'').replace(/^Redo:\s*/i,'').trim().toLowerCase();
+  const without=k==='chore'&&d.chore?counted.filter(m=>!chores.some(c=>c.status==='active'&&c.who===m.id&&key(c.name)===key(d.chore))).map(m=>m.name):[];
+  const names=[...new Set([...chores,...vols].map(c=>c.name.replace(/^Redo:\s*/i,'')))].sort((x,y)=>x.localeCompare(y));
+  const need=(k==='chore'&&!d.chore);
+  return top+`<h2 class="gw-q">How many?</h2>
+  ${k==='cat'?`<div class="field"><label for="bw-cat">Which area</label><select id="bw-cat" data-bw="cat">${Object.entries(CATS).map(([c,l])=>`<option value="${c}" ${c===d.cat?'selected':''}>${l}</option>`).join('')}</select></div>`:''}
+  ${k==='chore'?`<div class="field"><label for="bw-ch">Which chore</label><select id="bw-ch" data-bw="chore"><option value="">Pick a chore</option>${names.map(n=>`<option ${n===d.chore?'selected':''}>${esc(n)}</option>`).join('')}</select></div>`:''}
+  ${k==='gmin'||k==='gses'?`<div class="field"><label for="bw-gk">Which kind of goal</label><select id="bw-gk" data-bw="gkind">${(k==='gmin'?GKMIN:GKSES).map(x=>`<option value="${x}" ${x===d.gkind?'selected':''}>${GKLABEL[x][0].toUpperCase()+GKLABEL[x].slice(1)}</option>`).join('')}</select></div>`:''}
+  <div class="gpre">${pre.map((n,i)=>`<button class="gkind ${+d.n===n?'on':''}" data-a="bwpre" data-id="${n}"><b>${labels[i]}</b><span class="small">${n.toLocaleString()} ${esc(ph.u||'')}</span></button>`).join('')}</div>
+  <div class="field" style="max-width:160px;margin-top:12px"><label for="bw-n">Or exactly</label><input id="bw-n" type="number" inputmode="numeric" min="1" max="100000" data-bw="n" value="${d.n||''}"></div>
+  ${without.length?`<div class="banner">${icon('alert')}<span>${esc(andList(without))} ${without.length===1?'doesn’t':'don’t'} have this chore right now, so they can’t get there until they do.</span></div>`:''}
+  <p class="bdg-sentence" style="font-size:16px;text-align:left;margin:12px 0 0">${measureText(d)}.</p>${nav(+d.n>0&&!need,'Next')}`}
+ const e=d.emoji||PH[k]?.e||'🏅';
+ return top+`<h2 class="gw-q">Name it</h2><div class="bdg-top"><div class="bdg-prev"><div class="badge on" style="--c:var(--sun)"><span class="medal"><span class="bemo">${esc(e)}</span></span><b>${esc(d.name||autoName(d))}</b></div></div><p class="bdg-sentence">${measureText(d)}.</p></div>
+  <div class="field"><label for="bf-name">Name <span class="small">(optional)</span></label><input id="bf-name" data-bf="name" value="${esc(d.name||'')}" maxlength="40" placeholder="${esc(autoName(d))}"></div>
+  <details class="gemo-pick"><summary>Change emoji</summary><div class="bdg-grid" style="margin-top:8px">${BADGE_EMOJI.map(x=>`<button class="${x===e?'on':''}" data-a="bwemo" data-id="${x}" aria-label="${x}">${x}</button>`).join('')}</div></details>
+  ${nav(true,'Add achievement')}`}
 /* A name for when the parent doesn't type one: short and readable on a badge. */
 function autoName(d){const k=innerStat(d),n=Number(d.n||0),N=n.toLocaleString(),who=whoOf(d),pre=who==='kids'?'Every kid: ':who==='all'?'Everyone: ':'';
  const core=k==='best'?`${N}-week streak`:k==='fbest'?`${N}-week family streak`:k==='chore'?`${d.chore||'Chore'} ×${N}`:k==='cat'?`${N} ${(CATS[d.cat]||'').toLowerCase()} chores`
@@ -123,7 +154,15 @@ Object.assign(A,{
  bdgeside:d=>{const x=state.sheet.d;x.side=d.id;delete x._p;delete x._f;const w=whoOf(x);
   if(d.id==='goals'){if(w==='fam'){x.stat='fgsame';x.n=1}else{const k='gmin';x.gkind='read';x.n=1000;if(x.stat==='every')x.of=k;else x.stat=k}}
   else{if(w==='fam'){x.stat='ftotal';x.n=500}else{const k='best';x.n=4;if(x.stat==='every')x.of=k;else x.stat=k}}renderLayer()},
- bdgown:d=>{const g=d.id==='goals';state.sheet={type:'badge',enter:true,d:g?{k:'',side:'goals',scope:'person',stat:'gmin',gkind:'read',n:1000,emoji:'',name:'',cat:'kitchen',chore:''}:{k:'',side:'chores',scope:'family',stat:'every',of:'best',who:'kids',n:4,emoji:'',name:'',cat:'kitchen',chore:''}};renderLayer()},
+ bdgown:d=>{const g=d.id==='goals';state.sheet={type:'badgewiz',step:1,enter:true,d:g?{k:'',side:'goals',scope:'person',stat:'gmin',gkind:'read',n:1000,emoji:'',name:'',cat:'kitchen',chore:''}:{k:'',side:'chores',scope:'family',stat:'every',of:'best',who:'kids',n:4,emoji:'',name:'',cat:'kitchen',chore:''}};renderLayer()},
+ bwwho:d=>{const s=state.sheet;setWho(s.d,d.id);s.picked=true;s.picked2=false;s.step=2;renderLayer()},
+ bwwhat:d=>{const s=state.sheet,x=s.d;if(x.stat==='every')x.of=d.id;else x.stat=d.id;x.n=(BW_PRE[d.id]||[1,5,10])[1];
+  if(d.id==='gmin'&&!GKMIN.includes(x.gkind))x.gkind='read';if(d.id==='gses'&&!GKSES.includes(x.gkind))x.gkind='sport';s.picked2=true;s.step=3;renderLayer()},
+ bwpre:d=>{state.sheet.d.n=+d.id;renderLayer()},
+ bwemo:d=>{state.sheet.d.emoji=d.id;renderLayer()},
+ bwnext:()=>{state.sheet.step++;renderLayer()},
+ bwback:()=>{state.sheet.step--;renderLayer()},
+ bwsend:async()=>{const d=state.sheet.d;if(await act('badge_save',{badge:badgeOut(d)})){state.sheet=null;renderLayer();render();toast(`Added ${esc((d.name||'').trim()||autoName(d))}`)}},
  bdgidea:async d=>{const i=badgeIdeas().find(x=>BADGE_IDEA_KEY(x)===d.id);if(!i)return;const{g,why,...b}=i;
   if(await act('badge_save',{badge:b})){state.sheet=null;renderLayer();render();toast(`Added ${esc(i.name)}. Tap it to change anything.`)}},
  bdgedit:d=>{const b=BADGES.find(x=>x.k===d.id);if(!b)return;state.sheet={type:'badge',enter:true,d:{cat:'kitchen',chore:'',...b}};renderLayer()},
@@ -137,6 +176,10 @@ Object.assign(A,{
 /* typing updates the draft and the preview without redrawing the sheet (so the keyboard stays up) */
 const bdgPreview=()=>{const s=state.sheet,p=document.querySelector('.bdg-top');if(!s||!p)return;p.querySelector('.bemo').textContent=s.d.emoji||PH[innerStat(s.d)]?.e||'🏅';p.querySelector('.badge b').textContent=s.d.name||autoName(s.d);
  p.querySelector('.bdg-sentence').innerHTML=measureText(s.d)+'.';const nm=document.getElementById('bf-name');if(nm)nm.placeholder=autoName(s.d)};
+document.addEventListener('input',e=>{const el=e.target,s=state.sheet;if(!s||s.type!=='badgewiz'||!el.dataset)return;
+ if(el.dataset.bw==='n'){s.d.n=el.value.replace(/[^0-9]/g,'');const b=document.querySelector('.sheet [data-a=bwnext]');if(b)b.disabled=!(+s.d.n>0)||(innerStat(s.d)==='chore'&&!s.d.chore);document.querySelectorAll('.gpre .gkind').forEach(x=>x.classList.toggle('on',+x.dataset.id===+s.d.n));const t=document.querySelector('.sheet .bdg-sentence');if(t)t.innerHTML=measureText(s.d)+'.'}
+ if(el.dataset.bf==='name'){s.d.name=el.value;const b=document.querySelector('.bdg-top .badge b');if(b)b.textContent=el.value||autoName(s.d)}});
+document.addEventListener('change',e=>{const el=e.target,s=state.sheet;if(!s||s.type!=='badgewiz'||!el.dataset||!el.dataset.bw||el.tagName!=='SELECT')return;s.d[el.dataset.bw]=el.value;renderLayer()});
 document.addEventListener('input',e=>{const el=e.target,s=state.sheet;if(!s||s.type!=='badge'||!el.dataset||!el.dataset.bf||el.tagName==='SELECT')return;const k=el.dataset.bf;
  s.d[k]=k==='n'?el.value.replace(/[^0-9]/g,''):el.value;bdgPreview()});
 document.addEventListener('change',e=>{const el=e.target,s=state.sheet;if(!s||s.type!=='badge'||!el.dataset||!el.dataset.bf||el.tagName!=='SELECT')return;const k=el.dataset.bf,d=s.d;

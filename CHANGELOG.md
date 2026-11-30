@@ -32,6 +32,8 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Achievements: "Make your own" is now four short steps (who earns it → for what → how many, with Easy / A stretch / Big goal → name it, with a live preview). Editing an existing achievement keeps the one-page form.
+- Every sheet keeps its main buttons pinned to the bottom while it scrolls.
 - Chore editor: Save is always in reach (a pinned Cancel / Save bar on phones and tablets; the side panel on wide screens).
 - Admin › Settings › Start fresh: shows what will be erased (to-dos done or missed, trades, notifications, activity, goal entries, rewards earned) and what is kept, then starts every current chore and goal on day one (today or tomorrow) after a confirmation.
 - **Push notifications** (More › Notifications › Notifications on this phone). Each person turns them on for their own phone (iPhone: Homebase must be on the Home Screen, iOS 16.4+) and picks what buzzes.
