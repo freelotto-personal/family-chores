@@ -32,6 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Header: a kid's reward balance now sits inside their profile button (tap the amount for rewards, the lock still locks), and page titles get a little smaller on small phones, so long titles like "Achievements" no longer run under the buttons.
 - Rewards on one-time and bonus chores offer every reward type (money, experience, privilege, item, custom), and editing keeps the reward's own type.
 - One-time and bonus chores can carry a reward right when you make them (money or a prize, paid right away or after a parent checks). Editing or removing the chore keeps its reward in step. The regular chore editor shows any bonus linked to that chore, with a Change button.
 - Practice timer on minute goals: ▶ Start, then Done fills in the minutes (survives closing the app on that device).
