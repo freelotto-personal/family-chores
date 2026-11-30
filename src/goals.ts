@@ -188,6 +188,12 @@ export async function goalAction(ctx: Ctx, a: any, logAct: (t: string) => Promis
     }
     case 'goal_remove': {
       needAdmin(); const g = await goal(a.gid); if (g.status === 'ended') return {};
+      // made by mistake (nothing logged): delete it outright, along with its notifications
+      if (!(await db.first('select 1 from goal_logs where goal_id = ? limit 1', g.id))) {
+        await db.batch([db.stmt('delete from goals where id = ?', g.id), db.stmt(`delete from notes where household_id = ? and (id like ? or link = ?)`, hh.id, `goal:${g.id}:%`, `goal:${g.id}`)]);
+        await logAct(`deleted the goal ${b(g.name)} for ${esc(await nameOf(g.who))} (nothing was logged)`);
+        return { deleted: true };
+      }
       await db.run(`update goals set status = 'ended', ended = ? where id = ?`, today, g.id);
       await logAct(`ended the goal ${b(g.name)} for ${esc(await nameOf(g.who))} (its history is kept)`);
       return {};

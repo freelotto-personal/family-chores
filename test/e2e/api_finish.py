@@ -57,3 +57,10 @@ check('Vivi finished again after reopening (total was already reached)',st['bv']
 check('finish goals don\'t count as weeks met',st['bv'][E].get([b for b in st['badges'] if b.get('stat')=='gweeks'][0]['k'],0)==0 if any(b.get('stat')=='gweeks' for b in st['badges']) else True)
 for k in [fk,tk]: dad.act('badge_delete',k=k)
 print(f'{ok} passed, {len(bad)} failed');[print(' FAIL',x) for x in bad]
+# a goal made by mistake (nothing logged) is deleted outright; one with history is kept
+c,r=dad.act('goal_save',goal={'who':V,'name':'Oops','emoji':'⭐','unit':'min','target':10});oid=r['result']['id']
+c,r=dad.act('goal_remove',gid=oid)
+check('empty goal deleted',c==200 and r['result'].get('deleted') and not any(g['id']==oid for g in dad.state()['goals']) and not any(oid in (n.get('link') or '') for n in viv.state()['notes']))
+c,r=dad.act('goal_save',goal={'who':V,'name':'Kept','emoji':'⭐','unit':'min','target':10});kid_=r['result']['id'];viv.act('goal_log',gid=kid_,amt=5)
+dad.act('goal_remove',gid=kid_);check('goal with history kept as past',[g['status'] for g in dad.state()['goals'] if g['id']==kid_]==['ended'])
+print(f'{ok} passed, {len(bad)} failed');[print(' FAIL',x) for x in bad]

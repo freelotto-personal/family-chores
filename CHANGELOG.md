@@ -32,6 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- A goal with nothing logged is deleted outright ("Delete goal"), not kept under Past goals. Goals with history still "End goal" and stay in Past goals.
 - Finish goals: one-time goals with a finish date ("Finish Wonder by Dec 20", "Build a website"). Count to a total (pages, sessions, minutes) or check off steps; a pace line shows what it takes to finish on time; finishing celebrates and moves it to Past goals; a missed date just says keep going (parents can move it). New goal achievements: Finisher and Right on time.
 - The goal wizard asks "Every week" or "Finish something" first, and the goal name can be changed (it no longer has to be the built-in name).
 - Fix: the "Homebase was updated · Refresh" button did nothing on iPhone (it waited on a service-worker check that can stall). It now reloads within a second, shows "Refreshing…", and sits at the top of the screen so toasts never cover it.
