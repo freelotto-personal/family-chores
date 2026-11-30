@@ -221,8 +221,10 @@ const famBadges=()=>BADGES.filter(b=>b.scope==='family').filter(b=>!(typeof isGo
 const badgeCard=b=>`<div class="badge ${b.on?'on':''}" style="--c:${b.c}"><span class="medal"><span class="bemo">${esc(b.emoji||'🏅')}</span></span><b>${esc(b.name)}</b>${b.rw?`<span class="tag rw">${rwEmoji(b.rw)} ${rwPrize(b.rw)}</span>`:''}${b.on?`<small>Earned${badgeHint(b)?` · ${badgeHint(b)}`:''}</small>`:`${bar(b.v/b.n)}<small>${b.v.toLocaleString()} of ${b.n.toLocaleString()}${b.there?' there':''}${badgeHint(b)?` · ${badgeHint(b)}`:''}</small>`}</div>`;
 function vAch(){const act=active();const id=mem(state.achFor)?state.achFor:state.me||act[0]?.id;if(!id)return head('Achievements','');
  const hs=stats[id]||ZERO;const tot=act.reduce((s,x)=>s+(stats[x.id]||ZERO).total,0),hrs=act.reduce((s,x)=>s+(stats[x.id]||ZERO).hours,0);
- const gl=typeof achGoals==='function'?achGoals(id):'',rp=rwAchPerson(id),who=mem(id),mine=state.me===id;
- const jumps=[['ach-family','🏠','Family'],['ach-chores','🧹','Chores'],rp?['ach-rewards','🎁','Rewards']:null,gl?['ach-goals','🌱','Goals']:null].filter(Boolean);
+ const gl=typeof achGoals==='function'?achGoals(id):'',who=mem(id),mine=state.me===id;
+ // rewards live on the Rewards page; here just a link to it (no duplicate section)
+ const rp=typeof rwOn==='function'&&rwOn()&&state.me&&(mine||isAdmin(state.me))?`<button class="card rwlink" data-a="rwpage" data-id="${id}"><span class="rw-ic sm">🎁</span><span><b>${mine?'Your':`${esc(who.name)}’s`} rewards</b><small>Balance, what’s earned and what’s next</small></span>${icon('chev','chev')}</button>`:'';
+ const jumps=[['ach-family','🏠','Family'],['ach-chores','🧹','Chores'],gl?['ach-goals','🌱','Goals']:null].filter(Boolean);
  let html=head('Achievements','Celebrating progress, never ranking people.');
  html+=`<nav class="achnav" aria-label="Jump to">${jumps.map(([k,e,t])=>`<button class="chip" data-a="achjump" data-id="${k}">${e} ${t}</button>`).join('')}</nav>`;
  html+=`<section id="ach-family" class="achsec"><h2 class="achh">🏠 Family<span>Everyone together</span></h2>`;
@@ -236,7 +238,7 @@ function vAch(){const act=active();const id=mem(state.achFor)?state.achFor:state
  html+=`<section id="ach-chores" class="achsec"><h2 class="achh">🧹 Chores<span>${mine?'Your':`${esc(who.name)}’s`} chore streaks and badges</span></h2>`;
  html+=`<div class="tiles" style="margin:4px 0 16px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"><div class="tile sun"><b>${hs.streak} wk</b><span>Current streak</span></div><div class="tile"><b>${hs.best} wk</b><span>Longest streak</span></div><div class="tile"><b>${hs.perfect}</b><span>Perfect weeks</span></div><div class="tile"><b>${hs.total}</b><span>Chores done</span></div><div class="tile"><b>${hs.ontime}%</b><span>On time</span></div><div class="tile"><b>${hs.hours} h</b><span>Time contributed</span></div></div>`;
  const pb=badgesFor(id);html+=(pb.length?`<div class="sh"><h3 class="achsub">Chore badges</h3>${edit}</div><div class="badges">${pb.map(badgeCard).join('')}</div>`:adm?`<div class="empty"><b>No badges yet</b><button class="btn" data-a="atab" data-id="achievements">Add achievements</button></div>`:'')+`</section>`;
- if(rp)html+=`<section id="ach-rewards" class="achsec"><h2 class="achh">🎁 Rewards<span>Earned and on the way</span></h2>${rp}</section>`;
+ if(rp)html+=rp;
  if(gl)html+=`<section id="ach-goals" class="achsec">${gl}</section>`;
  return html}
 
