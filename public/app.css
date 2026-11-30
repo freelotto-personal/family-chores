@@ -598,7 +598,7 @@ textarea[data-gw]{width:100%;font:inherit;font-size:16px;border:1px solid var(--
 .gmile.next{border-style:dashed;color:var(--ink)}
 .gach{width:100%;text-align:left;font:inherit;color:var(--ink)}
 /* achievements: sections, jump links, back to top */
-.achnav{position:sticky;top:0;z-index:6;display:flex;gap:6px;overflow-x:auto;padding:8px 0;margin:-4px 0 6px;background:linear-gradient(var(--bg) 70%,transparent)}
+.achnav{position:sticky;top:0;z-index:6;display:flex;gap:6px;overflow-x:auto;padding:8px 0;margin:-4px 0 6px}
 .achnav .chip{flex:none}
 .achsec{scroll-margin-top:64px;margin-top:22px}.achsec:first-of-type{margin-top:6px}
 .achh{display:flex;flex-direction:column;gap:2px;font-size:24px;margin:0 0 10px;padding-top:14px;border-top:2px solid var(--line)}.achh span{font-size:13px;font-weight:500;color:var(--muted)}
@@ -610,3 +610,4 @@ textarea[data-gw]{width:100%;font:inherit;font-size:16px;border:1px solid var(--
 @media(min-width:760px){.totop{bottom:24px}}
 .bdg-side{display:inline-flex}.bdg-side button{padding:8px 16px;font-weight:700}
 .achnav .chip{padding:6px 11px;font-size:14px}
+.achnav .chip{box-shadow:0 2px 8px rgb(0 0 0/.08)}
