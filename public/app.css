@@ -617,3 +617,8 @@ section.achsec:first-of-type .achh{border-top:0;padding-top:0}
 .grab{padding:8px 60px;margin:-8px auto 4px;width:40px;box-sizing:content-box;background-clip:content-box;touch-action:none;cursor:grab}
 .scrim{touch-action:none;overscroll-behavior:contain}.sheet{touch-action:pan-y;overscroll-behavior:contain;will-change:transform}
 html.sheet-open,html.sheet-open body{overflow:hidden}
+/* push notifications card */
+.pushcard{margin-bottom:14px}.pc-top{display:flex;gap:12px;align-items:flex-start}.pc-top p{margin:4px 0 0;line-height:1.45}
+.pc-ic{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--surface2)}
+.pc-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.pc-prefs{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.pc-prefs summary{cursor:pointer;font-weight:700}

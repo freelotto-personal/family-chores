@@ -32,6 +32,11 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- **Push notifications** (More › Notifications › Notifications on this phone). Each person turns them on for their own phone (iPhone: Homebase must be on the Home Screen, iOS 16.4+) and picks what buzzes.
+  - Kids: daily 6 pm reminder when chores are left that day, chores sent back, trades, rewards, goals, new badges. Parents: things that need them (on), kids' progress and the weekly recap (off by default).
+  - Quiet hours 8:30 pm – 7:00 am household time: held notifications go out after 7 (several at once arrive as one). Already-read notifications never buzz.
+  - Sent straight from the Worker (Web Push with VAPID, encrypted per RFC 8291); the signing key is created on first use and kept in D1. A scheduled job runs every 15 minutes. Tapping a notification opens the right screen; the app icon shows the unread count where supported.
+  - The test copy never copies the family's phone sign-ups, so it can't buzz real phones. (migration 0009)
 - Sheets close with a swipe down (grab bar, header, or anywhere once scrolled to the top); the page underneath no longer scrolls. Parents get an Edit button on a chore's and a goal's sheet.
 - **Goals** (Admin › Settings › Goals for kids; on for this family, off for new ones): kids' self-improvement — reading, practice, learning — tracked toward a weekly target in minutes, sessions (with an optional minimum length) or pages. Never late or missed, never part of chore streaks, workload, trades or rewards-per-minute.
   - Kids suggest goals in four steps (kind → which one + emoji → how much → why); parents say yes, change it first, or "not now". Parents can add goals too, log for younger kids, pause for the off-season (paused weeks never break a streak) and end a goal (its history is kept under Past goals).

@@ -5,12 +5,14 @@ import { HttpError, fail } from './errors';
 import * as RDB from './rewards-db';
 import * as RW from './rewards';
 import * as G from './goals';
+import * as PUSH from './push';
 
 export interface Env {
   ASSETS?: { fetch(req: Request): Promise<Response> };
   DB: D1Database;
   PIN_PEPPER: string;     // long random secret mixed into every PIN and passphrase hash
   SETUP_TOKEN?: string;   // one-time code for the first-run setup screen
+  VAPID_JWK?: string;     // optional: a P-256 JWK to sign push notifications with; otherwise the app keeps its own key in D1
 }
 export type Ctx = { db: Q; hh: any; today: string; me: any; env: Env; dev?: any };
 
@@ -68,12 +70,22 @@ function clock(iso: string, tz: string) {
 
 // ---------- entry ----------
 export default {
-  async fetch(req: Request, env: Env) {
+  // every 15 minutes: send any notifications held by quiet hours, and the 6 pm reminders
+  async scheduled(_e: ScheduledController, env: Env, ectx: ExecutionContext) {
+    const db = new Q(env.DB);
+    ectx.waitUntil(Promise.all([PUSH.dispatch(db, env), PUSH.remind(db, env)]).catch(e => console.error('scheduled push', e)));
+  },
+  async fetch(req: Request, env: Env, ectx?: ExecutionContext) {
     const url = new URL(req.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS ? env.ASSETS.fetch(req) : new Response('Not found', { status: 404 });
     if (req.method === 'POST') { const o = req.headers.get('origin'); if (o && o !== url.origin) return json({ error: 'Request blocked.' }, 403); }
     if (!env.DB || !env.PIN_PEPPER) return json({ error: 'The server is missing its database binding or PIN_PEPPER. See the README.' }, 500);
-    try { return await route(req, url, env, new Q(env.DB)); }
+    try {
+      const res = await route(req, url, env, new Q(env.DB));
+      // new notifications from this request go out as pushes in the background
+      if (ectx) ectx.waitUntil(PUSH.dispatch(new Q(env.DB), env).catch(e => console.error('push', e)));
+      return res;
+    }
     catch (e) {
       if (e instanceof HttpError) return json({ error: e.message, ...e.extra }, e.status);
       console.error(e);
@@ -381,6 +393,9 @@ async function buildState(ctx: Ctx) {
     log: activity.map((a: any) => ({ who: a.who, text: a.body, when: when(a.at) })),
     pauses: pauses.map((p: any) => ({ id: p.id, who: p.who, label: p.label, from: p.from_date, to: p.to_date })),
     ...(hh.rules.goals ? G.forViewer(await G.loadAll(db, hh.id), me) : { goals: null, glogs: [] }),
+    push: await (async () => { const key = await PUSH.publicKey(db, ctx.env); if (!key || !me) return { key };
+      const row = await db.first('select push_prefs from members where id = ?', me.id), eps = (await db.all('select endpoint from push_subs where member_id = ?', me.id)).map((r: any) => r.endpoint as string);
+      return { key, prefs: PUSH.prefsOf(row || {}), cats: admin ? [...PUSH.CATS.parent, ...PUSH.CATS.kid.filter(c => c[0] !== 'remind')] : PUSH.CATS.kid, eps }; })(),
     badges: RW.badgeList(hh.badge_cfg), measures: RW.MEASURES, bv: bv || {}, fbv: fbv || {},
     // who has reached an 'everyone' milestone is for parents only; kids just see how many are there
     fev: Object.fromEntries(Object.entries(fev || {}).map(([k, x]: [string, any]) => [k, admin ? x : { ...x, ok: undefined }])), rewards,
@@ -401,6 +416,23 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
   const ownerOrAdmin = (o: any) => { if (o.who !== me.id && !admin) fail('Only the person it belongs to, or a parent, can change this.', 403); };
   const name = (o: any) => o.snap?.name || o.cname;
   if (String(a.type || '').startsWith('goal_')) return G.goalAction(ctx, a, log);
+  // push notifications: each person turns them on for their own phone and picks what buzzes
+  if (a.type === 'push_sub') {
+    const s = a.sub || {}, ep = String(s.endpoint || ''), k = s.keys || {};
+    if (!/^https:\/\//.test(ep) || ep.length > 1000 || !k.p256dh || !k.auth) fail('That phone couldn’t be set up for notifications.');
+    await db.run(`insert into push_subs (id, household_id, member_id, endpoint, p256dh, auth, ua, created_at) values (?, ?, ?, ?, ?, ?, ?, ?)
+      on conflict(endpoint) do update set member_id = excluded.member_id, p256dh = excluded.p256dh, auth = excluded.auth, ua = excluded.ua, fails = 0`,
+      uuid(), hh.id, me.id, ep, String(k.p256dh).slice(0, 200), String(k.auth).slice(0, 100), String(a.ua || '').slice(0, 120), now());
+    return {};
+  }
+  if (a.type === 'push_unsub') { await db.run('delete from push_subs where endpoint = ? and member_id = ?', String(a.endpoint || ''), me.id); return {}; }
+  if (a.type === 'push_prefs') {
+    const cur = PUSH.prefsOf(await db.first('select push_prefs from members where id = ?', me.id) || {}), next: Record<string, boolean> = {};
+    for (const [k] of [...PUSH.CATS.kid, ...PUSH.CATS.parent]) next[k] = k in (a.prefs || {}) ? !!a.prefs[k] : cur[k];
+    await db.run('update members set push_prefs = ? where id = ?', JSON.stringify(next), me.id);
+    return {};
+  }
+  if (a.type === 'push_test') return { sent: await PUSH.test(db, ctx.env, me.id) };
   if (String(a.type || '').startsWith('rw_')) {
     const ms = (await db.all('select id, name, role, active from members where household_id = ?', hh.id)).map((m: any) => ({ ...m, active: !!m.active }));
     const r = await RDB.rewardAction(ctx, a, ms);

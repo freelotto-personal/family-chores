@@ -29,3 +29,10 @@ binding = "DB"
 database_name = "family-chores-preview"
 database_id = "00000000-0000-0000-0000-000000000001"
 migrations_dir = "migrations"
+
+# Every 15 minutes: push notifications held during quiet hours, and the 6 pm "chores left" reminder.
+[triggers]
+crons = ["*/15 * * * *"]
+
+[env.preview.triggers]
+crons = ["*/15 * * * *"]
