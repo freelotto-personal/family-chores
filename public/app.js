@@ -496,7 +496,7 @@ function render(){
  app.innerHTML=`<div class="app"><nav class="nav" aria-label="Main"><div class="brand"><span class="logo"><img src="/icons/icon-192.png" alt=""></span>Homebase</div>${navBtn('family','home','Family')}${navBtn('mine','check','My Chores')}${navBtn('schedule','cal','Schedule')}${navBtn('achievements','trophy','Achievements')}${navBtn('more','more','More',hasDot)}<div class="navfoot">${esc(household.name)}</div></nav><main id="main">${v}</main></div>`;
  renderLayer();fixSeps()}
 function renderLayer(){let h='';const s=state.sheet;document.documentElement.classList.toggle('sheet-open',!!(s||state.pin));
- if(s){const body=s.type==='chore'?sChore():s.type==='member'?sMemberEdit():s.type==='templates'?sTemplates():s.type==='install'?sInstall():s.type==='pause'?sPause():s.type==='oneoff'?sOneOff():s.type==='photo'?sPhoto():s.type==='badge'?sBadge():s.type==='badgewiz'?sBadgeWiz():s.type==='badgeideas'?sBadgeIdeas():s.type==='goal'?sGoal():s.type==='goaledit'?sGoalEdit():s.type==='goalwiz'?sGoalWiz():s.type==='fresh'?sFresh():s.type==='quick'?sQuick():rwSheet(s);h+=`<div class="scrim ${s.enter?'enter':''}" data-a="scrim"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div></div>`;s.enter=false}
+ if(s){const body=s.type==='chore'?sChore():s.type==='member'?sMemberEdit():s.type==='templates'?sTemplates():s.type==='install'?sInstall():s.type==='pause'?sPause():s.type==='oneoff'?sOneOff():s.type==='photo'?sPhoto():s.type==='badge'?sBadge():s.type==='badgewiz'?sBadgeWiz():s.type==='badgeideas'?sBadgeIdeas():s.type==='goal'?sGoal():s.type==='goaledit'?sGoalEdit():s.type==='goalwiz'?sGoalWiz():s.type==='fresh'?sFresh():s.type==='quick'?sQuick():s.type==='chorewiz'?sChoreWiz():s.type==='rwwiz'?sRewardWiz():rwSheet(s);h+=`<div class="scrim ${s.enter?'enter':''}" data-a="scrim"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div></div>`;s.enter=false}
  if(state.pin){h+=`<div class="scrim ${state.pin.enter?'enter':''}" data-a="scrim" style="z-index:70"><div class="sheet" role="dialog" aria-modal="true" aria-label="Enter PIN" style="max-width:420px">${sPin()}</div></div>`;state.pin.enter=false;state.pin.shake=false}
  if(state.toast)h+=`<div class="toast" role="status"><span>${state.toast.msg}</span>${state.toast.undo?`<button data-a="undo">Undo</button>`:''}</div>`;
  layer.innerHTML=h;fixSeps()}
@@ -612,7 +612,7 @@ const A={
  report:d=>{state.report=+d.d;render()},
  board:d=>auth(adminOnly,()=>{if(d.id==='close'){const n=state.board?bdChanges().length:0,back=state.board&&state.board.back;state.board=null;if(back)state.tab=back;render();scrollTo(0,0);if(n)toast('Changes discarded');return}
   state.board={from:'next',who:'all',draft:{},back:state.tab!=='admin'?state.tab:null};state.admin='chores';state.tab='admin';state.member=null;render();scrollTo(0,0)},'to change the schedule'),
- bdnew:()=>{A.newchore();const w=state.board&&state.board.who;if(w&&w!=='all'&&mem(w))state.editor.draft.who=w;render()},
+ bdnew:()=>{const w=state.board&&state.board.who;A.newchore(w&&w!=='all'?{who:w}:{})},
  bdwho:d=>{state.board.who=d.id;render()},
  bdfrom:d=>{state.board.from=d.id;render()},
  bdday:d=>{const c=chores.find(x=>x.id===d.id),B=state.board;const cur=B.draft[c.id]||(B.draft[c.id]={});const days=cur.d||bdDays(c.rule).slice();const i=+d.d;cur.d=days.includes(i)?days.filter(x=>x!==i):[...days,i];render()},
@@ -657,7 +657,7 @@ const A={
   if(await act('oneoff_create',{...x,who:x.who==='grabs'?null:x.who})){const who=x.who==='grabs'?null:memOr(x.who);state.sheet=null;render();toast(who?`Added to ${esc(who.name)}’s list for ${relLow(x.date)}`:'Posted under Up for grabs')}},
  newchore:()=>{const first=active().find(m=>m.role!=='admin')||active()[0];state.editor={id:null,draft:{name:'',cat:'kitchen',min:10,diff:'easy',ins:'',subs:[],rule:{k:'weekly',d:[dow(TODAY)]},who:first?.id,flex:true,policy:'keep',start:TODAY,end:''}};state.tab='admin';render();scrollTo(0,0)},
  templates:()=>{state.sheet={type:'templates',enter:true};renderLayer()},
- usetpl:d=>{const t=TEMPLATES[+d.id];state.sheet=null;A.newchore();Object.assign(state.editor.draft,{name:t.name,cat:t.cat,min:t.min,diff:t.diff,subs:[...t.subs]});render()},
+ usetpl:d=>{const t=TEMPLATES[+d.id];state.sheet={type:'chorewiz',enter:true,step:2,tpl:+d.id,catSet:true,d:cwDraft({name:t.name,cat:t.cat,min:t.min,diff:t.diff,subs:[...t.subs]})};renderLayer()},
  edit:d=>auth(adminOnly,()=>{const c=chores.find(x=>x.id===d.id);if(!c)return;state.sheet=null;state.tab='admin';state.editor={id:c.id,draft:JSON.parse(JSON.stringify({name:c.name,cat:c.cat,min:c.min,diff:c.diff,ins:c.ins,subs:c.subs,rule:c.rule,who:c.who,flex:c.flex,policy:c.policy,start:c.start,end:c.end}))};render();scrollTo(0,0)},'to edit chores'),
  closeeditor:()=>{state.editor=null;render()},
  ediff:d=>{state.editor.draft.diff=d.id;render()},

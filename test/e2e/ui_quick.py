@@ -22,7 +22,7 @@ async def main():
     print('menu:',await pg.locator('.qitem b').all_inner_texts())
     await pg.screenshot(path='shots/rw/qmenu.png')
     res={}
-    for k,check in [('chore',"!!state.editor"),('oneoff',"state.sheet&&state.sheet.type==='oneoff'"),('badge',"state.sheet&&state.sheet.type==='badgeideas'"),('pause',"state.sheet&&state.sheet.type==='pause'"),('board',"!!state.board")]:
+    for k,check in [('chore',"state.sheet&&state.sheet.type==='chorewiz'"),('oneoff',"state.sheet&&state.sheet.type==='oneoff'"),('badge',"state.sheet&&state.sheet.type==='badgeideas'"),('pause',"state.sheet&&state.sheet.type==='pause'"),('board',"!!state.board")]:
       await pg.evaluate("state.editor=null;state.board=null;state.sheet=null;state.tab='family';render();renderLayer()");await pg.wait_for_timeout(150)
       await pg.click('[data-a=quick]');await pg.wait_for_timeout(250);await pg.click(f'.qitem[data-id={k}]');await pg.wait_for_timeout(400)
       res[k]=await pg.evaluate(check)
