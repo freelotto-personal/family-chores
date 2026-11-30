@@ -19,6 +19,32 @@ const GKINDS=[{k:'read',t:'Reading',e:'📚',q:'',name:()=>'Read',unit:'min',pre
  {k:'move',t:'Exercise',e:'💪',q:'',name:()=>'Exercise',unit:'min',pre:[60,90,150],ask:''},
  {k:'other',t:'Something else',e:'✨',q:'What’s your goal?',ph:'e.g. Juggling',name:x=>x?x[0].toUpperCase()+x.slice(1):'My goal',unit:'session',pre:[1,2,3],smin:15,ask:''}];
 const GKGROUP={read:0,learn:0,music:1,sport:2,move:3,art:4,other:5};
+/* ---------- goal achievements ---------- */
+const GKLABEL={read:'reading',music:'music',sport:'sports',learn:'learning',art:'art & making',move:'exercise',other:'other goals'};
+const GKMIN=['read','music','move'],GKSES=['sport','learn','art'];
+/* Built-in milestones: every goal climbs these on its own, no setup. */
+const LADDER={min:[100,250,500,1000,2500,5000,10000],session:[10,25,50,100,250,500],page:[100,250,500,1000,2500,5000]},STREAKS=[4,8,12,26,52];
+function gMiles(g){const t=gTotal(g),b=gBest(g),L=LADDER[g.unit]||LADDER.session;
+ return{tot:L.map(n=>({n,on:t>=n})),str:STREAKS.map(n=>({n,on:b>=n})),next:L.find(n=>n>t),t,b}}
+const gMileLabel=(g,n)=>g.unit==='min'?`${n.toLocaleString()} min`:gAmt(g,n);
+const gMilesEarned=g=>{const m=gMiles(g);return m.tot.filter(x=>x.on).length+m.str.filter(x=>x.on).length};
+/* values for parent-made goal achievements (the server will count these; the preview counts them here) */
+const kidGoals=id=>(GOALS||[]).filter(g=>g.who===id&&['active','paused','ended'].includes(g.status));
+function goalBadgeValue(b,id){const k=b.stat==='every'?b.of:b.stat,G=kidGoals(id);
+ if(k==='gmin')return G.filter(g=>g.kind===b.gkind&&g.unit==='min').reduce((t,g)=>t+gTotal(g),0);
+ if(k==='gses')return G.filter(g=>g.kind===b.gkind&&g.unit==='session').reduce((t,g)=>t+gTotal(g),0);
+ if(k==='gweeks')return gWeeksHit(G).length;
+ if(k==='gstreak')return Math.max(0,...G.map(gBest));return 0}
+/* weeks in which this kid met at least one goal */
+function gWeeksHit(G){const s=new Set();for(const g of G)for(let ws=monday(g.created||TODAY);ws<=monday(TODAY);ws=add(ws,7))if(gWeek(g,ws)>=g.target)s.add(ws);return[...s]}
+/* can this kid ever earn it? only if they have (or had) that kind of goal */
+function goalBadgeFits(b,id){const k=b.stat==='every'?b.of:b.stat,G=kidGoals(id);if(!G.length)return false;
+ return k==='gmin'?G.some(g=>g.kind===b.gkind&&g.unit==='min'):k==='gses'?G.some(g=>g.kind===b.gkind&&g.unit==='session'):true}
+/* family: weeks when every kid who has a goal met one of theirs (at least two kids) */
+function famSameWeeks(){const kids=active().filter(m=>m.role!=='admin'&&kidGoals(m.id).length);if(kids.length<2)return 0;const sets=kids.map(m=>new Set(gWeeksHit(kidGoals(m.id))));
+ return [...sets[0]].filter(w=>sets.every(s=>s.has(w))).length}
+const GOAL_STATS=['gmin','gses','gweeks','gstreak','fgsame'];
+const isGoalBadge=b=>GOAL_STATS.includes(b.stat==='every'?b.of:b.stat);
 /* the group that fits the kind of goal comes first; the rest fold away under "More emoji" */
 const emojiGroups=(cur,act_,kind)=>{const i=GKGROUP[kind];if(i===undefined)return emojiGrid(cur,act_);const one=GEMOJI[i],rest=GEMOJI.filter((_,j)=>j!==i);
  const grid=l=>`<div class="bdg-grid">${l.map(e=>`<button class="${e===cur?'on':''}" data-a="${act_}" data-id="${e}" aria-label="${e}" aria-pressed="${e===cur}">${e}</button>`).join('')}</div>`;
@@ -72,7 +98,7 @@ function goalCard(g,can){const m=mem(g.who),done=gWeek(g,monday(TODAY)),pct=Math
  const left=Math.max(0,g.target-done),daysLeft=6-((new Date(TODAY+'T12:00').getDay()+6)%7);
  return `<div class="card goal ${met?'met':''}" style="--c:${m.color}"><button class="gopen" data-a="goalopen" data-id="${g.id}" aria-label="Open ${esc(g.name)}">${ring(pct,64,7,m.color,`<span class="gemo">${esc(g.emoji)}</span>`)}</button>
  <div class="gbody" data-a="goalopen" data-id="${g.id}"><b>${esc(g.name)}</b><span class="gnum"><b>${done.toLocaleString()}</b> of ${gAmt(g,g.target)} this week${g.unit==='session'&&g.smin?` <span class="small">· ${g.smin}+ min each</span>`:''}</span>
-  <span class="small">${met?'Goal met this week 🎉':left&&daysLeft?`${gAmt(g,left)} to go · ${daysLeft} day${daysLeft===1?'':'s'} left`:`${gAmt(g,left)} to go`}${st?` · <span class="gstreak">🔥 ${st} week${st===1?'':'s'} in a row</span>`:''}</span>${gStale(g)&&state.me&&isAdmin(state.me)?`<span class="small gstale">${icon('alert')}Nothing logged in 2 weeks</span>`:''}</div>
+  <span class="small">${met?'Goal met this week 🎉':left&&daysLeft?`${gAmt(g,left)} to go · ${daysLeft} day${daysLeft===1?'':'s'} left`:`${gAmt(g,left)} to go`}${st?` · <span class="gstreak">🔥 ${st} week${st===1?'':'s'} in a row</span>`:''}</span>${(()=>{const M=gMiles(g);return M.next?`<span class="small gnext">🏅 Next: ${gMileLabel(g,M.next)} · ${(M.next-M.t).toLocaleString()} to go</span>`:''})()}${gStale(g)&&state.me&&isAdmin(state.me)?`<span class="small gstale">${icon('alert')}Nothing logged in 2 weeks</span>`:''}</div>
  ${can?`<div class="gq">${u.quick.map(q=>`<button class="btn sm" data-a="goalq" data-id="${g.id}" data-n="${q}" aria-label="Add ${gAmt(g,q)} to ${esc(g.name)}">+${q}${u.short?' '+u.short:''}</button>`).join('')}</div>`:''}</div>`}
 
 /* ---------- a goal's sheet: log, note, this week, past weeks, and (for parents) settings ---------- */
@@ -84,6 +110,9 @@ function sGoal(){const s=state.sheet,g=(GOALS||[]).find(x=>x.id===s.id);if(!g)re
  return `<div class="shead"><span class="gemo lg">${esc(g.emoji)}</span><h3 style="flex:1">${esc(g.name)}<small class="small" style="display:block;font-weight:500">${esc(m.name)} · ${gAmt(g,g.target)}${gEach(g)} a week</small></h3><button class="iconbtn x" data-a="close" aria-label="Close">${icon('x')}</button></div>
  ${gPaused(g)?`<div class="banner">${icon('pause')}<span>Paused${g.until?` until ${md(g.until)}`:''}. Weeks while paused don’t count, so the streak is safe.</span></div>`:''}
  <div class="gtot"><div><b>${gLifetime(g)}</b><span>since ${gSince(g)}</span></div><div><b>${gBest(g)} wk</b><span>best streak</span></div><div><b>${wk.filter(w=>w.v>=g.target).length}</b><span>weeks hit</span></div></div>
+ ${(()=>{const M=gMiles(g),chip=(on,t,nx)=>`<span class="gmile ${on?'on':nx?'next':''}" style="--c:${m.color}">${on?'🏅':nx?'🎯':'○'} ${t}</span>`;let nx1=true,nx2=true;
+  return `<div class="sh" style="margin-top:4px"><h2>Milestones</h2><span class="meta">${gMilesEarned(g)} earned</span></div><div class="gmiles">${M.tot.map(x=>{const n=!x.on&&nx1;if(n)nx1=false;return chip(x.on,gMileLabel(g,x.n),n)}).join('')}</div>
+  <div class="gmiles" style="margin-top:6px">${M.str.map(x=>{const n=!x.on&&nx2;if(n)nx2=false;return chip(x.on,`${x.n}-week streak`,n)}).join('')}</div>`})()}
  ${ended?`<div class="banner">${icon('check')}<span>This goal ended ${md(g.ended)}. Everything ${esc(m.name)} did is kept here.</span></div>`:''}
  ${can&&!gPaused(g)&&!ended?`<div class="card glog"><div class="glogrow"><div class="field" style="max-width:130px"><label for="g-amt">How many ${u.many}</label><input id="g-amt" type="number" inputmode="numeric" min="1" data-g="amt" value="${s.amt||''}" placeholder="${u.quick[0]}"></div>
   <div class="field"><label>When</label><div class="seg"><button class="${s.day!=='y'?'on':''}" data-a="goalday" data-id="t">Today</button><button class="${s.day==='y'?'on':''}" data-a="goalday" data-id="y">Yesterday</button></div></div></div>
@@ -128,6 +157,9 @@ function sGoalWiz(){const s=state.sheet,d=s.d,m=mem(d.who),adm=state.me&&isAdmin
   <div class="card goal pend" style="margin-top:6px"><span class="gemo">${esc(d.emoji)}</span><div class="gbody"><b>${esc(d.name)}</b><span class="small">${gAmt(d,+d.target)}${gEach(d)} a week</span></div></div>
   ${goalsOf(d.who).filter(g=>g.status==='active').length>=GMAX?`<div class="banner" style="margin-top:10px">${icon('alert')}<span>You already have ${GMAX} goals. A parent might suggest swapping one.</span></div>`:''}
   ${nav(true,'Send to a parent')}`}
+/* before = gMiles(g) from just before logging; cheer for whatever is newly earned */
+function gMileCheer(g,before){const M=gMiles(g),t=M.tot.filter((x,i)=>x.on&&!before.tot[i].on).at(-1),s=M.str.filter((x,i)=>x.on&&!before.str[i].on).at(-1);if(!t&&!s)return false;
+ toast(`🏅 New milestone: ${t?gMileLabel(g,t.n):`${s.n}-week streak`} of ${esc(g.name.toLowerCase())}!`);celebrate(mem(g.who).color);return true}
 Object.assign(A,{
  goalwiz:d=>{state.sheet={type:'goalwiz',enter:true,step:1,d:{who:d.id,kind:'',emoji:'🌱',name:'',unit:'min',target:0,smin:0,ask:'',why:''}};renderLayer()},
  gwkind:d=>{const s=state.sheet,K=GKINDS.find(x=>x.k===d.id);Object.assign(s.d,{kind:K.k,emoji:K.e,unit:K.unit,target:K.pre[1],smin:K.smin||0,ask:K.ask,what:'',name:K.name('')});s.step=2;renderLayer()},
@@ -138,17 +170,17 @@ Object.assign(A,{
  gwnext:()=>{state.sheet.step++;renderLayer()},
  gwback:()=>{state.sheet.step--;renderLayer()},
  gwsend:async()=>{const d=state.sheet.d,adm=isAdmin(state.me);
-  if(await act('goal_save',{goal:{who:d.who,name:d.name,emoji:d.emoji,unit:d.unit,target:+d.target,smin:d.unit==='session'?+d.smin||0:0,ask:d.ask,why:adm?'':d.why}})){state.sheet=null;renderLayer();render();toast(adm?`Goal added. ${esc(mem(d.who).name)} gets a note.`:'Sent! A parent will take a look.')}},
+  if(await act('goal_save',{goal:{who:d.who,kind:d.kind,name:d.name,emoji:d.emoji,unit:d.unit,target:+d.target,smin:d.unit==='session'?+d.smin||0:0,ask:d.ask,why:adm?'':d.why}})){state.sheet=null;renderLayer();render();toast(adm?`Goal added. ${esc(mem(d.who).name)} gets a note.`:'Sent! A parent will take a look.')}},
  goalemo:d=>{state.sheet.d.emoji=d.id;renderLayer()},
  goalnote:d=>{const g=(GOALS||[]).find(x=>x.id===d.id);if(!g)return;if(g.status==='pending'&&isAdmin(state.me)){A.atab({id:'overview'});return}
   state.tab='family';state.member=g.who;render();scrollTo(0,0);if(g.status!=='removed')A.goalopen({id:g.id})},
  goalopen:d=>{state.sheet={type:'goal',id:d.id,enter:true,day:'t'};renderLayer()},
- goalq:async d=>{const g=GOALS.find(x=>x.id===d.id),n=+d.n;if(await act('goal_log',{gid:g.id,amt:n,date:TODAY})){const met=gWeek(g,monday(TODAY))>=g.target,was=gWeek(g,monday(TODAY))-n>=g.target;
+ goalq:async d=>{const g=GOALS.find(x=>x.id===d.id),n=+d.n,before=gMiles(g);if(await act('goal_log',{gid:g.id,amt:n,date:TODAY})){if(gMileCheer(GOALS.find(x=>x.id===g.id),before))return;const met=gWeek(g,monday(TODAY))>=g.target,was=gWeek(g,monday(TODAY))-n>=g.target;
   toast(met&&!was?`🎉 ${esc(g.name)}: goal met for the week!`:`+${gAmt(g,n)} ${esc(g.name.toLowerCase())}`);if(met&&!was)celebrate(mem(g.who).color)}},
  goalmore:()=>{state.sheet.more=true;renderLayer()},
  goalday:d=>{state.sheet.day=d.id;renderLayer()},
  goallog:async()=>{const s=state.sheet,g=GOALS.find(x=>x.id===s.id),n=Math.round(+s.amt||GUNIT[g.unit].quick[0]);if(!(n>0))return toast('Enter how many');
-  const was=gWeek(g,monday(TODAY))>=g.target;if(await act('goal_log',{gid:g.id,amt:n,note:s.note||'',date:s.day==='y'?add(TODAY,-1):TODAY})){s.amt='';s.note='';renderLayer();
+  const was=gWeek(g,monday(TODAY))>=g.target,before=gMiles(g);if(await act('goal_log',{gid:g.id,amt:n,note:s.note||'',date:s.day==='y'?add(TODAY,-1):TODAY})){s.amt='';s.note='';renderLayer();if(gMileCheer(GOALS.find(x=>x.id===g.id),before))return;
    const met=gWeek(g,monday(TODAY))>=g.target;toast(met&&!was?`🎉 Goal met for the week!`:'Logged');if(met&&!was)celebrate(mem(g.who).color)}},
  goalunlog:async d=>{if(await act('goal_unlog',{id:d.id})){renderLayer();toast('Removed')}},
  goaladd:d=>A.goalwiz(d),
@@ -169,3 +201,12 @@ document.addEventListener('input',e=>{const el=e.target,s=state.sheet;if(!s||!el
  if(s.type==='goal'&&el.dataset.g)s[el.dataset.g]=el.value;
  if(s.type==='goaledit'&&el.dataset.ge)s.d[el.dataset.ge]=el.dataset.ge==='target'?el.value.replace(/[^0-9]/g,''):el.value});
 document.addEventListener('change',e=>{const el=e.target,s=state.sheet;if(s&&s.type==='goaledit'&&el.dataset&&el.dataset.ge==='smin')s.d.smin=+el.value||0});
+
+function achGoals(id){if(!GOALS)return'';const me=state.me;if(!(me&&(me===id||isAdmin(me))))return'';const G=kidGoals(id).filter(g=>g.status!=='pending');
+ const B=goalBadgesFor(id);if(!G.length&&!B.length)return'';const m=mem(id);
+ return `<div class="sh"><h2>Goals</h2><span class="meta">Only ${me===id?'you':esc(m.name)} and parents see these</span></div>
+ ${B.length?`<div class="badges">${B.map(badgeCard).join('')}</div>`:''}
+ <div class="list" style="margin-top:${B.length?10:0}px">${G.map(g=>{const M=gMiles(g),top=[...M.tot.filter(x=>x.on).map(x=>gMileLabel(g,x.n)),...M.str.filter(x=>x.on).map(x=>`${x.n}-week streak`)];
+  return `<button class="row gach" data-a="goalopen" data-id="${g.id}" style="--c:${m.color}"><span class="cico" style="font-size:20px">${esc(g.emoji)}</span><div class="rbody"><div class="rname">${esc(g.name)}${g.status==='ended'?' <span class="tag">Past</span>':''}</div><div class="rmeta">${top.length?`🏅 ${top.slice(-3).join(' · ')}${top.length>3?` +${top.length-3} more`:''}`:'No milestones yet'}${M.next&&g.status!=='ended'?` · next ${gMileLabel(g,M.next)}`:''}</div></div>${icon('chev','chev')}</button>`}).join('')}</div>`}
+function goalBadgesFor(id){return BADGES.filter(b=>b.scope!=='family'&&isGoalBadge(b)&&goalBadgeFits(b,id)).map(b=>{const v=goalBadgeValue(b,id),r=typeof rewardFor==='function'?rewardFor(b):null;
+ return{...b,rw:r&&eligible(r,id)?r:null,v:Math.min(v,b.n),on:v>=b.n,c:memOr(id).color}})}

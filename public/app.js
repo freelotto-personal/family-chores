@@ -212,10 +212,11 @@ let BADGES=[],MEASURES={},BV={},FBV={},FEV={},GOALS=null,GLOGS=[];
 function andList(l){return l.length<3?l.join(' and '):l.slice(0,-1).join(', ')+' and '+l[l.length-1]}
 const badgeHint=b=>{if(b.stat==='every'){const x=FEV[b.k]||{},left=x.ok&&!x.d?active().filter(m=>(b.who==='all'||m.role!=='admin')&&!x.ok.includes(m.id)).map(m=>m.name):[];
   return `${b.d?esc(b.d):everyText(b)}${left.length?` · waiting on ${esc(andList(left))}`:''}`}
+ if(!b.d&&typeof isGoalBadge==='function'&&isGoalBadge(b)&&typeof phrase==='function'){const t=phrase(b);return t[0].toUpperCase()+t.slice(1)}
  return b.d?esc(b.d):b.stat==='cat'?`${CATS[b.cat]||'Other'} chores`:b.stat==='chore'?esc(b.chore):''};
 const everyText=b=>typeof measureText==='function'?measureText({...b,n:b.goal??b.n}):'';
-const badgesFor=id=>BADGES.filter(b=>b.scope!=='family').map(b=>{const v=(BV[id]||{})[b.k]||0,r=rewardFor(b);return{...b,rw:r&&eligible(r,id)?r:null,v:Math.min(v,b.n),on:v>=b.n,c:memOr(id).color}});
-const famBadges=()=>BADGES.filter(b=>b.scope==='family').map(b=>{if(b.stat==='every'){const x=FEV[b.k]||{r:0,t:0};return{...b,goal:b.n,v:x.r,n:Math.max(1,x.t),on:!!x.d,there:true,c:'var(--sun)'}}
+const badgesFor=id=>BADGES.filter(b=>b.scope!=='family'&&!(typeof isGoalBadge==='function'&&isGoalBadge(b))).map(b=>{const v=(BV[id]||{})[b.k]||0,r=rewardFor(b);return{...b,rw:r&&eligible(r,id)?r:null,v:Math.min(v,b.n),on:v>=b.n,c:memOr(id).color}});
+const famBadges=()=>BADGES.filter(b=>b.scope==='family').filter(b=>!(typeof isGoalBadge==='function'&&isGoalBadge(b))||GOALS).map(b=>{if(b.stat==='fgsame'){const v=famSameWeeks();return{...b,v:Math.min(v,b.n),on:v>=b.n,c:'var(--sun)'}}if(b.stat==='every'){const x=FEV[b.k]||{r:0,t:0};return{...b,goal:b.n,v:x.r,n:Math.max(1,x.t),on:!!x.d,there:true,c:'var(--sun)'}}
  const v=FBV[b.k]||0;return{...b,v:Math.min(v,b.n),on:v>=b.n,c:'var(--sun)'}});
 const badgeCard=b=>`<div class="badge ${b.on?'on':''}" style="--c:${b.c}"><span class="medal"><span class="bemo">${esc(b.emoji||'🏅')}</span></span><b>${esc(b.name)}</b>${b.rw?`<span class="tag rw">${rwEmoji(b.rw)} ${rwPrize(b.rw)}</span>`:''}${b.on?`<small>Earned${badgeHint(b)?` · ${badgeHint(b)}`:''}</small>`:`${bar(b.v/b.n)}<small>${b.v.toLocaleString()} of ${b.n.toLocaleString()}${b.there?' there':''}${badgeHint(b)?` · ${badgeHint(b)}`:''}</small>`}</div>`;
 function vAch(){const act=active();const id=mem(state.achFor)?state.achFor:state.me||act[0]?.id;if(!id)return head('Achievements','');
@@ -229,7 +230,7 @@ function vAch(){const act=active();const id=mem(state.achFor)?state.achFor:state
  html+=`<div class="sh"><h2>Personal</h2></div><div class="chips">${act.map(x=>`<button class="chip ${x.id===id?'on':''}" data-a="ach" data-id="${x.id}">${av(x)}${esc(x.name)}</button>`).join('')}</div>`;
  html+=`<div class="tiles" style="margin:12px 0 16px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"><div class="tile sun"><b>${hs.streak} wk</b><span>Current streak</span></div><div class="tile"><b>${hs.best} wk</b><span>Longest streak</span></div><div class="tile"><b>${hs.perfect}</b><span>Perfect weeks</span></div><div class="tile"><b>${hs.total}</b><span>Chores done</span></div><div class="tile"><b>${hs.ontime}%</b><span>On time</span></div><div class="tile"><b>${hs.hours} h</b><span>Time contributed</span></div></div>`;
  html+=rwAchPerson(id);
- const pb=badgesFor(id);return html+(pb.length?`<div class="sh"><h2>Badges</h2>${edit}</div><div class="badges">${pb.map(badgeCard).join('')}</div>`:adm?`<div class="empty"><b>No badges yet</b><button class="btn" data-a="atab" data-id="achievements">Add achievements</button></div>`:'')}
+ const pb=badgesFor(id),gl=typeof achGoals==='function'?achGoals(id):'';return html+(pb.length?`<div class="sh"><h2>Badges</h2>${edit}</div><div class="badges">${pb.map(badgeCard).join('')}</div>`:adm?`<div class="empty"><b>No badges yet</b><button class="btn" data-a="atab" data-id="achievements">Add achievements</button></div>`:'')+gl}
 
 function vMore(){const me=state.me&&mem(state.me);const item=(a,ic,t,s)=>`<button class="mi" ${a}><span class="ic">${icon(ic)}</span><span>${t}<small>${s}</small></span>${icon('chev','chev')}</button>`;
  const th=document.documentElement.dataset.theme;

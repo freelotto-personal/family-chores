@@ -12,14 +12,18 @@ const PH={total:{p:'finishes {n} chores',u:'chores',e:'🧹'},ontime:{p:'finishe
  chore:{p:'does “{chore}” {n} times',one:'does “{chore}” once',o:'does one chore … times',u:'times',e:'🎯'},hours:{p:'helps for {n} hours',one:'helps for an hour',u:'hours',e:'⏰'},
  early:{p:'finishes {n} chores a day early',u:'chores',e:'🌅',more:1},team:{p:'makes {n} trades or bonus chores',u:'trades or bonus chores',e:'🤝',more:1},
  ftotal:{p:'finishes {n} chores together',u:'chores',e:'🏆'},fhours:{p:'helps for {n} hours together',u:'hours',e:'⏰'},fperfect:{p:'has {n} perfect family weeks',one:'has a perfect family week',u:'perfect weeks',e:'🌟'},
- fbest:{p:'has a {n}-week family streak',u:'weeks in a row',e:'🔥'}};
-const PERSON_STATS=['best','perfect','ontime','months','cat','chore','total','hours','early','team'],FAM_STATS=['ftotal','fhours','fperfect','fbest'];
+ fbest:{p:'has a {n}-week family streak',u:'weeks in a row',e:'🔥'},
+ gmin:{p:'logs {n} minutes of {gkind}',o:'logs … minutes of a kind of goal',u:'minutes',e:'📚',goal:1},gses:{p:'logs {n} {gkind} sessions',o:'logs … sessions of a kind of goal',u:'sessions',e:'🏀',goal:1},
+ gweeks:{p:'hits a goal {n} weeks',one:'hits a goal for a week',u:'weeks',e:'🎯',goal:1},gstreak:{p:'has a {n}-week goal streak',u:'weeks in a row',e:'🔥',goal:1},
+ fgsame:{p:'has every kid hit a goal in the same week {n} times',one:'has every kid hit a goal in the same week',u:'weeks',e:'🤝',goal:1}};
+const PERSON_STATS=['best','perfect','ontime','months','cat','chore','total','hours','early','team','gmin','gses','gweeks','gstreak'],FAM_STATS=['ftotal','fhours','fperfect','fbest','fgsame'];
+const goalsOn=()=>typeof GOALS!=='undefined'&&!!GOALS;
 const innerStat=b=>b.stat==='every'?b.of:b.stat;
 const phrase=b=>{const k=innerStat(b),ph=PH[k];if(!ph)return'';const n=Number(b.n||0);
- return (n===1&&ph.one?ph.one:ph.p).replace('{n}',n.toLocaleString()).replace('{area}',(CATS[b.cat]||'Other').toLowerCase()).replace('{chore}',esc(b.chore||'…'))};
+ return (n===1&&ph.one?ph.one:ph.p).replace('{n}',n.toLocaleString()).replace('{area}',(CATS[b.cat]||'Other').toLowerCase()).replace('{chore}',esc(b.chore||'…')).replace('{gkind}',(typeof GKLABEL!=='undefined'&&GKLABEL[b.gkind])||'…')};
 const measureText=b=>`${BWHO[whoOf(b)].t} ${phrase(b)}`;
 const badgeRewards=k=>rw&&rw.list?rw.list.filter(r=>r.status!=='archived'&&r.trig&&r.trig.badge===k):[];
-const sameBadge=(a,b)=>whoOf(a)===whoOf(b)&&innerStat(a)===innerStat(b)&&+a.n===+b.n&&(a.cat||'')===(b.cat||'')&&String(a.chore||'').toLowerCase()===String(b.chore||'').toLowerCase();
+const sameBadge=(a,b)=>whoOf(a)===whoOf(b)&&innerStat(a)===innerStat(b)&&+a.n===+b.n&&(a.cat||'')===(b.cat||'')&&String(a.chore||'').toLowerCase()===String(b.chore||'').toLowerCase()&&(a.gkind||'')===(b.gkind||'');
 
 /* ---------- ready-made ideas, built from this family's own chores ---------- */
 function badgeIdeas(){const act_=chores.filter(c=>c.status==='active'),has=cat=>act_.some(c=>c.cat===cat);
@@ -39,13 +43,20 @@ function badgeIdeas(){const act_=chores.filter(c=>c.status==='active'),has=cat=>
   has('laundry')&&{g:'each',name:'Laundry legend',emoji:'🧺',scope:'person',stat:'cat',cat:'laundry',n:25},
   has('outdoors')&&{g:'each',name:'Yard hero',emoji:'🌱',scope:'person',stat:'cat',cat:'outdoors',n:20},
   {g:'each',name:'Unstoppable',emoji:'🚀',scope:'person',stat:'best',n:26,why:'Half a year of perfect weeks.'},
+ ...(goalsOn()?[
+  {g:'goal',name:'Bookworm',emoji:'📚',scope:'person',stat:'gmin',gkind:'read',n:1000,why:'For kids with a reading goal.'},
+  {g:'goal',name:'Music maker',emoji:'🎵',scope:'person',stat:'gmin',gkind:'music',n:1000},
+  {g:'goal',name:'Practice makes progress',emoji:'🏀',scope:'person',stat:'gses',gkind:'sport',n:50},
+  {g:'goal',name:'Curious mind',emoji:'🔭',scope:'person',stat:'gses',gkind:'learn',n:25},
+  {g:'goal',name:'Goal getter',emoji:'🎯',scope:'person',stat:'gweeks',n:10},
+  {g:'goal',name:'All in, same week',emoji:'🤝',scope:'family',stat:'fgsame',n:1,why:'Every kid hits their own goal in the same week. Different goals, one celebration.'}]:[]),
  ].filter(Boolean);
  return L.filter(i=>!BADGES.some(b=>sameBadge(b,i)))}
-const BADGE_IDEA_KEY=i=>[i.stat,i.of||'',i.who||'',i.cat||'',i.chore||'',i.n].join('~');
+const BADGE_IDEA_KEY=i=>[i.stat,i.of||'',i.who||'',i.cat||'',i.chore||'',i.gkind||'',i.n].join('~');
 
 /* ---------- Admin › Achievements list ---------- */
 function vBadgeAdmin(){const per=BADGES.filter(b=>b.scope!=='family'),fam=BADGES.filter(b=>b.scope==='family');
- const row=(b,i,l)=>{const used=badgeRewards(b.k),x=b.stat==='every'&&FEV[b.k];return `<div class="row bdg-row" data-a="bdgedit" data-id="${b.k}" tabindex="0" role="button" style="--c:var(--sun)"><span class="bdg-emo">${esc(b.emoji)}</span><div class="rbody"><div class="rname">${esc(b.name)}</div><div class="rmeta">${measureText(b)}${x?` · ${x.d?'earned':`${x.r} of ${x.t} there`}`:''}${used.length?` <span class="tag rw">${rwEmoji(used[0])} Reward: ${esc(used[0].name)}</span>`:''}</div></div>
+ const row=(b,i,l)=>{const used=badgeRewards(b.k),x=b.stat==='every'&&FEV[b.k];return `<div class="row bdg-row" data-a="bdgedit" data-id="${b.k}" tabindex="0" role="button" style="--c:var(--sun)"><span class="bdg-emo">${esc(b.emoji)}</span><div class="rbody"><div class="rname">${esc(b.name)}${typeof isGoalBadge==='function'&&isGoalBadge(b)?' <span class="tag">Goals</span>':''}</div><div class="rmeta">${measureText(b)}${x?` · ${x.d?'earned':`${x.r} of ${x.t} there`}`:''}${used.length?` <span class="tag rw">${rwEmoji(used[0])} Reward: ${esc(used[0].name)}</span>`:''}</div></div>
   <div class="bdg-mv"><button class="iconbtn" data-a="bdgmove" data-id="${b.k}" data-dir="up" ${i===0?'disabled':''} aria-label="Move ${esc(b.name)} up">${icon('chev')}</button><button class="iconbtn dn" data-a="bdgmove" data-id="${b.k}" data-dir="down" ${i===l.length-1?'disabled':''} aria-label="Move ${esc(b.name)} down">${icon('chev')}</button></div></div>`};
  return `<p class="small" style="margin:0 0 12px">These show on everyone’s Achievements page. Tap one to change it. Progress is counted from past chores, so a new one can be earned right away.</p>
  <button class="btn pri" data-a="bdgadd">${icon('plus')}Add an achievement</button>
@@ -58,12 +69,12 @@ function sBadgeIdeas(){const I=badgeIdeas(),grp=(g,t,sub)=>{const l=I.filter(i=>
  return `<div class="shead"><h3 style="flex:1">Add an achievement</h3><button class="iconbtn x" data-a="close" aria-label="Close">${icon('x')}</button></div>
  <button class="btn pri" style="width:100%" data-a="bdgown">${icon('plus')}Make your own</button>
  <p class="small" style="margin:12px 0 0">Or tap an idea to add it. You can change the name, emoji or number afterwards.</p>
- ${grp('kid','Every kid together','Earned when the last kid gets there')}${grp('fam','The whole family','Counted together')}${grp('each','Each person','Everyone earns their own')}
+ ${grp('goal','For goals','Only shown to kids with that kind of goal')}${grp('kid','Every kid together','Earned when the last kid gets there')}${grp('fam','The whole family','Counted together')}${grp('each','Each person','Everyone earns their own')}
  ${I.length?'':'<div class="empty"><b>You’ve added all the ideas</b>Make your own above.</div>'}`}
 
 /* ---------- the sentence editor ---------- */
 function sBadge(){const s=state.sheet,d=s.d,isNew=!BADGES.some(b=>b.k===d.k),used=d.k?badgeRewards(d.k):[],who=whoOf(d),k=innerStat(d),ph=PH[k]||{};
- const stats=who==='fam'?FAM_STATS:PERSON_STATS;
+ const stats=(who==='fam'?FAM_STATS:PERSON_STATS).filter(x=>!PH[x].goal||goalsOn());
  const counted=who==='each'?[]:active().filter(m=>who==='all'||m.role!=='admin'),key=x=>String(x||'').replace(/^Redo:\s*/i,'').trim().toLowerCase();
  const without=(who==='kids'||who==='all')&&k==='chore'&&d.chore?counted.filter(m=>!chores.some(c=>c.status==='active'&&c.who===m.id&&key(c.name)===key(d.chore))).map(m=>m.name):[];
  const names=[...new Set([...chores,...vols].map(c=>c.name.replace(/^Redo:\s*/i,'')))].sort((a,b)=>a.localeCompare(b));
@@ -73,8 +84,8 @@ function sBadge(){const s=state.sheet,d=s.d,isNew=!BADGES.some(b=>b.k===d.k),use
   <p class="bdg-sentence" aria-live="polite">${measureText(d)}.</p></div>
  <div class="field"><label>Who earns it</label><div class="bdg-who">${Object.entries(BWHO).map(([w,x])=>`<button class="chip ${w===who?'on':''}" data-a="bdgwho" data-id="${w}" ${used.length&&w!=='each'?'disabled':''}>${x.t}</button>`).join('')}</div>
   <span class="small">${who==='each'?'Everyone earns their own badge.':who==='fam'?'Counted for the whole family together.':`Earned the day the last ${who==='kids'?'kid':'person'} gets there, then it stays earned. Kids see how many are there, not who’s left.`}</span></div>
- <div class="field"><label for="bf-stat">For what</label><select id="bf-stat" data-bf="what">${stats.filter(x=>!PH[x].more).map(opt).join('')}${stats.some(x=>PH[x].more)?`<optgroup label="More">${stats.filter(x=>PH[x].more).map(opt).join('')}</optgroup>`:''}</select></div>
- <div class="frow">${k==='cat'?`<div class="field"><label for="bf-cat">Which area</label><select id="bf-cat" data-bf="cat">${Object.entries(CATS).map(([c,l])=>`<option value="${c}" ${c===d.cat?'selected':''}>${l}</option>`).join('')}</select></div>`:''}
+ <div class="field"><label for="bf-stat">For what</label><select id="bf-stat" data-bf="what"><optgroup label="Chores">${stats.filter(x=>!PH[x].more&&!PH[x].goal).map(opt).join('')}</optgroup>${stats.some(x=>PH[x].goal)?`<optgroup label="Goals">${stats.filter(x=>PH[x].goal).map(opt).join('')}</optgroup>`:''}${stats.some(x=>PH[x].more)?`<optgroup label="More">${stats.filter(x=>PH[x].more).map(opt).join('')}</optgroup>`:''}</select></div>
+ <div class="frow">${k==='gmin'||k==='gses'?`<div class="field"><label for="bf-gk">Which kind of goal</label><select id="bf-gk" data-bf="gkind">${(k==='gmin'?GKMIN:GKSES).map(x=>`<option value="${x}" ${x===d.gkind?'selected':''}>${GKLABEL[x][0].toUpperCase()+GKLABEL[x].slice(1)}</option>`).join('')}</select></div>`:''}${k==='cat'?`<div class="field"><label for="bf-cat">Which area</label><select id="bf-cat" data-bf="cat">${Object.entries(CATS).map(([c,l])=>`<option value="${c}" ${c===d.cat?'selected':''}>${l}</option>`).join('')}</select></div>`:''}
   ${k==='chore'?`<div class="field"><label for="bf-chore">Which chore</label><select id="bf-chore" data-bf="chore"><option value="">Pick a chore</option>${names.map(n=>`<option ${n===d.chore?'selected':''}>${esc(n)}</option>`).join('')}</select></div>`:''}
   <div class="field" style="max-width:150px"><label for="bf-n">How many ${esc(ph.u||'')}</label><input id="bf-n" data-bf="n" type="number" inputmode="numeric" min="1" max="100000" value="${d.n||''}"></div></div>
  ${without.length?`<div class="banner">${icon('alert')}<span>${esc(andList(without))} ${without.length===1?'doesn’t':'don’t'} have this chore right now, so they can’t get there until they do. Homebase never hands chores out on its own.</span></div>`:''}
@@ -87,10 +98,11 @@ function sBadge(){const s=state.sheet,d=s.d,isNew=!BADGES.some(b=>b.k===d.k),use
 function autoName(d){const k=innerStat(d),n=Number(d.n||0),N=n.toLocaleString(),who=whoOf(d),pre=who==='kids'?'Every kid: ':who==='all'?'Everyone: ':'';
  const core=k==='best'?`${N}-week streak`:k==='fbest'?`${N}-week family streak`:k==='chore'?`${d.chore||'Chore'} ×${N}`:k==='cat'?`${N} ${(CATS[d.cat]||'').toLowerCase()} chores`
   :k==='hours'||k==='fhours'?`${N} hours of help`:k==='perfect'||k==='fperfect'?(n===1?'Perfect week':`${N} perfect weeks`):k==='months'?(n===1?'Perfect month':`${N} perfect months`)
+  :k==='gmin'?`${N} min of ${GKLABEL[d.gkind]||'goals'}`:k==='gses'?`${N} ${GKLABEL[d.gkind]||''} sessions`:k==='gweeks'?`Goal hit ${N} weeks`:k==='gstreak'?`${N}-week goal streak`:k==='fgsame'?'All in, same week'
   :k==='ontime'?`${N} on time`:k==='early'?`${N} early`:k==='team'?`${N} trades & bonuses`:`${N} chores${who==='fam'?' together':''}`;
  return (pre+core).slice(0,40)}
 /* Turn the editor's draft into what the server stores. */
-function badgeOut(d){const w=BWHO[whoOf(d)],k=innerStat(d),o={k:d.k||'',name:(d.name||'').trim()||autoName(d),emoji:d.emoji||PH[k]?.e||'🏅',d:d.d||'',n:d.n,cat:d.cat,chore:d.chore};
+function badgeOut(d){const w=BWHO[whoOf(d)],k=innerStat(d),o={k:d.k||'',name:(d.name||'').trim()||autoName(d),emoji:d.emoji||PH[k]?.e||'🏅',d:d.d||'',n:d.n,cat:d.cat,chore:d.chore,gkind:d.gkind};
  return w.every?{...o,stat:'every',of:k,who:w.every}:{...o,stat:k}}
 function setWho(d,w){const x=BWHO[w],k=innerStat(d);d.scope=x.scope;
  // remember the personal measure while visiting "The family", so switching back doesn't lose it
@@ -117,5 +129,5 @@ const bdgPreview=()=>{const s=state.sheet,p=document.querySelector('.bdg-top');i
 document.addEventListener('input',e=>{const el=e.target,s=state.sheet;if(!s||s.type!=='badge'||!el.dataset||!el.dataset.bf||el.tagName==='SELECT')return;const k=el.dataset.bf;
  s.d[k]=k==='n'?el.value.replace(/[^0-9]/g,''):el.value;bdgPreview()});
 document.addEventListener('change',e=>{const el=e.target,s=state.sheet;if(!s||s.type!=='badge'||!el.dataset||!el.dataset.bf||el.tagName!=='SELECT')return;const k=el.dataset.bf,d=s.d;
- if(k==='what'){if(d.stat==='every')d.of=el.value;else d.stat=el.value;const dflt={best:4,perfect:4,months:1,ontime:50,total:50,cat:25,chore:25,hours:10,early:10,team:5,ftotal:500,fhours:50,fperfect:4,fbest:4};d.n=dflt[el.value]||d.n}
+ if(k==='what'){if(d.stat==='every')d.of=el.value;else d.stat=el.value;if(el.value==='gmin'&&!GKMIN.includes(d.gkind))d.gkind='read';if(el.value==='gses'&&!GKSES.includes(d.gkind))d.gkind='sport';const dflt={gmin:1000,gses:50,gweeks:10,gstreak:8,fgsame:1,best:4,perfect:4,months:1,ontime:50,total:50,cat:25,chore:25,hours:10,early:10,team:5,ftotal:500,fhours:50,fperfect:4,fbest:4};d.n=dflt[el.value]||d.n}
  else d[k]=el.value;renderLayer()});
