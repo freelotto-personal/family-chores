@@ -219,27 +219,34 @@ const badgesFor=id=>BADGES.filter(b=>b.scope!=='family'&&!(typeof isGoalBadge===
 const famBadges=()=>BADGES.filter(b=>b.scope==='family').filter(b=>!(typeof isGoalBadge==='function'&&isGoalBadge(b))||GOALS).map(b=>{if(b.stat==='fgsame'){const v=famSameWeeks();return{...b,v:Math.min(v,b.n),on:v>=b.n,c:'var(--sun)'}}if(b.stat==='every'){const x=FEV[b.k]||{r:0,t:0};return{...b,goal:b.n,v:x.r,n:Math.max(1,x.t),on:!!x.d,there:true,c:'var(--sun)'}}
  const v=FBV[b.k]||0;return{...b,v:Math.min(v,b.n),on:v>=b.n,c:'var(--sun)'}});
 const badgeCard=b=>`<div class="badge ${b.on?'on':''}" style="--c:${b.c}"><span class="medal"><span class="bemo">${esc(b.emoji||'🏅')}</span></span><b>${esc(b.name)}</b>${b.rw?`<span class="tag rw">${rwEmoji(b.rw)} ${rwPrize(b.rw)}</span>`:''}${b.on?`<small>Earned${badgeHint(b)?` · ${badgeHint(b)}`:''}</small>`:`${bar(b.v/b.n)}<small>${b.v.toLocaleString()} of ${b.n.toLocaleString()}${b.there?' there':''}${badgeHint(b)?` · ${badgeHint(b)}`:''}</small>`}</div>`;
-function vAch(){const act=active();const id=mem(state.achFor)?state.achFor:state.me||act[0]?.id;if(!id)return head('Achievements','');
+function vAch(){const act=active(),me_=state.me&&mem(state.me),firstKid=act.find(x=>x.role!=='admin');
+ const id=mem(state.achFor)?state.achFor:me_&&me_.role!=='admin'?state.me:(firstKid||act[0])?.id;if(!id)return head('Achievements','');
  const hs=stats[id]||ZERO;const tot=act.reduce((s,x)=>s+(stats[x.id]||ZERO).total,0),hrs=act.reduce((s,x)=>s+(stats[x.id]||ZERO).hours,0);
  const gl=typeof achGoals==='function'?achGoals(id):'',who=mem(id),mine=state.me===id;
  // rewards live on the Rewards page; here just a link to it (no duplicate section)
  const rp=typeof rwOn==='function'&&rwOn()&&state.me&&(mine||isAdmin(state.me))?`<button class="card rwlink" data-a="rwpage" data-id="${id}"><span class="rw-ic sm">🎁</span><span><b>${mine?'Your':`${esc(who.name)}’s`} rewards</b><small>Balance, what’s earned and what’s next</small></span>${icon('chev','chev')}</button>`:'';
- const jumps=[['ach-family','🏠','Family'],['ach-chores','🧹','Chores'],gl?['ach-goals','🌱','Goals']:null].filter(Boolean);
- let html=head('Achievements','Celebrating progress, never ranking people.');
- html+=`<nav class="achnav" aria-label="Jump to">${jumps.map(([k,e,t])=>`<button class="chip" data-a="achjump" data-id="${k}">${e} ${t}</button>`).join('')}</nav>`;
- html+=`<section id="ach-family" class="achsec"><h2 class="achh">🏠 Family<span>Everyone together</span></h2>`;
- html+=`<div class="card fhero"><span class="flame">${icon('flame')}</span><div><h2>${fam.streak}-week family streak</h2><div class="sub statlines">Longest: ${plural(fam.best,'week')}<br>${plural(fam.perfect,'perfect family week')}<br>${plural(tot,'chore').replace(/^\d+/,tot.toLocaleString())} and ${plural(hrs,'hour')} together</div>
+ // A kid looking at their own page sees themselves first; parents and a locked screen see the family first.
+ const kid=!!state.me&&!isAdmin(state.me)&&id===state.me;
+ let F='',P='',C='';
+ F+=`<section id="ach-family" class="achsec"><h2 class="achh">🏠 Family<span>Everyone together</span></h2>`;
+ F+=`<div class="card fhero"><span class="flame">${icon('flame')}</span><div><h2>${fam.streak}-week family streak</h2><div class="sub statlines">Longest: ${plural(fam.best,'week')}<br>${plural(fam.perfect,'perfect family week')}<br>${plural(tot,'chore').replace(/^\d+/,tot.toLocaleString())} and ${plural(hrs,'hour')} together</div>
  <div class="wkstat">${act.map(x=>{const s=weekOf(x.id).status;return `<span>${av(x)}${esc(x.name)}: ${s==='track'?'on track':s==='missed'?'not this week':'no chores'}</span>`}).join('')}</div></div></div>`;
- html+=`<div class="rw-famsec">${rwAchFamily()}</div>`;
+ F+=`<div class="rw-famsec">${rwAchFamily()}</div>`;
  const adm=state.me&&isAdmin(state.me),edit=adm?`<button class="link" data-a="atab" data-id="achievements">Edit${icon('chev')}</button>`:'';
- const fb=famBadges();if(fb.length)html+=`<div class="sh"><h3 class="achsub">Family milestones</h3>${edit}</div><div class="badges">${fb.map(badgeCard).join('')}</div>`;
- html+=`</section>`;
- html+=`<div class="achwho"><span class="small">Showing</span><div class="chips">${act.map(x=>`<button class="chip ${x.id===id?'on':''}" data-a="ach" data-id="${x.id}">${av(x)}${esc(x.name)}</button>`).join('')}</div></div>`;
- html+=`<section id="ach-chores" class="achsec"><h2 class="achh">🧹 Chores<span>${mine?'Your':`${esc(who.name)}’s`} chore streaks and badges</span></h2>`;
- html+=`<div class="tiles" style="margin:4px 0 16px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"><div class="tile sun"><b>${hs.streak} wk</b><span>Current streak</span></div><div class="tile"><b>${hs.best} wk</b><span>Longest streak</span></div><div class="tile"><b>${hs.perfect}</b><span>Perfect weeks</span></div><div class="tile"><b>${hs.total}</b><span>Chores done</span></div><div class="tile"><b>${hs.ontime}%</b><span>On time</span></div><div class="tile"><b>${hs.hours} h</b><span>Time contributed</span></div></div>`;
- const pb=badgesFor(id);html+=(pb.length?`<div class="sh"><h3 class="achsub">Chore badges</h3>${edit}</div><div class="badges">${pb.map(badgeCard).join('')}</div>`:adm?`<div class="empty"><b>No badges yet</b><button class="btn" data-a="atab" data-id="achievements">Add achievements</button></div>`:'')+`</section>`;
- if(rp)html+=rp;
- if(gl)html+=`<section id="ach-goals" class="achsec">${gl}</section>`;
+ const fb=famBadges();if(fb.length)F+=`<div class="sh"><h3 class="achsub">Family milestones</h3>${edit}</div><div class="badges">${fb.map(badgeCard).join('')}</div>`;
+ F+=`</section>`;
+ P+=`<div class="achwho"><span class="small">Showing</span><div class="chips">${act.map(x=>`<button class="chip ${x.id===id?'on':''}" data-a="ach" data-id="${x.id}">${av(x)}${esc(x.name)}</button>`).join('')}</div></div>`;
+ C+=`<section id="ach-chores" class="achsec"><h2 class="achh">🧹 ${mine?'Your chores':`${esc(who.name)}’s chores`}<span>Streaks and chore badges</span></h2>`;
+ C+=`<div class="tiles" style="margin:4px 0 16px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"><div class="tile sun"><b>${hs.streak} wk</b><span>Current streak</span></div><div class="tile"><b>${hs.best} wk</b><span>Longest streak</span></div><div class="tile"><b>${hs.perfect}</b><span>Perfect weeks</span></div><div class="tile"><b>${hs.total}</b><span>Chores done</span></div><div class="tile"><b>${hs.ontime}%</b><span>On time</span></div><div class="tile"><b>${hs.hours} h</b><span>Time contributed</span></div></div>`;
+ const pb=badgesFor(id);C+=(pb.length?`<div class="sh"><h3 class="achsub">Chore badges</h3>${edit}</div><div class="badges">${pb.map(badgeCard).join('')}</div>`:adm?`<div class="empty"><b>No badges yet</b><button class="btn" data-a="atab" data-id="achievements">Add achievements</button></div>`:'')+`</section>`;
+ if(rp)C+=rp;
+ const G=gl?`<section id="ach-goals" class="achsec">${gl}</section>`:'';
+ const order=kid?[['ach-chores','🧹','Chores',C],['ach-goals','🌱','Goals',G],['ach-family','🏠','Family',F]]:[['ach-family','🏠','Family',F+P],['ach-chores','🧹','Chores',C],['ach-goals','🌱','Goals',G]];
+ let html=head('Achievements',kid?'Your progress, and the family’s.':'Celebrating progress, never ranking people.');
+ html+=`<nav class="achnav" aria-label="Jump to">${order.filter(x=>x[3]).map(([k,e,t])=>`<button class="chip" data-a="achjump" data-id="${k}">${e} ${t}</button>`).join('')}</nav>`;
+ html+=order.map(x=>x[3]).join('');
+ // a kid can still peek at a sibling's chore badges (never their goals)
+ if(kid&&act.length>1)html+=`<div class="achwho" style="margin-top:28px"><span class="small">See someone else’s chore badges</span><div class="chips">${act.filter(x=>x.id!==id).map(x=>`<button class="chip" data-a="ach" data-id="${x.id}">${av(x)}${esc(x.name)}</button>`).join('')}</div></div>`;
  return html}
 
 function vMore(){const me=state.me&&mem(state.me);const item=(a,ic,t,s)=>`<button class="mi" ${a}><span class="ic">${icon(ic)}</span><span>${t}<small>${s}</small></span>${icon('chev','chev')}</button>`;
