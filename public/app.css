@@ -641,3 +641,7 @@ html.sheet-open,html.sheet-open body{overflow:hidden}
 .qe{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--surface2);font-size:20px}
 .qkids{cursor:default}.qkids .chips{flex-wrap:wrap}
 .achedit{display:flex;gap:14px;align-items:center}
+/* "Homebase was updated" bar (only when someone is mid-task during an update) */
+.updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));z-index:80;display:flex;gap:12px;align-items:center;padding:10px 10px 10px 16px;border-radius:14px;background:var(--ink);color:var(--bg);box-shadow:0 8px 24px rgb(0 0 0/.25);font-weight:600;white-space:nowrap}
+.updbar button{border:0;border-radius:10px;padding:8px 14px;font:inherit;font-weight:700;background:var(--bg);color:var(--ink);cursor:pointer}
+@media(min-width:760px){.updbar{bottom:24px}}

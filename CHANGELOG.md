@@ -32,6 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Open apps refresh themselves after an update (when they come back on screen, or within a minute while open), never mid-task; a small "Homebase was updated · Refresh" bar appears if someone is busy. The current screen is kept. Deploys stamp /version.json.
 - New chore and New reward are now short steps (chore: what → who → how often → how big; reward: what → who → what earns it → how often / approval, with a preview). "More options" opens the full form; editing keeps the full form. Reward triggers say "in a row" vs "in total".
 - Fix: the X on reward sheets now closes them (it only closed by tapping outside). Pause chores has an Everyone choice, and keeps your dates and reason when you change whose chores.
 - Parents get a + in the header (any page) to add a chore, one-time chore, achievement, goal for a kid, reward or pause, or open the schedule board. Schedule has Edit schedule / New chore; Achievements has Add next to Edit.

@@ -48,6 +48,8 @@ jobs:
       - name: Check the copy
         run: |
           npx wrangler d1 execute family-chores-preview --remote --env preview --command "select (select count(*) from members) as members, (select count(*) from chores where status='active') as chores, (select count(*) from occurrences) as todos, (select count(*) from rewards) as rewards, (select reward_cfg from households) as reward_cfg"
+      - name: Stamp the version (open apps notice it and refresh themselves)
+        run: echo "{\"v\":\"${GITHUB_SHA}\"}" > public/version.json
       - name: Deploy the preview
         uses: cloudflare/wrangler-action@v3
         with:
