@@ -50,7 +50,7 @@ function applyState(s){household=s.household;TODAY=s.household.today;WS=monday(T
  chores=s.chores.filter(c=>c.kind==='recurring');vols=s.chores.filter(c=>c.kind==='oneoff').map(c=>({...c,date:c.rule.date,by:c.who,flex:true}));
  occs=Object.fromEntries(s.occs.map(o=>[o.id,o]));trades=s.trades;notes=s.notes;log=s.log;
  pauses=s.pauses.map(p=>({...p,scope:p.who?`${mem(p.who)?.name||'Someone'}’s chores`:'Whole family'}));
- rw=s.rewards||null;if(s.badges)BADGES=s.badges;if(s.measures)MEASURES=s.measures;BV=s.bv||{};FBV=s.fbv||{};FEV=s.fev||{};GOALS=s.goals||null;GLOGS=s.glogs||[];if(typeof STORE!=='undefined'){STORE=(s.store&&s.store.items)||[];CASHQ=(s.store&&s.store.cash)||[]}if(typeof PUSH!=='undefined'){PUSH=s.push||null;if(PUSH&&PUSH.key&&pushSub===undefined)pushRefresh();setTimeout(pushBadge,0)}state.me=s.me?s.me.id:null;state.boot='ready';if(state.member&&!mem(state.member))state.member=null;touch()}
+ rw=s.rewards||null;if(s.badges)BADGES=s.badges;if(s.measures)MEASURES=s.measures;BV=s.bv||{};FBV=s.fbv||{};FEV=s.fev||{};GOALS=s.goals||null;GLOGS=s.glogs||[];if(typeof STORE!=='undefined'){STORE=(s.store&&s.store.items)||[];CASHQ=(s.store&&s.store.cash)||[]}if(typeof PUSH!=='undefined'){PUSH=s.push||null;if(PUSH&&PUSH.key&&pushSub===undefined)pushRefresh();setTimeout(pushBadge,0)}state.me=s.me?s.me.id:null;if(state.boot!=='ready'){let back=false;try{back=!!sessionStorage.getItem('hb-where')}catch{}const me0=s.me&&members.find(m=>m.id===s.me.id);if(!back&&me0&&me0.role!=='admin'&&state.tab==='family')state.tab='mine'}state.boot='ready';if(state.member&&!mem(state.member))state.member=null;touch()}
 const chore=id=>chores.find(c=>c.id===id)||vols.find(v=>v.id===id)||{name:'Chore',cat:'misc',min:0,subs:[],flex:true};
 const oc=o=>({...chore(o.cid),...(o.snap||{})});
 const mem=id=>members.find(m=>m.id===id);
@@ -155,11 +155,11 @@ function vFamily(){
  const onTrack=act.filter(m=>['track','none'].includes(weekOf(m.id).status)).length;
  const admin=state.me&&isAdmin(state.me);
  let html=head(longDay(TODAY),T.length?`${left?`${plural(left,'chore')} left today`:'Everything for today is done'}${od.length?` · ${od.length} running late`:''}`:esc(household.name));
+ html+=needsYou();
  if(!chores.length&&!vols.length){html+=`<div class="card onboard"><h2>Welcome to ${esc(household.name)}</h2><ol><li>Add each family member with a color and a PIN.</li><li>Add your chores and choose who does each one.</li><li>Install the app on each phone and the family iPad.</li></ol>${admin?`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" data-a="atab" data-id="members">${icon('users')}Add family members</button><button class="btn" data-a="atab" data-id="chores">${icon('plus')}Add chores</button><button class="btn" data-a="imp">${icon('copy')}Import a spreadsheet</button></div>`:`<button class="btn pri" data-a="admin">${icon('unlock')}Unlock as a parent to start</button>`}</div>`}
  else html+=`<div class="card hero"><div class="herotop">${ring(T.length?td/T.length:1,132,14,'var(--ink)',`<div class="big">${T.length?pct(td,T.length):100}%</div><div class="sm">today</div>`)}</div>
  <div><p class="herotext"><b>${td} of ${T.length}</b> of today’s chores are done. ${onTrack===act.length?'Everyone is on track for a perfect week.':`<b>${onTrack} of ${act.length}</b> are still on track for a perfect week.`}</p>
  <div class="tiles"><div class="tile"><b>${W.length?pct(wd,W.length):0}%</b><span>This week</span></div><div class="tile"><b>${left}</b><span>Left today</span></div><div class="tile ${od.length?'warn':''}"><b>${od.length}</b><span>Overdue</span></div><div class="tile sun"><b>${fam.streak} wk${fam.streak===1?'':'s'}</b><span>Family streak</span></div></div></div></div>`;
- html+=needsYou();
  html+=rwFamilyHome();
  html+=`<div class="sh"><h2>Everyone</h2><span class="meta">Tap a person to see their chores</span></div><div class="mgrid">`;
  act.forEach(m=>{const t=todayOf(m.id),w=weekOf(m.id),o=overdueOf(m.id),hs=stats[m.id]||ZERO;
@@ -625,7 +625,7 @@ const A={
  doreassign:async d=>{if(await act('reassign_occ',{id:state.sheet.id,who:d.id})){state.sheet.mode='detail';renderLayer();toast(`Given to ${esc(memOr(d.id).name)}`)}},
  resetsub:()=>act('reset_subs',{id:state.sheet.id}),
  claim:d=>{const v=vols.find(x=>x.id===d.id);auth(anyone,async m=>{if(await act('claim',{id:v.id}))toast(`${esc(v.name)} is yours, ${esc(m.name)}. Thanks for helping out!`)},`to claim <b>${esc(v.name)}</b>`)},
- unlock:()=>auth(anyone,m=>toast(`Hi ${esc(m.name)}! You’re unlocked.`),'to make changes'),
+ unlock:()=>auth(anyone,m=>{if(m.role!=='admin'&&state.tab==='family'){state.tab='mine';state.member=null;render();scrollTo(0,0)}toast(`Hi ${esc(m.name)}! You’re unlocked.`)},'to make changes'),
  lock:async()=>{const n=state.me&&mem(state.me)?.name;await api('lock',{}).catch(()=>{});state.me=null;state.sheet=null;clearTimeout(idleT);if(state.tab==='admin')state.tab='family';render();toast(n?`Locked. See you later, ${esc(n)}.`:'Locked')},
  switch:async()=>{await api('lock',{}).catch(()=>{});state.me=null;render();A.unlock()},
  key:d=>pinKey(d.k),

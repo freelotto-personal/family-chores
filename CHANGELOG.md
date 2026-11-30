@@ -32,6 +32,8 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Kids land on My Chores: when they unlock from the Family screen, and when they open the app already signed in on their own phone. Unlocking mid-action keeps them where they were; shared screens still rest on Family.
+- Parents stay on Family, with the "Something needs you" bar moved to the top.
 - Store is products only (no gift cards): saving for something real is the point.
 - Rewards setting "How kids can use their money": Cash or store (kids can Ask to cash out; parents tap Paid once handed over) or Store only.
 - Rewards store ("Saving for"): parents paste a product link (photo, name and price filled in when the store shares them) ; kids can ask for something too. A savings bar shows how close they are; when the balance covers it they redeem it (the price comes off their balance), and parents get Buy it ↗ → Mark ordered → Delivered, or Refund. Kids never see the outbound link. Product photos load through the app.
