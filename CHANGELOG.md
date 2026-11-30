@@ -32,6 +32,8 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Sheets keep their scroll position when they update (e.g. "Tap again to remove it" stays in view).
+- Buttons show a spinner while their action is saving (small buttons and switches pulse).
 - One-time and bonus chores can be edited or removed: tap one in Admin › Chores or Up for grabs, or use Edit on its to-do. "Open for claiming" moved into that sheet.
 - The back-to-top arrow only shows while scrolling up, then fades, so it no longer covers switches.
 - Open apps refresh themselves after an update (when they come back on screen, or within a minute while open), never mid-task; a small "Homebase was updated · Refresh" bar appears if someone is busy. The current screen is kept. Deploys stamp /version.json.

@@ -76,9 +76,16 @@ async function api(path,body,opt={}){let r,d;
  if(d.join){state.boot='join';household={name:d.household,rules:{}};render();return null}
  if(!r.ok){if(d.code==='locked'){state.me=null}const e=new Error(d.error||'Something went wrong.');e.data=d;throw e}
  if(d.household)applyState(d);return d}
-async function act(type,payload={}){if(state.busy)return null;state.busy=true;
- try{const d=await api('action',{type,...payload});state.busy=false;render();return d||{}}
- catch(e){state.busy=false;render();toast(esc(e.message));return null}}
+let tapped=null,tappedAt=0,workingOn=null;
+// the screen can redraw between the tap and the save (a field committing), so find the button again by what it does
+const markWorking=()=>{const k=workingOn;if(!k)return;const sel=`[data-a="${k.a}"]`+(k.id?`[data-id="${CSS.escape(k.id)}"]`:'');
+ const b=(k.el&&k.el.isConnected&&k.el)||layer.querySelector(sel)||app.querySelector(sel);if(!b)return;b.classList.add('working');if(b.offsetWidth<72||b.classList.contains('sw'))b.classList.add('pulse')};
+const working=on=>{document.documentElement.classList.toggle('acting',on);
+ if(!on){workingOn=null;document.querySelectorAll('.working').forEach(x=>x.classList.remove('working','pulse'));return}
+ workingOn=tapped&&Date.now()-tappedAt<1500?{el:tapped,a:tapped.dataset.a,id:tapped.dataset.id}:null;markWorking()};
+async function act(type,payload={}){if(state.busy)return null;state.busy=true;working(true);
+ try{const d=await api('action',{type,...payload});state.busy=false;working(false);render();return d||{}}
+ catch(e){state.busy=false;working(false);render();toast(esc(e.message));return null}}
 // Idle refresh asks the server whether anything changed (version, day, who's unlocked) before loading data.
 const refresh=(quiet)=>api(quiet?`state?v=${household.version??''}&d=${TODAY}&m=${state.me||''}`:'state',null,{poll:!!quiet,quiet}).then(d=>{if(d&&!d.unchanged)render()}).catch(()=>{});
 
@@ -497,11 +504,11 @@ function render(){
  const hasDot=state.me&&myNotes().some(n=>n.unread);
  app.innerHTML=`<div class="app"><nav class="nav" aria-label="Main"><div class="brand"><span class="logo"><img src="/icons/icon-192.png" alt=""></span>Homebase</div>${navBtn('family','home','Family')}${navBtn('mine','check','My Chores')}${navBtn('schedule','cal','Schedule')}${navBtn('achievements','trophy','Achievements')}${navBtn('more','more','More',hasDot)}<div class="navfoot">${esc(household.name)}</div></nav><main id="main">${v}</main></div>`;
  renderLayer();fixSeps()}
-function renderLayer(){let h='';const s=state.sheet;document.documentElement.classList.toggle('sheet-open',!!(s||state.pin));
- if(s){const body=s.type==='chore'?sChore():s.type==='member'?sMemberEdit():s.type==='templates'?sTemplates():s.type==='install'?sInstall():s.type==='pause'?sPause():s.type==='oneoff'?sOneOff():s.type==='photo'?sPhoto():s.type==='badge'?sBadge():s.type==='badgewiz'?sBadgeWiz():s.type==='badgeideas'?sBadgeIdeas():s.type==='goal'?sGoal():s.type==='goaledit'?sGoalEdit():s.type==='goalwiz'?sGoalWiz():s.type==='fresh'?sFresh():s.type==='quick'?sQuick():s.type==='chorewiz'?sChoreWiz():s.type==='rwwiz'?sRewardWiz():rwSheet(s);h+=`<div class="scrim ${s.enter?'enter':''}" data-a="scrim"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div></div>`;s.enter=false}
+function renderLayer(){let h='';const s=state.sheet;const was=layer.querySelector('.sheet'),keepY=was&&s&&!s.enter&&was.dataset.t===s.type?was.scrollTop:null;document.documentElement.classList.toggle('sheet-open',!!(s||state.pin));
+ if(s){const body=s.type==='chore'?sChore():s.type==='member'?sMemberEdit():s.type==='templates'?sTemplates():s.type==='install'?sInstall():s.type==='pause'?sPause():s.type==='oneoff'?sOneOff():s.type==='photo'?sPhoto():s.type==='badge'?sBadge():s.type==='badgewiz'?sBadgeWiz():s.type==='badgeideas'?sBadgeIdeas():s.type==='goal'?sGoal():s.type==='goaledit'?sGoalEdit():s.type==='goalwiz'?sGoalWiz():s.type==='fresh'?sFresh():s.type==='quick'?sQuick():s.type==='chorewiz'?sChoreWiz():s.type==='rwwiz'?sRewardWiz():rwSheet(s);h+=`<div class="scrim ${s.enter?'enter':''}" data-a="scrim"><div class="sheet" data-t="${s.type}" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div></div>`;s.enter=false}
  if(state.pin){h+=`<div class="scrim ${state.pin.enter?'enter':''}" data-a="scrim" style="z-index:70"><div class="sheet" role="dialog" aria-modal="true" aria-label="Enter PIN" style="max-width:420px">${sPin()}</div></div>`;state.pin.enter=false;state.pin.shake=false}
  if(state.toast)h+=`<div class="toast" role="status"><span>${state.toast.msg}</span>${state.toast.undo?`<button data-a="undo">Undo</button>`:''}</div>`;
- layer.innerHTML=h;fixSeps()}
+ layer.innerHTML=h;if(keepY){const n=layer.querySelector('.sheet');if(n)n.scrollTop=keepY}if(state.busy)markWorking();fixSeps()}
 let toastT;function toast(msg,undo){state.toast={msg,undo};clearTimeout(toastT);toastT=setTimeout(()=>{state.toast=null;renderLayer()},undo?6000:3500);renderLayer()}
 function celebrate(color){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const b=document.createElement('div');b.className='burst';b.style.setProperty('--c',color);const cols=[color,'#F5C33B','#62D394','#FF9466','#9DC1F2'];
  b.innerHTML=`<div class="ok">${icon('tick')}</div>`+[...Array(18)].map((_,i)=>{const a=i/18*Math.PI*2,r=110+(i%3)*40;return `<i style="background:${cols[i%5]};--x:${Math.cos(a)*r}px;--y:${Math.sin(a)*r}px"></i>`}).join('');document.body.appendChild(b);setTimeout(()=>b.remove(),1000)}
@@ -690,7 +697,7 @@ const A={
  scolor:d=>{state.setupForm.color=d.id;render()},splen:d=>{state.setupForm.pinLength=+d.id;state.setupForm.pin='';state.setupForm.pin2='';render()},
 };
 
-document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a;if(A[a]){if(a!=='scrim')e.stopPropagation();if(t.tagName==='BUTTON'&&t.closest('form'))e.preventDefault();A[a](t.dataset,e)}});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a;tapped=t;tappedAt=Date.now();if(A[a]){if(a!=='scrim')e.stopPropagation();if(t.tagName==='BUTTON'&&t.closest('form'))e.preventDefault();A[a](t.dataset,e)}});
 document.addEventListener('submit',async e=>{e.preventDefault();const form=e.target.dataset.form;
  if(form==='setup'){const f=state.setupForm;if(f.pin!==f.pin2){f.err='The two PINs don’t match.';return render()}
   try{f.err='';const d=await api('setup',{token:f.token,household:f.household,passphrase:f.passphrase,name:f.name,color:f.color,pinLength:f.pinLength,pin:f.pin,personal:f.personal,tz:Intl.DateTimeFormat().resolvedOptions().timeZone||'America/Chicago'});if(d){state.setupForm=null;state.tab='admin';state.admin='members';render();toast('Your household is ready. Add your family next.')}}
