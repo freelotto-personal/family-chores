@@ -678,6 +678,37 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
       } else await log(`posted ${b(n)} as up for grabs`);
       return {};
     }
+    case 'oneoff_save': {
+      needAdmin();
+      const c0 = choreRow(await db.first(`select * from chores where id = ? and household_id = ? and kind = 'oneoff'`, a.id, hh.id)) || fail('Chore not found.', 404);
+      const n = String(a.name || '').trim(); if (!n) fail('Give the chore a name.');
+      if (!L.isDate(a.date) || (a.date < today && a.date !== c0.rule.date)) fail('Pick today or a later date.');
+      const who = a.who ? (await member(a.who)).id : null;
+      const required = !!who && !!a.required;
+      const c = { name: n.slice(0, 80), cat: CATS.includes(a.cat) ? a.cat : 'misc', min: Math.min(600, Math.max(1, Number(a.min) || 10)),
+        diff: ['easy', 'medium', 'hard'].includes(a.diff) ? a.diff : 'medium', ins: String(a.ins || '').slice(0, 1000), subs: c0.subs || [] };
+      await db.run(`update chores set name = ?, cat = ?, min = ?, diff = ?, ins = ?, rule = ?, who = ?, start_date = ?, gen_from = ?, claimable = ?, required = ? where id = ?`,
+        c.name, c.cat, c.min, c.diff, c.ins, { k: 'once', date: a.date }, who, a.date, a.date, !who && a.claimable !== false, required, c0.id);
+      // its to-do follows along, unless someone already started or finished it
+      if (who && who === c0.who && await db.first(`select 1 from occurrences where chore_id = ? and ${UNTOUCHED}`, c0.id))
+        await db.run(`update occurrences set orig = ?, due = ?, vol = ?, snap = ?, version = version + 1 where chore_id = ? and ${UNTOUCHED}`, a.date, a.date, !required, snapOf(c), c0.id);
+      else {
+        await db.run(`delete from occurrences where chore_id = ? and ${UNTOUCHED}`, c0.id);
+        if (who && !(await db.first('select 1 from occurrences where chore_id = ?', c0.id)))
+          await db.run(`insert into occurrences (id, household_id, chore_id, orig, due, who, orig_who, vol, snap, hist) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            uuid(), hh.id, c0.id, a.date, a.date, who, who, !required, snapOf(c), [`Added by ${me.name}`]);
+      }
+      if (who && who !== c0.who) await note(who, 'info', `${b(me.name)} added ${required ? 'a chore' : 'a bonus chore'} for you: ${b(n)}, ${L.dayLabel(a.date)}.`, null, 'mine');
+      await log(`edited ${b(n)}`);
+      return {};
+    }
+    case 'oneoff_remove': {
+      needAdmin();
+      const c = (await db.first(`select * from chores where id = ? and household_id = ? and kind = 'oneoff'`, a.id, hh.id)) || fail('Chore not found.', 404);
+      await db.batch([db.stmt(`update chores set status = 'archived', claimable = 0 where id = ?`, c.id), db.stmt(`delete from occurrences where chore_id = ? and ${UNTOUCHED}`, c.id)]);
+      await log(`removed ${b(c.name)}`);
+      return {};
+    }
     case 'claimable_toggle': {
       needAdmin();
       await db.run(`update chores set claimable = 1 - claimable where id = ? and household_id = ? and kind = 'oneoff' and who is null`, a.id, hh.id);
