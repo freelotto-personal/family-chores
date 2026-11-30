@@ -612,3 +612,8 @@ section.achsec:first-of-type .achh{border-top:0;padding-top:0}
 .achnav .chip{padding:6px 11px;font-size:14px}
 .achnav .chip{box-shadow:0 2px 8px rgb(0 0 0/.08)}
 .rwlink{display:flex;gap:12px;align-items:center;width:100%;margin-top:18px;padding:14px;text-align:left;font:inherit;color:var(--ink);cursor:pointer}.rwlink>span:nth-child(2){flex:1;display:flex;flex-direction:column}.rwlink small{color:var(--muted)}
+/* sheet header buttons; swipe-to-close; page locked under a sheet */
+.shead .ed{margin-left:auto}.shead .ed+.x{margin-left:0}
+.grab{padding:8px 60px;margin:-8px auto 4px;width:40px;box-sizing:content-box;background-clip:content-box;touch-action:none;cursor:grab}
+.scrim{touch-action:none;overscroll-behavior:contain}.sheet{touch-action:pan-y;overscroll-behavior:contain;will-change:transform}
+html.sheet-open,html.sheet-open body{overflow:hidden}

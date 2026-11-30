@@ -107,7 +107,7 @@ function sGoal(){const s=state.sheet,g=(GOALS||[]).find(x=>x.id===s.id);if(!g)re
  const wk=[...Array(n)].map((_,i)=>add(last,-7*(n-1-i))).map(ws=>({ws,v:gWeek(g,ws),p:gPausedIn(g,ws)}));
 
  const logsAll=GLOGS.filter(l=>l.gid===g.id).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.at||0)-(a.at||0)),logs=logsAll.slice(0,s.more?60:8);
- return `<div class="shead"><span class="gemo lg">${esc(g.emoji)}</span><h3 style="flex:1">${esc(g.name)}<small class="small" style="display:block;font-weight:500">${esc(m.name)} · ${gAmt(g,g.target)}${gEach(g)} a week</small></h3><button class="iconbtn x" data-a="close" aria-label="Close">${icon('x')}</button></div>
+ return `<div class="shead"><span class="gemo lg">${esc(g.emoji)}</span><h3 style="flex:1">${esc(g.name)}<small class="small" style="display:block;font-weight:500">${esc(m.name)} · ${gAmt(g,g.target)}${gEach(g)} a week</small></h3>${adm&&g.status!=='ended'?`<button class="iconbtn ed" data-a="goaledit" data-id="${g.id}" aria-label="Edit this goal">${icon('edit')}</button>`:''}<button class="iconbtn x" data-a="close" aria-label="Close">${icon('x')}</button></div>
  ${gPaused(g)?`<div class="banner">${icon('pause')}<span>Paused${g.until?` until ${md(g.until)}`:''}. Weeks while paused don’t count, so the streak is safe.</span></div>`:''}
  <div class="gtot"><div><b>${gLifetime(g)}</b><span>since ${gSince(g)}</span></div><div><b>${gBest(g)} wk</b><span>best streak</span></div><div><b>${wk.filter(w=>w.v>=g.target).length}</b><span>weeks hit</span></div></div>
  ${(()=>{const M=gMiles(g),chip=(on,t,nx)=>`<span class="gmile ${on?'on':nx?'next':''}" style="--c:${m.color}">${on?'🏅':nx?'🎯':'○'} ${t}</span>`;let nx1=true,nx2=true;

@@ -417,7 +417,7 @@ function draftLoad(){const e=state.editor,d=e.draft,r=weeklyLoad(e.id);if(d.who&
 /* ---------- sheets ---------- */
 function sChore(){const o=occs[state.sheet.id];if(!o)return'<p>This chore is gone. It may have been changed.</p>';const c=oc(o),m=memOr(o.who),mode=state.sheet.mode||'detail';const done=o.status==='done';
  const n=o.subs.length,dn=o.subs.filter(Boolean).length;const me=state.me&&mem(state.me);const admin=me&&me.role==='admin';const stepNames=c.subs||[];
- let h=`<div class="shead" style="--c:${m.color}"><span class="cico">${icon(c.cat)}</span><div><h3>${esc(c.name)}</h3><div class="smeta">${esc(m.name)} · ${rel(o.due)} · ${c.min} min · ${DIFF[c.diff]||''}</div></div><button class="iconbtn x" data-a="close" aria-label="Close">${icon('x')}</button></div>`;
+ let h=`<div class="shead" style="--c:${m.color}"><span class="cico">${icon(c.cat)}</span><div><h3>${esc(c.name)}</h3><div class="smeta">${esc(m.name)} · ${rel(o.due)} · ${c.min} min · ${DIFF[c.diff]||''}</div></div>${state.me&&isAdmin(state.me)&&chores.some(x=>x.id===o.cid)?`<button class="iconbtn ed" data-a="edit" data-id="${o.cid}" aria-label="Edit this chore">${icon('edit')}</button>`:''}<button class="iconbtn x" data-a="close" aria-label="Close">${icon('x')}</button></div>`;
  if(mode==='detail'&&o.returned&&o.status==='open')h+=`<div class="redo">${icon('redo')}<div><b>${o.returnedBy&&mem(o.returnedBy)?`${esc(mem(o.returnedBy).name)} sent this back to redo`:'Sent back to redo'}</b><span>“${esc(o.returned)}”</span><small>${o.vol?'This is an extra chore, so it never hurts a streak.':'Redo it by Sunday and it still counts as on time.'}</small></div></div>`;
  if(mode==='detail')h+=rwChoreDetail(o);
  if(mode==='move'){const why=moveBlock(o);const end=state.rules.crossWeek?add(TODAY,13):add(monday(o.orig),6);const days=[];for(let d=TODAY;d<=end;d=add(d,1))days.push(d);
@@ -492,7 +492,7 @@ function render(){
  const hasDot=state.me&&myNotes().some(n=>n.unread);
  app.innerHTML=`<div class="app"><nav class="nav" aria-label="Main"><div class="brand"><span class="logo"><img src="/icons/icon-192.png" alt=""></span>Homebase</div>${navBtn('family','home','Family')}${navBtn('mine','check','My Chores')}${navBtn('schedule','cal','Schedule')}${navBtn('achievements','trophy','Achievements')}${navBtn('more','more','More',hasDot)}<div class="navfoot">${esc(household.name)}</div></nav><main id="main">${v}</main></div>`;
  renderLayer();fixSeps()}
-function renderLayer(){let h='';const s=state.sheet;
+function renderLayer(){let h='';const s=state.sheet;document.documentElement.classList.toggle('sheet-open',!!(s||state.pin));
  if(s){const body=s.type==='chore'?sChore():s.type==='member'?sMemberEdit():s.type==='templates'?sTemplates():s.type==='install'?sInstall():s.type==='pause'?sPause():s.type==='oneoff'?sOneOff():s.type==='photo'?sPhoto():s.type==='badge'?sBadge():s.type==='badgeideas'?sBadgeIdeas():s.type==='goal'?sGoal():s.type==='goaledit'?sGoalEdit():s.type==='goalwiz'?sGoalWiz():rwSheet(s);h+=`<div class="scrim ${s.enter?'enter':''}" data-a="scrim"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div></div>`;s.enter=false}
  if(state.pin){h+=`<div class="scrim ${state.pin.enter?'enter':''}" data-a="scrim" style="z-index:70"><div class="sheet" role="dialog" aria-modal="true" aria-label="Enter PIN" style="max-width:420px">${sPin()}</div></div>`;state.pin.enter=false;state.pin.shake=false}
  if(state.toast)h+=`<div class="toast" role="status"><span>${state.toast.msg}</span>${state.toast.undo?`<button data-a="undo">Undo</button>`:''}</div>`;
@@ -524,6 +524,18 @@ async function finish(o,res){const m=memOr(o.who);if(!res)return;state.sheet=nul
 /* Back to top: a small button bottom-right once you've scrolled down a long page. */
 (()=>{const btn=document.createElement('button');btn.className='totop';btn.type='button';btn.setAttribute('aria-label','Back to top');btn.textContent='↑';btn.onclick=()=>scrollTo({top:0,behavior:'smooth'});
  const place=()=>{if(!btn.isConnected&&document.body)document.body.appendChild(btn);btn.classList.toggle('show',scrollY>700)};addEventListener('scroll',place,{passive:true});addEventListener('DOMContentLoaded',place)})();
+/* Sheets close with a swipe down (from the grab bar or header, or anywhere once the sheet is scrolled to the top), like iOS.
+   The sheet follows the finger; a short or slow drag springs back. The PIN pad is left alone. */
+(()=>{let s=null;
+ document.addEventListener('touchstart',e=>{const sh=e.target.closest&&e.target.closest('#layer .sheet');if(!sh||e.touches.length!==1||sh.getAttribute('aria-label')==='Enter PIN')return;
+  const top=!!e.target.closest('.grab,.shead');if(!top&&sh.scrollTop>0)return;if(e.target.closest('input,textarea,select'))return;
+  s={sh,top,y:e.touches[0].clientY,t:Date.now(),dy:0,drag:false}},{passive:true});
+ document.addEventListener('touchmove',e=>{if(!s)return;const dy=e.touches[0].clientY-s.y;
+  if(!s.drag){if(dy<6){if(dy<-6)s=null;return}if(!s.top&&s.sh.scrollTop>0){s=null;return}s.drag=true;s.sh.style.transition='none'}
+  s.dy=Math.max(0,dy);s.sh.style.transform=`translateY(${s.dy}px)`;e.preventDefault()},{passive:false});
+ const end=()=>{if(!s)return;const{sh,dy,t,drag}=s;s=null;if(!drag)return;const v=dy/Math.max(1,Date.now()-t);sh.style.transition='transform .2s ease';
+  if(dy>110||(dy>40&&v>0.5)){sh.style.transform='translateY(110%)';setTimeout(()=>{state.sheet=null;renderLayer()},190)}else sh.style.transform=''};
+ document.addEventListener('touchend',end);document.addEventListener('touchcancel',end)})();
 const A={
  achjump:d=>{const el=document.getElementById(d.id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},
  tab:d=>{state.tab=d.t;state.member=null;state.editor=null;state.sheet=null;render();scrollTo(0,0)},

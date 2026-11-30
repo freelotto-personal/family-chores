@@ -32,6 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Sheets close with a swipe down (grab bar, header, or anywhere once scrolled to the top); the page underneath no longer scrolls. Parents get an Edit button on a chore's and a goal's sheet.
 - **Goals** (Admin › Settings › Goals for kids; on for this family, off for new ones): kids' self-improvement — reading, practice, learning — tracked toward a weekly target in minutes, sessions (with an optional minimum length) or pages. Never late or missed, never part of chore streaks, workload, trades or rewards-per-minute.
   - Kids suggest goals in four steps (kind → which one + emoji → how much → why); parents say yes, change it first, or "not now". Parents can add goals too, log for younger kids, pause for the off-season (paused weeks never break a streak) and end a goal (its history is kept under Past goals).
   - Goal cards: weekly ring, quick +15/+30 min or +1 session, own streak, next milestone. Goal sheet: lifetime totals, built-in milestones (100 → 10,000 minutes; 10 → 500 sessions; 4 → 52-week streaks), week circles by month, recent entries with notes.
