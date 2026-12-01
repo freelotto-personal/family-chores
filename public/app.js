@@ -120,7 +120,7 @@ function row(o,opt={}){const c=oc(o),m=memOr(o.who),done=o.status==='done',isLat
  if(done){const cs=cheersOf('chore',o.id).filter(c=>c.by!==state.me);if(cs.length)tags.push(`<span class="tag cheer">${cs.map(c=>`${c.e} ${esc(memOr(c.by).name)}`).join(' · ')}</span>`)}
  const meta=metaLine([opt.who?`${av(m)}${esc(m.name)}`:'',opt.date?rel(o.due):'',`${c.min} min`,n&&!done?`${d} of ${n} steps`:'',done&&o.at?`Completed ${doneWhen(o)}`:'']);
  return `<div tabindex="0" role="button" class="row ${done?'is-done':''} ${isLate?'is-late':''} ${['excused','superseded','canceled'].includes(o.status)?'is-muted':''} ${opt.next?'next':''}" data-a="open" data-id="${o.id}" style="--c:${m.color}">
- <button class="check" data-a="check" data-id="${o.id}" aria-label="${done?'Open':'Complete'} ${esc(c.name)}" ${!state.online&&!done?'disabled':''}>${done?icon('tick'):''}</button>
+ ${state.ckSure===o.id&&!done?`<button class="check sure" data-a="check" data-id="${o.id}" aria-label="Confirm: mark ${esc(m.name)}’s ${esc(c.name)} done">${icon('tick')}Mark ${esc(m.name)}’s done?</button>`:`<button class="check" data-a="check" data-id="${o.id}" aria-label="${done?'Open':'Complete'} ${esc(c.name)}" ${!state.online&&!done?'disabled':''}>${done?icon('tick'):''}</button>`}
  <span class="cico">${icon(c.cat)}</span><div class="rbody"><div class="rname">${esc(c.name)}</div><div class="rmeta">${meta}${tags.join('')}</div>${n&&!done&&d?`<div class="mini"><i style="width:${d/n*100}%"></i></div>`:''}</div>${done&&canCheer('chore',o.who)?(()=>{const on=cheersOf('chore',o.id).some(c=>c.by===state.me);return `<button class="cheer1 ${on?'on':''}" data-a="cheer" data-k="chore" data-t="${o.id}" data-e="❤️" aria-label="${on?'Take back your cheer':'Cheer'} ${esc(c.name)}" aria-pressed="${on}">${on?'❤️':'♡'}</button>`})():icon('chev','chev')}</div>`}
 
 /* ---------- derived ---------- */
@@ -640,6 +640,9 @@ const A={
  close:()=>{state.sheet=null;renderLayer()},
  scrim:(d,e)=>{const t=e.target;if(t.classList.contains('scrim')||t.closest('button[data-a=scrim]')){if(state.pin)state.pin=null;else state.sheet=null;renderLayer()}},
  check:d=>{const o=occs[d.id];if(!o)return;if(o.status!=='open'||(o.subs.length&&o.subs.some(v=>!v)))return A.open(d);
+  // a parent checking off someone else's chore taps twice (a stray tap while scrolling shouldn't count for a kid); their own is one tap
+  if(state.me&&isAdmin(state.me)&&o.who!==state.me&&state.ckSure!==o.id){state.ckSure=o.id;render();clearTimeout(A._ckT);A._ckT=setTimeout(()=>{if(state.ckSure===o.id){state.ckSure=null;render()}},4000);return}
+  state.ckSure=null;
   auth(ownerOr(o.who),async()=>finish(o,await act('complete',{id:o.id})),`to check off <b>${esc(oc(o).name)}</b>`,m=>`That’s ${m.name}’s PIN. This is ${memOr(o.who).name}’s chore.`)},
  complete:()=>{const o=occs[state.sheet.id];auth(ownerOr(o.who),async()=>finish(o,await act('complete',{id:o.id})),`to finish <b>${esc(oc(o).name)}</b>`)},
  sub:d=>{const o=occs[state.sheet.id];auth(ownerOr(o.who),async()=>{const r=await act('sub',{id:o.id,i:+d.i});if(r&&r.result&&r.result.completed)finish(o,r)},'to check off steps')},

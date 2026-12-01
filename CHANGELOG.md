@@ -32,6 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Parents checking off someone else's chore from a list tap twice: the circle becomes "Mark Vivi's done?" (resets after a few seconds). Your own chores stay one tap. Undo is still on the Done message.
 - A person's page (parents): "+ Add a chore for Vivi" under Today, with Just this once or It repeats. Replaces the old "One-time chore" link.
 - Rows that scroll sideways (name filters, chips, the person switcher) keep their place when you tap one, and the one you picked stays in view, instead of jumping back to the start.
 - Schedule board: "+ Add a chore for Vivi" under each person (people with no chores show too). It opens New chore with that person picked; unsaved board changes stay put.
