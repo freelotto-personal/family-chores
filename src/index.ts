@@ -556,7 +556,8 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
       const i = Number(a.i); if (!(i >= 0 && i < o.subs.length)) fail('Unknown step.');
       const subs = [...o.subs]; subs[i] = subs[i] ? 0 : 1;
       if (!(await db.run('update occurrences set subs = ?, version = version + 1 where id = ? and version = ?', subs, o.id, o.version))) fail('Someone else just changed this chore. Refresh and try again.', 409);
-      if (subs.every((x: number) => x)) return complete({ ...o, subs, version: o.version + 1 });
+      // the last step finishes the chore for its owner; a parent ticking steps on someone else's chore finishes it with "Mark done" instead
+      if (subs.every((x: number) => x)) return me.id !== o.who && admin ? { allSteps: true } : complete({ ...o, subs, version: o.version + 1 });
       return {};
     }
     case 'move': {

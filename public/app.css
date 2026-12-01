@@ -731,3 +731,4 @@ html.acting,html.acting *{cursor:progress}
 .check.sure{width:auto;height:34px;padding:0 12px 0 8px;border-radius:999px;background:var(--c);color:#fff;display:flex;gap:5px;font:inherit;font-weight:700;font-size:13px;white-space:nowrap;animation:pop .18s ease-out}
 .check.sure svg{width:16px;height:16px}
 @keyframes pop{from{transform:scale(.85)}to{transform:scale(1)}}
+.btn.pri.big.ready{animation:pop .25s ease-out;box-shadow:0 0 0 4px color-mix(in srgb,var(--c,var(--ink)) 25%,transparent)}
