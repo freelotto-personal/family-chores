@@ -40,6 +40,20 @@ jobs:
           sed -i "s/^database_id = \"00000000-0000-0000-0000-000000000002\"/database_id = \"$id\"/" wrangler.toml
           npx wrangler d1 execute family-chores-demo --remote --env demo --file demo.sql
           npx wrangler d1 execute family-chores-demo --remote --env demo --command "select (select count(*) from members) as members, (select count(*) from occurrences where status='done') as done, (select count(*) from reward_awards) as awards"
+      - name: Use the family's photos from the live app (read only)
+        run: |
+          live=$(npx wrangler d1 list --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>{const d=JSON.parse(s.slice(s.search(/^[\[{]/m))).find(x=>x.name==="family-chores");process.stdout.write(d?d.uuid:"")})')
+          [ -n "$live" ] || { echo "Live database not found; the demo keeps initials"; exit 0; }
+          sed -i "0,/^database_id = .*/s//database_id = \"$live\"/" wrangler.toml
+          npx wrangler d1 execute family-chores --remote --json --command "select name, photo from members where photo is not null and active = 1" > photos.json
+          node -e '
+            const fs=require("fs"),s=fs.readFileSync("photos.json","utf8"),rows=JSON.parse(s.slice(s.indexOf("[")))[0].results;
+            const q=x=>"\x27"+String(x).replace(/\x27/g,"\x27\x27")+"\x27";
+            fs.writeFileSync("photos.sql",rows.map(r=>`update members set photo = ${q(r.photo)} where lower(name) = lower(${q(r.name)});`).join("\n")+"\nupdate households set version = version + 1;\n");
+            console.log("Photos found for:",rows.map(r=>r.name).join(", ")||"nobody");'
+          npx wrangler d1 execute family-chores-demo --remote --env demo --file photos.sql
+          npx wrangler d1 execute family-chores-demo --remote --env demo --command "select name, photo is not null as has_photo from members"
+          rm -f photos.json photos.sql
       - name: Stamp the version
         run: echo "{\"v\":\"${GITHUB_SHA}\"}" > public/version.json
       - name: Deploy the demo
