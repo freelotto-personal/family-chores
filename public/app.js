@@ -566,7 +566,7 @@ function sideRestore(root,saved){root.querySelectorAll(SIDE).forEach((e,i)=>{if(
  const on=e.querySelector('.on,[aria-current]');if(on){const l=on.offsetLeft-e.offsetLeft,r=l+on.offsetWidth;if(l<e.scrollLeft)e.scrollLeft=Math.max(0,l-16);else if(r>e.scrollLeft+e.clientWidth)e.scrollLeft=r-e.clientWidth+16}})}
 /* Phone nav: the current-tab pill slides to the new tab (the bar is redrawn each time, so the pill remembers where it was) */
 let navPrev=null;const navMQ=matchMedia('(max-width:759px)'),calmMQ=matchMedia('(prefers-reduced-motion: reduce)');
-function navPill(){const nav=app.querySelector('.nav');if(!nav)return;const on=nav.querySelector('button.on');let p=nav.querySelector('.navpill');
+function navPill(){const nav=app.querySelector('.nav');if(!nav)return;const who=state.me&&mem(state.me);nav.style.setProperty('--navc',who?who.color:'var(--ink)');const on=nav.querySelector('button.on');let p=nav.querySelector('.navpill');
  if(!navMQ.matches||!on){if(p)p.remove();navPrev=null;return}
  if(!p){p=document.createElement('span');p.className='navpill';p.setAttribute('aria-hidden','true');nav.prepend(p)}
  const r={x:on.offsetLeft,y:on.offsetTop,w:on.offsetWidth,h:on.offsetHeight},f=navPrev||r;navPrev=r;

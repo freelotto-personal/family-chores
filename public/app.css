@@ -755,3 +755,10 @@ html.acting,html.acting *{cursor:progress}
  .nav button{z-index:1}
  .nav:has(.navpill) button.on,.nav:has(.navpill) button.on:hover{background:none;box-shadow:none}
 }
+/* calmer glass: no white edges or highlight lines; the current tab is a soft tint (the signed-in person's color) with a colored icon and label */
+@media(max-width:759px){
+ .nav{border:0;box-shadow:0 8px 28px rgb(20 20 40/.14),0 1px 3px rgb(20 20 40/.06)}
+ .navpill{background:color-mix(in srgb,var(--navc,var(--ink)) 13%,transparent);box-shadow:none}
+ .nav button.on{color:color-mix(in srgb,var(--navc,var(--ink)) 85%,var(--ink))}
+ .totop{border-color:transparent}
+}
