@@ -280,7 +280,7 @@ function vAch(){const act=active(),me_=state.me&&mem(state.me),firstKid=act.find
  let F='',P='',C='';
  F+=`<section id="ach-family" class="achsec"><h2 class="achh">🏠 Family<span>Everyone together</span></h2>`;
  F+=`<div class="card fhero"><span class="flame">${icon('flame')}</span><div><h2>${fam.streak}-week family streak</h2><div class="sub statlines">Longest: ${plural(fam.best,'week')}<br>${plural(fam.perfect,'perfect family week')}<br>${plural(tot,'chore').replace(/^\d+/,tot.toLocaleString())} and ${plural(hrs,'hour')} together</div>
- <div class="wkstat">${act.map(x=>{const s=weekOf(x.id).status;return `<span>${av(x)}${esc(x.name)}: ${s==='track'?'on track':s==='missed'?'not this week':'no chores'}</span>`}).join('')}</div></div></div>`;
+ <div class="wkstat">${act.map(x=>{const s=weekOf(x.id).status;return `<span>${av(x)}${esc(x.name)}: ${s==='track'?'on track':s==='missed'?'not on track':'no chores'}</span>`}).join('')}</div></div></div>`;
  F+=`<div class="rw-famsec">${rwAchFamily()}</div>`;
  const adm=state.me&&isAdmin(state.me),edit=adm?`<span class="achedit"><button class="link" data-a="achadd">${icon('plus')}Add</button><button class="link" data-a="atab" data-id="achievements">Edit${icon('chev')}</button></span>`:'';
  const fb=famBadges();if(fb.length)F+=`<div class="sh"><h3 class="achsub">Family milestones</h3>${edit}</div><div class="badges">${fb.map(b=>badgeCard(b)).join('')}</div>`;

@@ -32,6 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Family streak card says "not on track" instead of "not this week".
 - Achievements: a kid's person chips stay at the top of the Chores section whoever they're looking at (tapping your own no longer moves the row to the bottom).
 - Up for grabs chores now also show on a kid's My Chores, with a Claim button, as soon as they're available.
 - Phone alerts vs. in-app notifications: the row reads "Get phone alerts on your lock screen · Set up" (then "Phone alerts are on · Settings"); the sheet is titled Phone alerts and says everything always shows in the app; the switches are "Send phone alerts for".
