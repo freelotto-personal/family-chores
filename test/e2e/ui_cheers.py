@@ -22,7 +22,12 @@ async def main():
     await unlock(pg,'3333');await pg.evaluate(f"act('complete',{{id:'{oid}'}})");await pg.wait_for_timeout(600)
     await unlock(pg,'1111');await pg.evaluate(f"state.tab='family';A.member({{id:'{V}'}})");await pg.wait_for_timeout(400)
     h=pg.locator(f'.cheer1[data-t="{oid}"]').first;print('heart on done chore:',await pg.locator(f'.cheer1[data-t="{oid}"]').count())
-    await h.click();await pg.wait_for_timeout(700);print('after tap:',await pg.locator(f'.cheer1[data-t="{oid}"]').first.inner_text())
+    async def slow(route):
+      await asyncio.sleep(1.5);await route.continue_()
+    await pg.route('**/api/action',slow)
+    await h.click();await pg.wait_for_timeout(80);print('80ms after tap (server slowed to 1.5s):',await pg.locator(f'.cheer1[data-t="{oid}"]').first.inner_text())
+    await pg.wait_for_timeout(2000);print('after save:',await pg.locator(f'.cheer1[data-t="{oid}"]').first.inner_text(),await pg.evaluate(f"CHEERS.filter(c=>c.t==='{oid}').length"))
+    await pg.unroute('**/api/action')
     await pg.locator(f'.row:has(.cheer1[data-t="{oid}"])').first.scroll_into_view_if_needed();await pg.screenshot(path='/tmp/c1.png')
     await unlock(pg,'3333');await pg.evaluate("state.tab='mine';state.member=null;render()");await pg.wait_for_timeout(300)
     t=pg.locator('.row',has_text='Fold towels').locator('.tag.cheer').first;print('kid sees:',await t.inner_text() if await t.count() else None,'| heart for kid:',await pg.locator('.cheer1').count())

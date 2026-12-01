@@ -32,6 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Cheers and goal-entry reactions show the moment you tap; saving happens in the background (undone with a message if it fails).
 - Cheers (❤️ 🎉 👏) on real moments: parents tap ♡ on a finished chore; anyone can cheer an earned achievement; parents cheer a finished goal or its latest milestone (kids can cheer a parent's). One bundled notification per person per day ("Dad sent you 3 cheers today").
 - Parents can set goals for themselves ("Lead by example" on their own page). Parents' goals are visible to the whole family, kids can cheer their entries (❤️ 🎉 👏), and parents earn goal achievements too. Kids' goals stay private to them and parents.
 - On someone's page (from Family), a row of everyone at the top: tap to jump to another person, with how many chores they have left today (or ✓).

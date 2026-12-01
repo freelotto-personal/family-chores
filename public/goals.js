@@ -295,7 +295,8 @@ Object.assign(A,{
  gtstop:d=>{if(state.gtStop!==d.id){state.gtStop=d.id;render();setTimeout(()=>{if(state.gtStop===d.id){state.gtStop=null;render()}},4000);return}state.gtStop=null;gTimerSet(d.id,null);render();toast('Timer cancelled')},
  gtdone:d=>{const t0=gTimers()[d.id];if(!t0)return;const mins=Math.max(1,Math.min(240,Math.round((Date.now()-t0)/60000)));gTimerSet(d.id,null);render();
   state.sheet={type:'goal',id:d.id,enter:true,day:'t',amt:String(mins),timed:mins};renderLayer();setTimeout(()=>{const i=document.getElementById('g-note');if(i){i.scrollIntoView({block:'center'});i.focus()}},320)},
- greact:async d=>{const l=GLOGS.find(x=>x.id===d.id);const e=l&&l.react===d.e?null:d.e;if(await act('goal_react',{id:d.id,emoji:e})){renderLayer();if(e)toast(`Sent ${e}`)}},
+ greact:d=>{const l=GLOGS.find(x=>x.id===d.id);if(!l)return;const was=[l.react,l.rby],e=l.react===d.e?null:d.e;l.react=e;l.rby=e?state.me:null;renderLayer(); // instant; saved in the background
+  api('action',{type:'goal_react',id:d.id,emoji:e},{quiet:true}).then(()=>renderLayer()).catch(err=>{[l.react,l.rby]=was;renderLayer();toast(esc(err.message))})},
  goallogopen:d=>{state.sheet={type:'goal',id:d.id,enter:true,day:'t'};renderLayer();setTimeout(()=>{const i=document.getElementById('g-amt');if(i){i.scrollIntoView({block:'center'});i.focus()}},320)},
  goalmore:()=>{state.sheet.more=true;renderLayer()},
  goalday:d=>{state.sheet.day=d.id;renderLayer()},

@@ -614,7 +614,10 @@ const A={
  achadd:()=>{state.bdgSide='chores';A.bdgadd()},
  achjump:d=>{const el=document.getElementById(d.id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},
  tab:d=>{state.tab=d.t;state.member=null;state.editor=null;state.sheet=null;render();scrollTo(0,0)},
- cheer:async d=>{const mine=CHEERS.find(c=>c.kind===d.k&&c.t===d.t&&c.by===state.me),e=mine&&mine.e===d.e?null:d.e;if(await act('cheer',{kind:d.k,target:d.t,emoji:e})&&e)toast(`Sent ${e}`)},
+ // cheers show instantly; the save happens in the background (and is undone if it fails)
+ cheer:d=>{const before=CHEERS.slice(),mine=CHEERS.find(c=>c.kind===d.k&&c.t===d.t&&c.by===state.me),e=mine&&mine.e===d.e?null:d.e;
+  const owner=(mine&&mine.owner)||null;CHEERS=CHEERS.filter(c=>c!==mine);if(e)CHEERS.push({kind:d.k,t:d.t,by:state.me,e,owner});render();if(state.sheet)renderLayer();
+  api('action',{type:'cheer',kind:d.k,target:d.t,emoji:e},{quiet:true}).then(()=>{render();if(state.sheet)renderLayer()}).catch(err=>{CHEERS=before;render();if(state.sheet)renderLayer();toast(esc(err.message))})},
  member:d=>{if(state.tab!=='family'&&state.tab!=='mine')state.tab='family';state.member=d.id;render();scrollTo(0,0)},
  open:d=>{state.sheet={type:'chore',id:d.id,mode:'detail',enter:true};touch();renderLayer()},
  close:()=>{state.sheet=null;renderLayer()},
