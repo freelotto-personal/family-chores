@@ -52,7 +52,7 @@ function applyState(s){household=s.household;TODAY=s.household.today;WS=monday(T
  chores=s.chores.filter(c=>c.kind==='recurring');vols=s.chores.filter(c=>c.kind==='oneoff').map(c=>({...c,date:c.rule.date,by:c.who,flex:true}));
  occs=Object.fromEntries(s.occs.map(o=>[o.id,o]));trades=s.trades;notes=s.notes;log=s.log;
  pauses=s.pauses.map(p=>({...p,scope:p.who?`${mem(p.who)?.name||'Someone'}’s chores`:'Whole family'}));
- rw=s.rewards||null;if(s.badges)BADGES=s.badges;if(s.measures)MEASURES=s.measures;BV=s.bv||{};FBV=s.fbv||{};FEV=s.fev||{};GOALS=s.goals||null;GLOGS=s.glogs||[];if(typeof STORE!=='undefined'){STORE=(s.store&&s.store.items)||[];CASHQ=(s.store&&s.store.cash)||[]}if(typeof PUSH!=='undefined'){PUSH=s.push||null;if(PUSH&&PUSH.key&&pushSub===undefined)pushRefresh();setTimeout(pushBadge,0)}state.me=s.me?s.me.id:null;if(state.boot!=='ready'){let back=false;try{back=!!sessionStorage.getItem('hb-where')}catch{}const me0=s.me&&members.find(m=>m.id===s.me.id);if(!back&&me0&&me0.role!=='admin'&&state.tab==='family')state.tab='mine'}state.boot='ready';if(state.member&&!mem(state.member))state.member=null;touch()}
+ rw=s.rewards||null;if(s.badges)BADGES=s.badges;if(s.measures)MEASURES=s.measures;BV=s.bv||{};FBV=s.fbv||{};FEV=s.fev||{};GOALS=s.goals||null;GLOGS=s.glogs||[];CHEERS=s.cheers||[];if(typeof STORE!=='undefined'){STORE=(s.store&&s.store.items)||[];CASHQ=(s.store&&s.store.cash)||[]}if(typeof PUSH!=='undefined'){PUSH=s.push||null;if(PUSH&&PUSH.key&&pushSub===undefined)pushRefresh();setTimeout(pushBadge,0)}state.me=s.me?s.me.id:null;if(state.boot!=='ready'){let back=false;try{back=!!sessionStorage.getItem('hb-where')}catch{}const me0=s.me&&members.find(m=>m.id===s.me.id);if(!back&&me0&&me0.role!=='admin'&&state.tab==='family')state.tab='mine'}state.boot='ready';if(state.member&&!mem(state.member))state.member=null;touch()}
 const chore=id=>chores.find(c=>c.id===id)||vols.find(v=>v.id===id)||{name:'Chore',cat:'misc',min:0,subs:[],flex:true};
 const oc=o=>({...chore(o.cid),...(o.snap||{})});
 const mem=id=>members.find(m=>m.id===id);
@@ -115,10 +115,11 @@ function row(o,opt={}){const c=oc(o),m=memOr(o.who),done=o.status==='done',isLat
  if(o.returned&&!done)tags.push(`<span class="tag late redo-t">${icon('redo')}<span>${o.returnedBy&&mem(o.returnedBy)?`${esc(mem(o.returnedBy).name)} sent it back`:'Sent back'}: “${esc(o.returned)}”${o.vol?'':' · Redo by Sunday'}</span></span>`);
  if(chore(o.cid).flex===false&&!o.vol&&!done)tags.push(`<span class="tag">${icon('lock')}Fixed</span>`);
  if(!done&&o.status==='open'){const rt=rwChoreTags(o);if(rt)tags.push(rt)}
+ if(done){const cs=cheersOf('chore',o.id).filter(c=>c.by!==state.me);if(cs.length)tags.push(`<span class="tag cheer">${cs.map(c=>`${c.e} ${esc(memOr(c.by).name)}`).join(' · ')}</span>`)}
  const meta=metaLine([opt.who?`${av(m)}${esc(m.name)}`:'',opt.date?rel(o.due):'',`${c.min} min`,n&&!done?`${d} of ${n} steps`:'',done&&o.at?`Completed ${doneWhen(o)}`:'']);
  return `<div tabindex="0" role="button" class="row ${done?'is-done':''} ${isLate?'is-late':''} ${['excused','superseded','canceled'].includes(o.status)?'is-muted':''} ${opt.next?'next':''}" data-a="open" data-id="${o.id}" style="--c:${m.color}">
  <button class="check" data-a="check" data-id="${o.id}" aria-label="${done?'Open':'Complete'} ${esc(c.name)}" ${!state.online&&!done?'disabled':''}>${done?icon('tick'):''}</button>
- <span class="cico">${icon(c.cat)}</span><div class="rbody"><div class="rname">${esc(c.name)}</div><div class="rmeta">${meta}${tags.join('')}</div>${n&&!done&&d?`<div class="mini"><i style="width:${d/n*100}%"></i></div>`:''}</div>${icon('chev','chev')}</div>`}
+ <span class="cico">${icon(c.cat)}</span><div class="rbody"><div class="rname">${esc(c.name)}</div><div class="rmeta">${meta}${tags.join('')}</div>${n&&!done&&d?`<div class="mini"><i style="width:${d/n*100}%"></i></div>`:''}</div>${done&&canCheer('chore',o.who)?(()=>{const on=cheersOf('chore',o.id).some(c=>c.by===state.me);return `<button class="cheer1 ${on?'on':''}" data-a="cheer" data-k="chore" data-t="${o.id}" data-e="❤️" aria-label="${on?'Take back your cheer':'Cheer'} ${esc(c.name)}" aria-pressed="${on}">${on?'❤️':'♡'}</button>`})():icon('chev','chev')}</div>`}
 
 /* ---------- derived ---------- */
 function weekOf(mid,ws=WS){const L=all().filter(o=>o.who===mid&&monday(o.orig)===ws&&live(o)&&!o.vol&&!(o.status==='superseded'&&!state.rules.supersedeMiss));const d=L.filter(o=>o.status==='done');
@@ -203,7 +204,7 @@ function vMember(id){const m=mem(id);if(!m)return vFamily();const t=todayOf(id),
  if(typeof goalsSection==='function')html+=goalsSection(id);
  html+=`</div><div><div class="grouphead">Coming up <span class="count">next 4 days</span></div>${up.length?`<div class="list">${up.map(o=>row(o,{date:true})).join('')}</div>`:'<div class="empty"><b>Nothing scheduled</b>Enjoy the break.</div>'}
  <div class="grouphead">Recently done</div>${comp.length?`<div class="list">${comp.slice(0,6).map(o=>row(o)).join('')}</div>`:'<div class="small">Nothing in the last few days.</div>'}
- <div class="sh"><h2>Badges</h2><button class="link" data-a="ach" data-id="${id}">See all${icon('chev')}</button></div>${(()=>{const e=badgesFor(id).filter(b=>b.on);return e.length?`<div class="badges">${e.slice(-3).map(badgeCard).join('')}</div>`:'<div class="small">The first badge comes with the first finished chore.</div>'})()}</div></div>`;
+ <div class="sh"><h2>Badges</h2><button class="link" data-a="ach" data-id="${id}">See all${icon('chev')}</button></div>${(()=>{const e=badgesFor(id).filter(b=>b.on);return e.length?`<div class="badges">${e.slice(-3).map(b=>badgeCard(b,id)).join('')}</div>`:'<div class="small">The first badge comes with the first finished chore.</div>'})()}</div></div>`;
  return html}
 
 function vMine(){if(state.me)return vMember(state.me);
@@ -234,10 +235,19 @@ const badgeHint=b=>{if(b.stat==='every'){const x=FEV[b.k]||{},left=x.ok&&!x.d?ac
  if(!b.d&&typeof isGoalBadge==='function'&&isGoalBadge(b)&&typeof phrase==='function'){const t=phrase(b);return t[0].toUpperCase()+t.slice(1)}
  return b.d?esc(b.d):b.stat==='cat'?`${CATS[b.cat]||'Other'} chores`:b.stat==='chore'?esc(b.chore):''};
 const everyText=b=>typeof measureText==='function'?measureText({...b,n:b.goal??b.n}):'';
+/* ---------- cheers: positive emojis on real moments ----------
+   parents cheer finished chores; anyone cheers an earned achievement; parents cheer goal moments (kids can cheer a parent's) */
+let CHEERS=[];const CHEER_E=['❤️','🎉','👏'];
+const cheersOf=(k,t)=>CHEERS.filter(c=>c.kind===k&&c.t===t);
+const canCheer=(k,owner)=>{const me=state.me;if(!me||me===owner)return false;const adm=isAdmin(me);return k==='chore'?adm:k==='badge'?true:adm||memOr(owner).role==='admin'};
+/* who cheered (for everyone), plus the buttons for those who can */
+function cheerBar(k,t,owner,only){const L=cheersOf(k,t),mine=L.find(c=>c.by===state.me),can=canCheer(k,owner);if(!can&&!L.length)return'';
+ const got=L.filter(c=>c.by!==state.me).map(c=>`${c.e} ${esc(memOr(c.by).name)}`).join(' · ');
+ return `<div class="cheers">${can?(only||CHEER_E).map(e=>`<button class="${mine&&mine.e===e?'on':''}" data-a="cheer" data-k="${k}" data-t="${esc(t)}" data-e="${e}" aria-label="Cheer ${e}" aria-pressed="${!!(mine&&mine.e===e)}">${e}</button>`).join(''):''}${got?`<span class="small">${got}</span>`:''}</div>`}
 const badgesFor=id=>BADGES.filter(b=>b.scope!=='family'&&!(typeof isGoalBadge==='function'&&isGoalBadge(b))).map(b=>{const v=(BV[id]||{})[b.k]||0,r=rewardFor(b);return{...b,rw:r&&eligible(r,id)?r:null,v:Math.min(v,b.n),on:v>=b.n,c:memOr(id).color}});
 const famBadges=()=>BADGES.filter(b=>b.scope==='family').filter(b=>!(typeof isGoalBadge==='function'&&isGoalBadge(b))||GOALS).map(b=>{if(b.stat==='fgsame'){const v=FBV[b.k]!==undefined?FBV[b.k]:famSameWeeks();return{...b,v:Math.min(v,b.n),on:v>=b.n,c:'var(--sun)'}}if(b.stat==='every'){const x=FEV[b.k]||{r:0,t:0};return{...b,goal:b.n,v:x.r,n:Math.max(1,x.t),on:!!x.d,there:true,c:'var(--sun)'}}
  const v=FBV[b.k]||0;return{...b,v:Math.min(v,b.n),on:v>=b.n,c:'var(--sun)'}});
-const badgeCard=b=>`<div class="badge ${b.on?'on':''}" style="--c:${b.c}"><span class="medal"><span class="bemo">${esc(b.emoji||'🏅')}</span></span><b>${esc(b.name)}</b>${b.rw?`<span class="tag rw">${rwEmoji(b.rw)} ${rwPrize(b.rw)}</span>`:''}${b.on?`<small>Earned${badgeHint(b)?` · ${badgeHint(b)}`:''}</small>`:`${bar(b.v/b.n)}<small>${b.v.toLocaleString()} of ${b.n.toLocaleString()}${b.there?' there':''}${badgeHint(b)?` · ${badgeHint(b)}`:''}</small>`}</div>`;
+const badgeCard=(b,owner)=>`<div class="badge ${b.on?'on':''}" style="--c:${b.c}"><span class="medal"><span class="bemo">${esc(b.emoji||'🏅')}</span></span><b>${esc(b.name)}</b>${b.rw?`<span class="tag rw">${rwEmoji(b.rw)} ${rwPrize(b.rw)}</span>`:''}${b.on?`<small>Earned${badgeHint(b)?` · ${badgeHint(b)}`:''}</small>${owner?cheerBar('badge',`${b.k}:${owner}`,owner):''}`:`${bar(b.v/b.n)}<small>${b.v.toLocaleString()} of ${b.n.toLocaleString()}${b.there?' there':''}${badgeHint(b)?` · ${badgeHint(b)}`:''}</small>`}</div>`;
 function vAch(){const act=active(),me_=state.me&&mem(state.me),firstKid=act.find(x=>x.role!=='admin');
  const id=mem(state.achFor)?state.achFor:me_&&me_.role!=='admin'?state.me:(firstKid||act[0])?.id;if(!id)return head('Achievements','');
  const hs=stats[id]||ZERO;const tot=act.reduce((s,x)=>s+(stats[x.id]||ZERO).total,0),hrs=act.reduce((s,x)=>s+(stats[x.id]||ZERO).hours,0);
@@ -252,12 +262,12 @@ function vAch(){const act=active(),me_=state.me&&mem(state.me),firstKid=act.find
  <div class="wkstat">${act.map(x=>{const s=weekOf(x.id).status;return `<span>${av(x)}${esc(x.name)}: ${s==='track'?'on track':s==='missed'?'not this week':'no chores'}</span>`}).join('')}</div></div></div>`;
  F+=`<div class="rw-famsec">${rwAchFamily()}</div>`;
  const adm=state.me&&isAdmin(state.me),edit=adm?`<span class="achedit"><button class="link" data-a="achadd">${icon('plus')}Add</button><button class="link" data-a="atab" data-id="achievements">Edit${icon('chev')}</button></span>`:'';
- const fb=famBadges();if(fb.length)F+=`<div class="sh"><h3 class="achsub">Family milestones</h3>${edit}</div><div class="badges">${fb.map(badgeCard).join('')}</div>`;
+ const fb=famBadges();if(fb.length)F+=`<div class="sh"><h3 class="achsub">Family milestones</h3>${edit}</div><div class="badges">${fb.map(b=>badgeCard(b)).join('')}</div>`;
  F+=`</section>`;
  P+=`<div class="achwho"><span class="small">Showing</span><div class="chips">${act.map(x=>`<button class="chip ${x.id===id?'on':''}" data-a="ach" data-id="${x.id}">${av(x)}${esc(x.name)}</button>`).join('')}</div></div>`;
  C+=`<section id="ach-chores" class="achsec"><h2 class="achh">🧹 ${mine?'Your chores':`${esc(who.name)}’s chores`}<span>Streaks and chore badges</span></h2>`;
  C+=`<div class="tiles" style="margin:4px 0 16px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"><div class="tile sun"><b>${hs.streak} wk</b><span>Current streak</span></div><div class="tile"><b>${hs.best} wk</b><span>Longest streak</span></div><div class="tile"><b>${hs.perfect}</b><span>Perfect weeks</span></div><div class="tile"><b>${hs.total}</b><span>Chores done</span></div><div class="tile"><b>${hs.ontime}%</b><span>On time</span></div><div class="tile"><b>${hs.hours} h</b><span>Time contributed</span></div></div>`;
- const pb=badgesFor(id);C+=(pb.length?`<div class="sh"><h3 class="achsub">Chore badges</h3>${edit}</div><div class="badges">${pb.map(badgeCard).join('')}</div>`:adm?`<div class="empty"><b>No badges yet</b><button class="btn" data-a="atab" data-id="achievements">Add achievements</button></div>`:'')+`</section>`;
+ const pb=badgesFor(id);C+=(pb.length?`<div class="sh"><h3 class="achsub">Chore badges</h3>${edit}</div><div class="badges">${pb.map(b=>badgeCard(b,id)).join('')}</div>`:adm?`<div class="empty"><b>No badges yet</b><button class="btn" data-a="atab" data-id="achievements">Add achievements</button></div>`:'')+`</section>`;
  if(rp)C+=rp;
  const G=gl?`<section id="ach-goals" class="achsec">${gl}</section>`:'';
  const order=kid?[['ach-chores','🧹','Chores',C],['ach-goals','🌱','Goals',G],['ach-family','🏠','Family',F]]:[['ach-family','🏠','Family',F+P],['ach-chores','🧹','Chores',C],['ach-goals','🌱','Goals',G]];
@@ -604,6 +614,7 @@ const A={
  achadd:()=>{state.bdgSide='chores';A.bdgadd()},
  achjump:d=>{const el=document.getElementById(d.id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},
  tab:d=>{state.tab=d.t;state.member=null;state.editor=null;state.sheet=null;render();scrollTo(0,0)},
+ cheer:async d=>{const mine=CHEERS.find(c=>c.kind===d.k&&c.t===d.t&&c.by===state.me),e=mine&&mine.e===d.e?null:d.e;if(await act('cheer',{kind:d.k,target:d.t,emoji:e})&&e)toast(`Sent ${e}`)},
  member:d=>{if(state.tab!=='family'&&state.tab!=='mine')state.tab='family';state.member=d.id;render();scrollTo(0,0)},
  open:d=>{state.sheet={type:'chore',id:d.id,mode:'detail',enter:true};touch();renderLayer()},
  close:()=>{state.sheet=null;renderLayer()},

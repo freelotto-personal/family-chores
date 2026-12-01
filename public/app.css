@@ -708,3 +708,11 @@ html.acting,html.acting *{cursor:progress}
 .pchip{flex:none;display:flex;align-items:center;gap:7px;height:40px;padding:0 12px 0 6px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-weight:700;font-size:14px;cursor:pointer}
 .pchip em{font-style:normal;font-weight:600;font-size:12px;color:var(--muted)}.pchip em.ok{color:var(--ok);font-weight:800}
 .pchip.on{border-color:var(--c);box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 30%,transparent);background:color-mix(in srgb,var(--c) 10%,var(--surface))}
+/* cheers */
+.cheers{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.cheers button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:3px 9px;font-size:15px;cursor:pointer;opacity:.55;filter:grayscale(.6)}
+.cheers button.on{opacity:1;filter:none;border-color:var(--ink)}
+.badge .cheers{justify-content:center}.badge .cheers .small{width:100%;text-align:center}
+.cheer1{flex:none;width:40px;height:40px;border:0;background:none;font-size:20px;cursor:pointer;color:var(--muted);border-radius:50%}.cheer1.on{color:inherit}
+.tag.cheer{background:color-mix(in srgb,var(--late) 10%,var(--surface))}
+.gcheer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-2px 0 10px}.gcheer .cheers{margin-top:0}
