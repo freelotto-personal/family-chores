@@ -36,3 +36,17 @@ crons = ["*/15 * * * *"]
 
 [env.preview.triggers]
 crons = ["*/15 * * * *"]
+
+# A demo family (the Vogts, six weeks of made-up history) for showing the app.
+# Built and deployed by .github/workflows/demo.yml; it has its own database and never sends notifications.
+[env.demo]
+name = "family-chores-demo"
+
+[[env.demo.d1_databases]]
+binding = "DB"
+database_name = "family-chores-demo"
+database_id = "00000000-0000-0000-0000-000000000002"
+migrations_dir = "migrations"
+
+[env.demo.triggers]
+crons = []

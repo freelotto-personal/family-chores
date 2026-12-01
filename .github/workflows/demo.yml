@@ -1,0 +1,46 @@
+name: Demo site
+
+# Rebuilds the demo family with six fresh weeks of history ending today, and deploys it to family-chores-demo.
+# Run it from the Actions tab (pick the branch whose code to show). The live site and the test copy are never touched.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: demo
+  cancel-in-progress: true
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Build the demo family locally
+        run: |
+          # a fresh PIN pepper for each build; the demo site gets the same one below
+          pepper=$(openssl rand -hex 32)
+          echo "::add-mask::$pepper"
+          printf 'PIN_PEPPER=%s\nSETUP_TOKEN=%s\n' "$pepper" "$(openssl rand -hex 16)" > .dev.vars
+          python3 scripts/demo/build.py
+      - name: Load it into a fresh demo database
+        run: |
+          find_id() { npx wrangler d1 list --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>{try{const d=JSON.parse(s.slice(s.search(/^[\[{]/m))).find(x=>x.name===process.argv[1]);process.stdout.write(d?d.uuid:"")}catch{}})' "$1"; }
+          old=$(find_id family-chores-demo)
+          if [ -n "$old" ]; then npx wrangler d1 delete family-chores-demo --skip-confirmation; fi
+          npx wrangler d1 create family-chores-demo
+          id=$(find_id family-chores-demo)
+          sed -i "s/^database_id = \"00000000-0000-0000-0000-000000000002\"/database_id = \"$id\"/" wrangler.toml
+          npx wrangler d1 execute family-chores-demo --remote --env demo --file demo.sql
+          npx wrangler d1 execute family-chores-demo --remote --env demo --command "select (select count(*) from members) as members, (select count(*) from occurrences where status='done') as done, (select count(*) from reward_awards) as awards"
+      - name: Stamp the version
+        run: echo "{\"v\":\"${GITHUB_SHA}\"}" > public/version.json
+      - name: Deploy the demo
+        run: |
+          npx wrangler deploy --env demo
+          grep '^PIN_PEPPER=' .dev.vars | cut -d= -f2- | npx wrangler secret put PIN_PEPPER --env demo
+          rm -f .dev.vars

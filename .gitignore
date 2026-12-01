@@ -5,3 +5,5 @@
 .wrangler/
 import-chores.sql
 node_modules/
+.demo-state/
+demo.sql
