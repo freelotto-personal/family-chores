@@ -33,6 +33,8 @@ const DS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],DL=['Monday','Tuesday','Wed
 const MS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],ML=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const md=s=>`${MS[D(s).getUTCMonth()]} ${D(s).getUTCDate()}`;
 const longDay=s=>`${DL[dow(s)]}, ${ML[D(s).getUTCMonth()]} ${D(s).getUTCDate()}`;
+/* page headers: "Monday, Nov 30", and "Mon, Nov 30" on phones, so it fits on one line next to the buttons */
+const headDay=s=>`<span class="dlong">${DL[dow(s)]}</span><span class="dshort">${DL[dow(s)].slice(0,3)}</span>, ${ML[D(s).getUTCMonth()].slice(0,3)} ${D(s).getUTCDate()}`;
 const rel=s=>{const n=diff(s,TODAY);return n===0?'Today':n===1?'Tomorrow':n===-1?'Yesterday':(n>1&&n<7)?DL[dow(s)]:`${DS[dow(s)]}, ${md(s)}`};
 const relLow=s=>{const r=rel(s);return /^(Today|Tomorrow|Yesterday)$/.test(r)?r.toLowerCase():r};
 const doneWhen=o=>`${DS[dow(o.doneDate)]}, ${md(o.doneDate)} @ ${String(o.at).toUpperCase()}`;
@@ -154,7 +156,7 @@ function vFamily(){
  const od=all().filter(late);const left=T.length-td;const act=active();
  const onTrack=act.filter(m=>['track','none'].includes(weekOf(m.id).status)).length;
  const admin=state.me&&isAdmin(state.me);
- let html=head(longDay(TODAY),T.length?`${left?`${plural(left,'chore')} left today`:'Everything for today is done'}${od.length?` · ${od.length} running late`:''}`:esc(household.name));
+ let html=head(headDay(TODAY),T.length?`${left?`${plural(left,'chore')} left today`:'Everything for today is done'}${od.length?` · ${od.length} running late`:''}`:esc(household.name));
  html+=needsYou();
  if(!chores.length&&!vols.length){html+=`<div class="card onboard"><h2>Welcome to ${esc(household.name)}</h2><ol><li>Add each family member with a color and a PIN.</li><li>Add your chores and choose who does each one.</li><li>Install the app on each phone and the family iPad.</li></ol>${admin?`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" data-a="atab" data-id="members">${icon('users')}Add family members</button><button class="btn" data-a="atab" data-id="chores">${icon('plus')}Add chores</button><button class="btn" data-a="imp">${icon('copy')}Import a spreadsheet</button></div>`:`<button class="btn pri" data-a="admin">${icon('unlock')}Unlock as a parent to start</button>`}</div>`}
  else html+=`<div class="card hero"><div class="herotop">${ring(T.length?td/T.length:1,132,14,'var(--ink)',`<div class="big">${T.length?pct(td,T.length):100}%</div><div class="sm">today</div>`)}</div>
@@ -179,7 +181,7 @@ function vMember(id){const m=mem(id);if(!m)return vFamily();const t=todayOf(id),
  const redo=redoOf(id);const next=[...od,...redo,...todays].find(o=>o.status==='open');
  const up=all().filter(o=>o.who===id&&o.due>TODAY&&o.due<=add(TODAY,4)&&live(o)).sort((a,b)=>a.due<b.due?-1:1);
  const comp=all().filter(o=>o.who===id&&o.status==='done'&&o.doneDate&&o.doneDate>=add(TODAY,-2)).sort((a,b)=>a.doneDate<b.doneDate?1:-1);
- let html=head(`${esc(m.name)}’s chores`,longDay(TODAY),state.tab==='family'?'tab" data-t="family':'');
+ let html=head(`${esc(m.name)}’s chores`,headDay(TODAY),state.tab==='family'?'tab" data-t="family':'');
  html+=`<div class="card phead" style="--c:${m.color}">${ring(t.total?t.done/t.total:1,92,10,m.color,canEdit?`<button class="avbtn" data-a="photo" data-id="${id}" aria-label="Change ${esc(m.name)}’s photo">${av(m,'xl')}<span class="cam">${icon('camera')}</span></button>`:av(m,'xl'))}<div><div style="font-size:19px;font-weight:800;letter-spacing:-.01em">${t.total-t.done?`${plural(t.total-t.done,'chore')} to go today`:redoOf(id).length?'Today’s chores are done':t.total?'All done for today!':'No chores today'}${od.length?` · <b style="color:var(--late)">${od.length} late</b>`:''}${redoOf(id).length?` · <b style="color:var(--late)">${redoOf(id).length} to redo</b>`:''}</div><div class="mfoot" style="margin-top:8px"><span class="pill ${hs.streak?'':'mute'}">${icon('flame')}${hs.streak?`${hs.streak}-week streak`:'Start a streak this week'}</span>${hs.streak&&hs.streak>=hs.best?'<span class="tag sun">Personal best</span>':''}</div></div>
  <div class="pstats"><div class="tile"><b>${t.done}/${t.total}</b><span>Today</span></div><div class="tile"><b>${Math.round(w.pct*100)}%</b><span>This week</span></div><div class="tile"><b>${hs.best} wk</b><span>Best streak</span></div><div class="tile"><b>${hs.ontime}%</b><span>On time</span></div><div class="tile"><b>${leftMin(id)} min</b><span>Left</span></div></div></div>`;
  if(!canEdit)html+=`<div class="note">${icon('lock')}<div>${state.me?`You’re unlocked as <b>${esc(mem(state.me).name)}</b>. You can look, but only ${esc(m.name)} or a parent can check these off.`:`Anyone can look. To check off a chore, tap it and enter ${esc(m.name)}’s PIN.`}</div></div>`;
