@@ -32,6 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Schedule: filtered to one person, the add cards say "Add a chore for Vivi today" and open the add sheet already set to that person.
 - Family streak card says "not on track" instead of "not this week".
 - Achievements: a kid's person chips stay at the top of the Chores section whoever they're looking at (tapping your own no longer moves the row to the bottom).
 - Up for grabs chores now also show on a kid's My Chores, with a Claim button, as soon as they're available.
