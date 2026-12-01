@@ -762,3 +762,9 @@ html.acting,html.acting *{cursor:progress}
  .nav button.on{color:color-mix(in srgb,var(--navc,var(--ink)) 85%,var(--ink))}
  .totop{border-color:transparent}
 }
+/* neutral current-tab tint for everyone; tabs size to their labels so the tint covers the whole word */
+@media(max-width:759px){
+ .navpill{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+ .nav button.on{color:var(--ink)}
+ .nav button{flex:1 1 auto;padding:5px 7px;white-space:nowrap}
+}

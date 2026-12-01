@@ -32,6 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Navigation: the current-tab tint is neutral for everyone, and tabs size to their labels so the tint covers the whole word (e.g. Achievements).
 - Calmer navigation: no white edges or highlight lines; the current tab is a soft tint in the signed-in person's color (neutral when locked), with a colored icon and label.
 - The current-tab pill slides to the new tab with a little spring when you switch pages (off for people who turn on Reduce Motion).
 - Phone navigation is a floating glass pill (blurred, translucent, inset from the edges) with the current tab in its own lighter pill. The back-to-top arrow matches.
