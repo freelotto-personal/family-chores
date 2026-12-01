@@ -189,7 +189,10 @@ function vFamily(){
  html+=open.length?`<div class="list">${open.map(v=>grabRow(v,admin)).join('')}</div>`:`<div class="empty"><b>Nothing up for grabs</b>Parents can post bonus chores here.</div>`;
  return html}
 
-const grabRow=(v,admin)=>`<div class="row" ${admin?`tabindex="0" role="button" data-a="edit" data-id="${v.id}"`:''} style="--c:var(--ink)"><span class="cico" style="--c:var(--sun)">${icon(v.cat)}</span><div class="rbody"><div class="rname">${esc(v.name)}</div><div class="rmeta">${v.min} min · ${DIFF[v.diff]}${v.date>TODAY?` · from ${rel(v.date)}`:''} · counts toward badges, never against a streak${rwGrabTags(v)?`<div class="rmeta" style="margin-top:4px">${rwGrabTags(v)}</div>`:''}</div></div><button class="btn sm" data-a="claim" data-id="${v.id}">${icon('hand')}Claim</button></div>`;
+/* who can claim an up-for-grabs chore (null = anyone) */
+const canGrab=(v,id)=>{const g=v.grab,m=mem(id);if(!g)return true;if(!m)return false;return g.k==='children'?m.role!=='admin':(g.ids||[]).includes(id)};
+const grabWho=v=>{const g=v.grab;return !g?'':g.k==='children'?'Kids only':`Only ${esc(andList((g.ids||[]).map(id=>memOr(id).name)))}`};
+const grabRow=(v,admin)=>`<div class="row" ${admin?`tabindex="0" role="button" data-a="edit" data-id="${v.id}"`:''} style="--c:var(--ink)"><span class="cico" style="--c:var(--sun)">${icon(v.cat)}</span><div class="rbody"><div class="rname">${esc(v.name)}</div><div class="rmeta">${v.min} min · ${DIFF[v.diff]}${v.date>TODAY?` · from ${rel(v.date)}`:''} · counts toward badges, never against a streak${rwGrabTags(v)||grabWho(v)?`<div class="rmeta" style="margin-top:4px">${rwGrabTags(v)}${grabWho(v)?`<span class="tag">${grabWho(v)}</span>`:''}</div>`:''}</div></div>${!state.me||canGrab(v,state.me)?`<button class="btn sm" data-a="claim" data-id="${v.id}">${icon('hand')}Claim</button>`:''}</div>`;
 /* on someone's page (from Family): everyone else one tap away, with what they have left today */
 function personSwitch(id){const P=active().slice().sort((a,b)=>(a.role==='admin')-(b.role==='admin'));if(P.length<2)return'';
  setTimeout(()=>{const c=document.querySelector('.pswitch .on');if(c){const r=c.parentElement;r.scrollLeft=c.offsetLeft-(r.clientWidth-c.offsetWidth)/2}},0);
@@ -214,7 +217,7 @@ function vMember(id){const m=mem(id);if(!m)return vFamily();const t=todayOf(id),
  html+=`<div class="grouphead">Today <span class="count">${t.done} of ${t.total} done</span></div>`;
  const rest=todays.filter(o=>o!==next);
  html+=t.total?(rest.length?`<div class="list">${rest.map(o=>row(o)).join('')}</div>`:'<div class="small">That’s everything for today.</div>'):`<div class="empty"><b>Free day</b>Nothing scheduled today.</div>`;
- const grabs=state.me===id&&!isAdmin(id)?vols.filter(v=>!v.by&&v.claimable&&v.status==='active'&&v.date<=TODAY):[];
+ const grabs=state.me===id&&!isAdmin(id)?vols.filter(v=>!v.by&&v.claimable&&v.status==='active'&&v.date<=TODAY&&canGrab(v,id)):[];
  if(grabs.length)html+=`<div class="grouphead">${icon('hand')}Up for grabs <span class="count">Bonus · first to claim gets it</span></div><div class="list">${grabs.map(v=>grabRow(v,false)).join('')}</div>`;
  if(state.me&&isAdmin(state.me))html+=`<button class="addrow" data-a="dayadd" data-id="${TODAY}" data-who="${id}">${icon('plus')}Add a chore for ${esc(m.name)}</button>`;
  if(typeof storeStrip==='function')html+=storeStrip(id);
@@ -534,11 +537,15 @@ function oneoffReward(d){if(!rwChoreOn())return'';const r=d.rw||{type:''},types=
  ${r.type==='money'?`<div class="field" style="margin-top:10px;max-width:160px"><label for="o-rwd">Amount ($)</label><input id="o-rwd" type="number" inputmode="decimal" min="0.25" step="0.25" data-m="rwd" value="${esc(d.rwd??(r.cents?r.cents/100:''))}" placeholder="5"></div>`
   :r.type?`<div class="field" style="margin-top:10px"><label for="o-rwn">${{privilege:'The privilege',experience:'The experience',item:'The item',custom:'The reward'}[r.type]}</label><input id="o-rwn" data-m="rwn" maxlength="60" value="${esc(d.rwn??(r.name||''))}" placeholder="${{privilege:'e.g. 30 extra minutes of screen time',experience:'e.g. Ice cream with Dad',item:'e.g. A new book',custom:'e.g. Pick Friday’s movie'}[r.type]}"></div>`:''}
  ${r.type?`<div class="toggle" style="margin-top:6px"><div><b>A parent checks it first</b><span>${r.approval==='auto'?'Paid as soon as it’s marked done':'You approve it after the chore is done'}</span></div><button class="sw ${r.approval!=='auto'?'on':''}" data-a="orwappr" aria-label="A parent checks it first" aria-pressed="${r.approval!=='auto'}"></button></div>`:''}</div>`}
+function grabPick(d){const g=d.grab||{k:'all'},some=g.k==='some'?g.ids||[]:[];
+ const say=g.k==='children'?'Any kid can claim it':g.k==='some'?`Only ${esc(andList(some.map(id=>memOr(id).name)))} can claim it`:'Anyone in the family can claim it';
+ return `<div class="field"><label>Who can grab it</label><div class="chips" style="flex-wrap:wrap"><button class="chip ${g.k==='children'?'on':''}" data-a="ograb" data-id="children">Kids</button><button class="chip ${g.k==='all'?'on':''}" data-a="ograb" data-id="all">Anyone</button>${active().map(m=>`<button class="chip ${some.includes(m.id)?'on':''}" data-a="ograb" data-id="${m.id}" aria-pressed="${some.includes(m.id)}">${av(m)}${esc(m.name)}</button>`).join('')}</div><div class="small" style="margin-top:6px">${say}${g.k!=='some'?' · or tap people to pick just them':''}</div></div>`}
 function sOneOff(){const d=state.sheet.draft;const tgt=d.who==='grabs'?null:mem(d.who);
  const ed=state.sheet.id,past=ed&&d.date<TODAY;
  return `<div class="shead"><div><h3>${ed?'Edit one-time chore':'One-time chore'}</h3><div class="smeta">${ed?'Changes apply to the to-do if it isn’t started yet.':'Post it for anyone to claim, or give it to one person.'}</div></div><button class="iconbtn x" data-a="close" aria-label="Close">${icon('x')}</button></div>
  <div class="field"><label for="o-name">What needs doing?</label><input id="o-name" data-m="name" value="${esc(d.name)}" placeholder="e.g. Clean out the minivan"></div>
  <div class="field"><label>Who</label><div class="chips" style="flex-wrap:wrap"><button class="chip ${d.who==='grabs'?'on':''}" data-a="owho" data-id="grabs">${icon('hand')}Up for grabs</button>${active().map(m=>`<button class="chip ${d.who===m.id?'on':''}" data-a="owho" data-id="${m.id}">${av(m)}${esc(m.name)}</button>`).join('')}</div></div>
+ ${d.who==='grabs'?grabPick(d):''}
  <div class="frow"><div class="field"><label for="o-date">${d.who==='grabs'?'Available from':'Due'}</label><input id="o-date" type="date" min="${past?d.date:TODAY}" data-m="date" value="${d.date}"></div></div>${areaChips(d.cat,'ocat',!state.sheet.id&&!state.sheet.catSet&&d.cat==='misc')}${minChips(d.min,'omin','id="o-min" data-m="min"')}
  <div class="field"><label>Difficulty</label><div class="seg" style="align-self:flex-start">${Object.entries(DIFF).map(([k,l])=>`<button class="${d.diff===k?'on':''}" data-a="odiff" data-id="${k}">${l}</button>`).join('')}</div></div>
  <div class="field"><label for="o-ins">Instructions (optional)</label><textarea id="o-ins" data-m="ins" placeholder="Anything that helps it get done right">${esc(d.ins)}</textarea></div>
@@ -752,10 +759,11 @@ const A={
  nophoto:()=>{state.sheet.draft.photo=null;renderLayer()},
  psave:async()=>{const s=state.sheet,m=s.draft;if(await act('member_save',{member:{id:m.id,name:m.name,color:m.color,role:m.role,email:m.email,target:m.target,active:m.active,photo:m.photo}})){state.sheet=null;render();toast('Photo saved')}},
  dayadd:d=>auth(adminOnly,()=>{state.sheet={type:'dayadd',enter:true,date:d.id,who:d.who&&mem(d.who)?d.who:null};renderLayer()},'to add a chore'),
- dayonce:()=>{const {date,who}=state.sheet;state.sheet={type:'oneoff',enter:true,draft:{name:'',who:who||'grabs',date,min:20,cat:'misc',diff:'medium',ins:'',required:false}};render()},
+ dayonce:()=>{const {date,who}=state.sheet;state.sheet={type:'oneoff',enter:true,draft:{name:'',who:who||'grabs',date,min:20,cat:'misc',diff:'medium',ins:'',required:false,grab:{k:'children'}}};render()},
  dayrepeat:()=>{const {date,who}=state.sheet;state.sheet={type:'chorewiz',enter:true,step:1,d:cwDraft({start:date,rule:{k:'weekly',d:[dow(date)]},...(who?{who,whos:[who]}:{})}),pickedWho:!!who,fromDay:date};renderLayer()},
- oneoff:d=>auth(adminOnly,()=>{state.sheet={type:'oneoff',enter:true,draft:{name:'',who:d.id||'grabs',date:TODAY,min:20,cat:'misc',diff:'medium',ins:'',required:false}};render()},'to add a chore'),
- owho:d=>{state.sheet.draft.who=d.id;renderLayer()},odiff:d=>{state.sheet.draft.diff=d.id;renderLayer()},ocat:d=>{state.sheet.draft.cat=d.id;state.sheet.catSet=true;renderLayer()},omin:d=>{state.sheet.draft.min=+d.id;renderLayer()},oreq:()=>{const x=state.sheet.draft;x.required=!x.required;renderLayer()},
+ oneoff:d=>auth(adminOnly,()=>{state.sheet={type:'oneoff',enter:true,draft:{name:'',who:d.id||'grabs',date:TODAY,min:20,cat:'misc',diff:'medium',ins:'',required:false,grab:{k:'children'}}};render()},'to add a chore'),
+ owho:d=>{state.sheet.draft.who=d.id;renderLayer()},
+ ograb:d=>{const x=state.sheet.draft,g=x.grab||{k:'all'};if(d.id==='children'||d.id==='all')x.grab={k:d.id};else{const ids=g.k==='some'?[...(g.ids||[])]:[];const i=ids.indexOf(d.id);if(i<0)ids.push(d.id);else ids.splice(i,1);x.grab=ids.length?{k:'some',ids}:{k:'children'}}renderLayer()},odiff:d=>{state.sheet.draft.diff=d.id;renderLayer()},ocat:d=>{state.sheet.draft.cat=d.id;state.sheet.catSet=true;renderLayer()},omin:d=>{state.sheet.draft.min=+d.id;renderLayer()},oreq:()=>{const x=state.sheet.draft;x.required=!x.required;renderLayer()},
  orwtype:d=>{const x=state.sheet.draft;x.rw={...(x.rw||{}),type:d.id,approval:(x.rw&&x.rw.approval)||'manual'};x.rwTouched=true;renderLayer();setTimeout(()=>{const i=document.getElementById(d.id==='money'?'o-rwd':'o-rwn');if(i)i.focus()},30)},
  orwappr:()=>{const x=state.sheet.draft;x.rw.approval=x.rw.approval==='auto'?'manual':'auto';x.rwTouched=true;renderLayer()},
  oclaim:()=>{const x=state.sheet.draft;x.claimable=x.claimable===false;renderLayer()},
@@ -771,7 +779,7 @@ const A={
  newchore:()=>{const first=active().find(m=>m.role!=='admin')||active()[0];state.editor={id:null,draft:{name:'',cat:'kitchen',min:10,diff:'easy',ins:'',subs:[],rule:{k:'weekly',d:[dow(TODAY)]},who:first?.id,flex:true,policy:'keep',start:TODAY,end:''}};state.tab='admin';render();scrollTo(0,0)},
  templates:()=>{state.sheet={type:'templates',enter:true};renderLayer()},
  usetpl:d=>{const t=TEMPLATES[+d.id];state.sheet={type:'chorewiz',enter:true,step:2,tpl:+d.id,catSet:true,d:cwDraft({name:t.name,cat:t.cat,min:t.min,diff:t.diff,subs:[...t.subs]})};renderLayer()},
- edit:d=>auth(adminOnly,()=>{const v=vols.find(x=>x.id===d.id);if(v){const lr=linkedRewards(v.id)[0];state.sheet={type:'oneoff',enter:true,id:v.id,draft:{name:v.name,who:v.by||'grabs',date:v.date,min:v.min,cat:v.cat,diff:v.diff,ins:v.ins||'',required:!!v.required,claimable:!!v.claimable,
+ edit:d=>auth(adminOnly,()=>{const v=vols.find(x=>x.id===d.id);if(v){const lr=linkedRewards(v.id)[0];state.sheet={type:'oneoff',enter:true,id:v.id,draft:{name:v.name,who:v.by||'grabs',grab:v.grab||{k:'all'},date:v.date,min:v.min,cat:v.cat,diff:v.diff,ins:v.ins||'',required:!!v.required,claimable:!!v.claimable,
    rw:lr?{type:lr.type,cents:lr.cents,name:lr.name,approval:lr.approval}:{type:''}}};return render()}
   const c=chores.find(x=>x.id===d.id);if(!c)return;state.sheet=null;state.tab='admin';state.editor={id:c.id,draft:JSON.parse(JSON.stringify({name:c.name,cat:c.cat,min:c.min,diff:c.diff,ins:c.ins,subs:c.subs,rule:c.rule,who:c.who,flex:c.flex,policy:c.policy,start:c.start,end:c.end}))};render();scrollTo(0,0)},'to edit chores'),
  closeeditor:()=>{state.editor=null;render()},

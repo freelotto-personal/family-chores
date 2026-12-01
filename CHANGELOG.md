@@ -32,6 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Up for grabs: choose who can grab it, Kids (the default), Anyone, or just the people you tap (e.g. Vivi and Ella). Only they see the Claim button, the server refuses anyone else, and the chore's reward follows the same list. Existing grabs stay open to anyone.
 - Bonus chore tags say who can earn the bonus in plain words: "Kids only" or "Only Vivi and Ella" (was "Only Each child, separately").
 - Space between the "things need you" card and the card below it.
 - Demo site: a "Demo site" workflow builds the Vogt family with six weeks of history (streaks, badges, rewards, balances, money history, store items, goals and cheers) and deploys it to family-chores-demo, separate from the live site and the test copy.

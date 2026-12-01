@@ -45,7 +45,9 @@ export class Q {
 const reward_cfgOrNull = (hh: any, cfg: any) => hh.reward_cfg ? JSON.stringify(cfg) : null; // households that never set up rewards stay that way
 const parse = (s: any, fallback: any) => { if (s === null || s === undefined) return fallback; try { return JSON.parse(s); } catch { return fallback; } };
 const occRow = (o: any) => o && ({ ...o, subs: parse(o.subs, []), snap: parse(o.snap, {}), hist: parse(o.hist, []), vol: !!o.vol, on_time: o.on_time === null ? null : !!o.on_time });
-const choreRow = (c: any) => c && ({ ...c, subs: parse(c.subs, []), rule: parse(c.rule, { k: 'daily' }), flex: !!c.flex, claimable: !!c.claimable, required: !!c.required });
+const choreRow = (c: any) => c && ({ ...c, subs: parse(c.subs, []), rule: parse(c.rule, { k: 'daily' }), flex: !!c.flex, claimable: !!c.claimable, required: !!c.required, grab: parse(c.grab, null) as Grab | null });
+/** Who can claim an up-for-grabs chore. null = anyone. */
+type Grab = { k: 'children' } | { k: 'some'; ids: string[] };
 
 // ---------- crypto ----------
 const enc = new TextEncoder();
@@ -390,7 +392,7 @@ async function buildState(ctx: Ctx) {
     me,
     members: members.map((m: any) => ({ ...m, email: admin || me?.id === m.id ? m.email : undefined })),
     chores: chores.map(choreRow).map((c: any) => ({ id: c.id, kind: c.kind, name: c.name, cat: c.cat, min: c.min, diff: c.diff, ins: c.ins, subs: c.subs, rule: c.rule,
-      who: c.who, flex: c.flex, policy: c.policy, status: c.status, start: c.start_date, end: c.end_date || '', claimable: c.claimable, required: c.required, grp: c.grp || null })),
+      who: c.who, flex: c.flex, policy: c.policy, status: c.status, start: c.start_date, end: c.end_date || '', claimable: c.claimable, required: c.required, grp: c.grp || null, grab: c.grab || null })),
     occs: [...recent, ...older].map(occRow).map((o: any) => ({ id: o.id, cid: o.chore_id, orig: o.orig, due: o.due, who: o.who, origWho: o.orig_who, status: o.status, subs: o.subs,
       snap: o.snap, at: o.completed_at ? clock(o.completed_at, tz) : null, doneDate: o.done_date, by: o.completed_by, onTime: o.on_time, vol: o.vol, returned: o.returned, returnedBy: o.returned_by,
       pending: o.pending, hist: o.hist, version: o.version })),
@@ -501,18 +503,28 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
     if (r !== undefined) return r;
   }
   const nameOf = async (id: string) => (await member(id)).name;
+  /** Kids only, a few people, or anyone (null). Unknown or inactive people are dropped; nobody left means kids only. */
+  const cleanGrab = async (g: any): Promise<Grab | null> => {
+    if (!g || g.k === 'all') return null;
+    if (g.k === 'some') {
+      const act = new Set((await db.all('select id from members where household_id = ? and active = 1', hh.id)).map((m: any) => m.id as string));
+      const ids: string[] = [...new Set<string>((Array.isArray(g.ids) ? g.ids : []).map((x: any) => String(x)))].filter(id => act.has(id));
+      if (ids.length) return { k: 'some', ids };
+    }
+    return { k: 'children' };
+  };
   // A reward set while making a one-time or bonus chore: the same chore reward a parent could make under Rewards, kept in step with the chore.
   const rwMembers = async () => (await db.all('select id, name, role, active from members where household_id = ?', hh.id)).map((m: any) => ({ ...m, active: !!m.active }));
   const RW_EMOJI: Record<string, string> = { money: '💵', privilege: '⭐', experience: '🎉', item: '🎁', custom: '✨' };
-  const rewardOf = (cid: string, who: string | null, cname: string, r: any) => ({ type: RW_EMOJI[r.type] ? r.type : 'item', name: r.type === 'money' ? cname : String(r.name || '').trim(),
-    emoji: RW_EMOJI[r.type] || '🎁', cents: Math.round(Number(r.cents) || 0), scope: 'individual', elig: who ? { k: 'some', ids: [who] } : { k: 'all' },
+  const rewardOf = (cid: string, who: string | null, cname: string, r: any, grab: Grab | null = null) => ({ type: RW_EMOJI[r.type] ? r.type : 'item', name: r.type === 'money' ? cname : String(r.name || '').trim(),
+    emoji: RW_EMOJI[r.type] || '🎁', cents: Math.round(Number(r.cents) || 0), scope: 'individual', elig: who ? { k: 'some', ids: [who] } : grab || { k: 'all' },
     trig: { k: 'chore', chore: cid }, freq: { k: 'once' }, approval: r.approval === 'auto' ? 'auto' : 'manual', showOnChore: true });
   const rewardCheck = async (r: any) => { if (!r || !r.type) return; try { RW.cleanReward(rewardOf('check', null, 'check', r), today, await rwMembers()); } catch (e: any) { fail(e.message); } };
-  const choreReward = async (cid: string, who: string | null, cname: string, r: any) => {
+  const choreReward = async (cid: string, who: string | null, cname: string, r: any, grab: Grab | null = null) => {
     const ms = await rwMembers();
     const linked = (await db.all(`select id, trig from rewards where household_id = ? and status <> 'archived'`, hh.id)).filter((x: any) => { const t = parse(x.trig, {}); return t.k === 'chore' && t.chore === cid; });
     if (!r || !r.type) { for (const x of linked) await RDB.rewardAction(ctx, { type: 'rw_status', id: x.id, status: 'archived' }, ms); return; }
-    await RDB.rewardAction(ctx, { type: 'rw_save', id: linked[0]?.id, reward: rewardOf(cid, who, cname, r) }, ms);
+    await RDB.rewardAction(ctx, { type: 'rw_save', id: linked[0]?.id, reward: rewardOf(cid, who, cname, r, grab) }, ms);
   };
   const isLate = (o: any) => o.status === 'open' && o.due < today;
   const addHist = (id: string, line: string) => db.stmt(`update occurrences set hist = json_insert(hist, '$[#]', ?), version = version + 1 where id = ?`, line, id);
@@ -678,6 +690,12 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
       return {};
     }
     case 'claim': {
+      const g = choreRow(await db.first(`select * from chores where id = ? and household_id = ? and kind = 'oneoff'`, a.id, hh.id));
+      if (g?.grab?.k === 'children' && admin) fail('This one is for the kids.', 403);
+      if (g?.grab?.k === 'some' && !g.grab.ids.includes(me.id)) {
+        const names = (await Promise.all(g.grab.ids.map(id => nameOf(id).catch(() => '')))).filter(Boolean);
+        fail(`This one is for ${names.length ? names.join(' and ') : 'someone else'}.`, 403);
+      }
       // A single conditional update: if two people claim at once, only one gets it.
       const c = choreRow(await db.first(`update chores set who = ?, claimable = 0 where id = ? and household_id = ? and kind = 'oneoff' and claimable = 1 and who is null and status = 'active' returning *`, me.id, a.id, hh.id));
       if (!c) fail('Someone just claimed that one.', 409);
@@ -695,8 +713,9 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
       const required = !!who && !!a.required;
       const c = { id: uuid(), name: n.slice(0, 80), cat: CATS.includes(a.cat) ? a.cat : 'misc', min: Math.min(600, Math.max(1, Number(a.min) || 10)),
         diff: ['easy', 'medium', 'hard'].includes(a.diff) ? a.diff : 'medium', ins: String(a.ins || '').slice(0, 1000), subs: [] as string[] };
-      const stmts = [db.stmt(`insert into chores (id, household_id, kind, name, cat, min, diff, ins, rule, who, start_date, gen_from, claimable, required, created_at)
-        values (?, ?, 'oneoff', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, c.id, hh.id, c.name, c.cat, c.min, c.diff, c.ins, { k: 'once', date: a.date }, who, a.date, a.date, !who, required, now())];
+      const grab = who ? null : await cleanGrab(a.grab);
+      const stmts = [db.stmt(`insert into chores (id, household_id, kind, name, cat, min, diff, ins, rule, who, start_date, gen_from, claimable, required, grab, created_at)
+        values (?, ?, 'oneoff', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, c.id, hh.id, c.name, c.cat, c.min, c.diff, c.ins, { k: 'once', date: a.date }, who, a.date, a.date, !who, required, grab, now())];
       if (who) stmts.push(db.stmt(`insert into occurrences (id, household_id, chore_id, orig, due, who, orig_who, vol, snap, hist) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         uuid(), hh.id, c.id, a.date, a.date, who, who, !required, snapOf(c), [`Added by ${me.name}`]));
       await db.batch(stmts);
@@ -704,7 +723,7 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
         await note(who, 'info', `${b(me.name)} added ${required ? 'a chore' : 'a bonus chore'} for you: ${b(n)}, ${L.dayLabel(a.date)}.`, null, 'mine');
         await log(`gave ${esc(await nameOf(who))} a one-time ${required ? '' : 'bonus '}chore: ${b(n)} (${L.dayLabel(a.date)})`);
       } else await log(`posted ${b(n)} as up for grabs`);
-      await choreReward(c.id, who, c.name, a.reward);
+      await choreReward(c.id, who, c.name, a.reward, grab);
       return { id: c.id };
     }
     case 'oneoff_save': {
@@ -716,8 +735,9 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
       const required = !!who && !!a.required;
       const c = { name: n.slice(0, 80), cat: CATS.includes(a.cat) ? a.cat : 'misc', min: Math.min(600, Math.max(1, Number(a.min) || 10)),
         diff: ['easy', 'medium', 'hard'].includes(a.diff) ? a.diff : 'medium', ins: String(a.ins || '').slice(0, 1000), subs: c0.subs || [] };
-      await db.run(`update chores set name = ?, cat = ?, min = ?, diff = ?, ins = ?, rule = ?, who = ?, start_date = ?, gen_from = ?, claimable = ?, required = ? where id = ?`,
-        c.name, c.cat, c.min, c.diff, c.ins, { k: 'once', date: a.date }, who, a.date, a.date, !who && a.claimable !== false, required, c0.id);
+      const grab = who ? null : a.grab !== undefined ? await cleanGrab(a.grab) : c0.grab;
+      await db.run(`update chores set name = ?, cat = ?, min = ?, diff = ?, ins = ?, rule = ?, who = ?, start_date = ?, gen_from = ?, claimable = ?, required = ?, grab = ? where id = ?`,
+        c.name, c.cat, c.min, c.diff, c.ins, { k: 'once', date: a.date }, who, a.date, a.date, !who && a.claimable !== false, required, grab, c0.id);
       // its to-do follows along, unless someone already started or finished it
       if (who && who === c0.who && await db.first(`select 1 from occurrences where chore_id = ? and ${UNTOUCHED}`, c0.id))
         await db.run(`update occurrences set orig = ?, due = ?, vol = ?, snap = ?, version = version + 1 where chore_id = ? and ${UNTOUCHED}`, a.date, a.date, !required, snapOf(c), c0.id);
@@ -728,7 +748,10 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
             uuid(), hh.id, c0.id, a.date, a.date, who, who, !required, snapOf(c), [`Added by ${me.name}`]);
       }
       if (who && who !== c0.who) await note(who, 'info', `${b(me.name)} added ${required ? 'a chore' : 'a bonus chore'} for you: ${b(n)}, ${L.dayLabel(a.date)}.`, null, 'mine');
-      if (a.reward !== undefined) await choreReward(c0.id, who, c.name, a.reward);
+      if (a.reward !== undefined) await choreReward(c0.id, who, c.name, a.reward, grab);
+      else if (!who && JSON.stringify(grab) !== JSON.stringify(c0.grab)) // the reward follows who can grab it
+        for (const x of await db.all(`select id, trig from rewards where household_id = ? and status <> 'archived'`, hh.id))
+          if (parse(x.trig, {} as any).chore === c0.id) await db.run('update rewards set elig = ?, version = version + 1 where id = ?', JSON.stringify(grab || { k: 'all' }), x.id);
       await log(`edited ${b(n)}`);
       return {};
     }

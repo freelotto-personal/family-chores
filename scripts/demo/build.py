@@ -171,11 +171,11 @@ def build(v):
   for r in R: dad.act('rw_save', reward={**r, 'start': iso(TODAY), 'trackFrom': 'existing'})
   # bonus chores up for grabs, with money on them: one done last weekend, one waiting today
   car_day = MON - timedelta(days=2)
-  dad.act('oneoff_create', name='Wash the car', cat='outdoors', min=45, diff='medium', date=iso(TODAY))
-  dad.act('oneoff_create', name='Rake the front yard', cat='outdoors', min=30, diff='medium', date=iso(TODAY))
+  dad.act('oneoff_create', name='Wash the car', cat='outdoors', min=45, diff='medium', date=iso(TODAY), grab={'k': 'children'})
+  dad.act('oneoff_create', name='Rake the front yard', cat='outdoors', min=30, diff='medium', date=iso(TODAY), grab={'k': 'some', 'ids': [ID['Vivi'], ID['Ella']]})
   st = dad.state(); C = {c['name']: c['id'] for c in st['chores']}
   dad.act('rw_save', reward={'type': 'money', 'name': 'Wash the car', 'emoji': '🚗', 'cents': 500, 'scope': 'individual', 'elig': kids, 'trig': {'k': 'chore', 'chore': C['Wash the car']}, 'freq': {'k': 'each'}, 'approval': 'manual'})
-  dad.act('rw_save', reward={'type': 'money', 'name': 'Rake the front yard', 'emoji': '🍂', 'cents': 400, 'scope': 'individual', 'elig': kids, 'trig': {'k': 'chore', 'chore': C['Rake the front yard']}, 'freq': {'k': 'each'}, 'approval': 'auto'})
+  dad.act('rw_save', reward={'type': 'money', 'name': 'Rake the front yard', 'emoji': '🍂', 'cents': 400, 'scope': 'individual', 'elig': {'k': 'some', 'ids': [ID['Vivi'], ID['Ella']]}, 'trig': {'k': 'chore', 'chore': C['Rake the front yard']}, 'freq': {'k': 'each'}, 'approval': 'auto'})
   vince.act('claim', id=C['Wash the car'])
   st = vince.state(); car = [o for o in st['occs'] if o['cid'] == C['Wash the car']][0]
   vince.act('complete', id=car['id'])
