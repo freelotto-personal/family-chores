@@ -32,7 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
-- Schedule: a + next to each day (parents) to add a chore that day: just this once, or repeating (daily, some days each week, every other week, monthly) starting that day.
+- Schedule: an "+ Add a chore on Thursday" row under each day (parents) to add a chore that day: just this once, or repeating (daily, some days each week, every other week, monthly) starting that day.
 - New chore: pick several people (or All kids / Everyone) and each gets their own copy. Editing one offers "Also apply these changes to …" for the others.
 - Cheers and goal-entry reactions show the moment you tap; saving happens in the background (undone with a message if it fails).
 - Cheers (❤️ 🎉 👏) on real moments: parents tap ♡ on a finished chore; anyone can cheer an earned achievement; parents cheer a finished goal or its latest milestone (kids can cheer a parent's). One bundled notification per person per day ("Dad sent you 3 cheers today").

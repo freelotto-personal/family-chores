@@ -723,3 +723,7 @@ html.acting,html.acting *{cursor:progress}
 /* chore editor: apply to the other copies */
 .grpapply{padding:12px 14px;margin:12px 0}.grpapply label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}.grpapply input{width:20px;height:20px;flex:none;margin-top:1px}
 .agenda .dayh{align-items:center}.agenda .dayh small{margin-left:auto}
+/* "+ Add a chore on Thursday" under each day (Schedule, parents) */
+.addrow{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:8px;padding:10px 12px;border:1.5px dashed var(--line);border-radius:14px;background:transparent;color:var(--muted);font:inherit;font-weight:600;font-size:14px;cursor:pointer}
+.addrow svg{width:16px;height:16px}.addrow:hover,.addrow:focus-visible{border-color:var(--ink);color:var(--ink)}
+.addrow.sm{padding:6px 8px;font-size:13px;margin-top:6px}
