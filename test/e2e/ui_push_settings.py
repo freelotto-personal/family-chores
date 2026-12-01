@@ -17,7 +17,7 @@ async def main():
     print('key loaded:',await pg.evaluate("!!(PUSH&&PUSH.key)"),'| gear gone:',await pg.locator('.hgear').count()==0,'| row:',await pg.locator('.pushnudge').inner_text(),'| old card on page:',await pg.locator('main .pushcard').count())
     await pg.screenshot(path='/tmp/n1.png',clip={'x':0,'y':0,'width':390,'height':300})
     await pg.click('.pushnudge');await pg.wait_for_timeout(400)
-    print('sheet:',await pg.locator('.sheet h3').inner_text(),'|',(await pg.locator('.sheet .pushcard').inner_text())[:90].replace('\n',' '))
+    print('sheet:',await pg.locator('.sheet h3').inner_text(),'|',await pg.locator('.sheet p.small').first.inner_text())
     await pg.screenshot(path='/tmp/n2.png')
     print(errs or 'no errors');await b.close()
 asyncio.run(main())
