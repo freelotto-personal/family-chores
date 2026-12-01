@@ -293,6 +293,12 @@ def export():
     if '"sqlite_sequence"' in line or '_cf_' in line or 'sqlite_sequence' in line: continue
     if line.startswith('INSERT INTO') and any(line.startswith(f'INSERT INTO "{t}"') for t in skip): continue
     out.append(line)
+  # every table first, then the rows (rows can point at tables that sort later), then indexes
+  tables = [l for l in out if l.startswith('CREATE TABLE')]
+  first = ['households', 'members', 'chores', 'occurrences', 'trades', 'rewards', 'reward_awards']
+  rank = lambda l: next((i for i, t in enumerate(first) if l.startswith(f'INSERT INTO "{t}"')), len(first))
+  inserts = sorted([l for l in out if l.startswith('INSERT')], key=rank)
+  out = tables + inserts + [l for l in out if l not in tables and l not in inserts]
   path = os.path.join(ROOT, 'demo.sql')
   open(path, 'w').write('PRAGMA defer_foreign_keys = true;\n' + '\n'.join(out) + '\n')
   print('Wrote', path, f'({len(out)} statements)')
