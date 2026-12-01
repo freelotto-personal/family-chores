@@ -565,6 +565,8 @@ function render(){
 const SIDE='.chips,.pswitch,.achnav,.gmiles,.seg,.daypick';
 function sideSave(root){const out={};root.querySelectorAll(SIDE).forEach((e,i)=>{if(e.scrollLeft>0)out[e.className+'#'+i]=e.scrollLeft});return out}
 function sideRestore(root,saved){root.querySelectorAll(SIDE).forEach((e,i)=>{if(e.scrollWidth<=e.clientWidth+1)return;const k=e.className+'#'+i;if(saved[k]!=null)e.scrollLeft=saved[k];
+ // a new chore starts on Other (the last area): keep that row at its start until an area is picked or guessed
+ if(e.classList.contains('cw-cats')&&state.sheet&&!state.sheet.catSet&&state.sheet.d&&state.sheet.d.cat==='misc')return;
  const on=e.querySelector('.on,[aria-current]');if(on){const l=on.offsetLeft-e.offsetLeft,r=l+on.offsetWidth;if(l<e.scrollLeft)e.scrollLeft=Math.max(0,l-16);else if(r>e.scrollLeft+e.clientWidth)e.scrollLeft=r-e.clientWidth+16}})}
 /* Phone nav: the current-tab pill slides to the new tab (the bar is redrawn each time, so the pill remembers where it was) */
 let navPrev=null;const navMQ=matchMedia('(max-width:759px)'),calmMQ=matchMedia('(prefers-reduced-motion: reduce)');
