@@ -32,7 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
-- Notification settings moved off the Notifications page into their own sheet (the settings icon next to the title). The page shows one slim "Get a buzz on this phone · Turn on" line only while this phone isn't set up. Kids reach theirs the same way.
+- Notification settings moved off the Notifications page into their own sheet, opened from one slim row at the top: "Turn on notifications for this phone · Set up" until it's on, then "Notifications are on for this phone · Settings". Wording says "notified", not "buzz". Kids reach theirs the same way.
 - Navigation: the current-tab tint is neutral for everyone, and tabs size to their labels so the tint covers the whole word (e.g. Achievements).
 - Calmer navigation: no white edges or highlight lines; the current tab is a soft tint in the signed-in person's color (neutral when locked), with a colored icon and label.
 - The current-tab pill slides to the new tab with a little spring when you switch pages (off for people who turn on Reduce Motion).

@@ -1,5 +1,5 @@
 /* Homebase: push notifications on this phone (More › Notifications).
-   Each person turns them on for their own phone and picks what buzzes. On iPhone this only works once Homebase
+   Each person turns them on for their own phone and picks what they're notified about. On iPhone this only works once Homebase
    is on the Home Screen (iOS 16.4+), and the permission prompt must come from a tap. Tapping a notification opens the right screen. */
 let PUSH=null,pushSub;
 const pushSupported=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
@@ -13,18 +13,19 @@ const pushMine=()=>pushSub&&PUSH&&(PUSH.eps||[]).includes(pushSub.endpoint);
 function pushStatus(){const me=mem(state.me),mine=pushMine();let st,btn='';
  if(!pushSupported())st=isIOS()&&!standalone()?`To get notifications on this iPhone, add Homebase to your Home Screen first (Share › <b>Add to Home Screen</b>), then open it from there.`:'This browser can’t show notifications.';
  else if(Notification.permission==='denied')st=`Notifications are blocked for Homebase on this phone. Turn them on in your phone’s Settings › Notifications › Homebase, then come back.`;
- else if(mine){st=`<b>On for this phone.</b> ${esc(me.name)} gets a buzz for the things below.`;btn=`<button class="btn sm" data-a="pushtest">Send a test</button><button class="btn sm" data-a="pushoff">Turn off</button>`}
+ else if(mine){st=`<b>On for this phone.</b> ${esc(me.name)} is notified about the things below.`;btn=`<button class="btn sm" data-a="pushtest">Send a test</button><button class="btn sm" data-a="pushoff">Turn off</button>`}
  else if(pushSub){st=`This phone gets someone else’s notifications. Switch them to ${esc(me.name)}?`;btn=`<button class="btn sm pri" data-a="pushon">Use for ${esc(me.name)}</button>`}
- else{st=`Get a buzz on this phone${me.role==='admin'?' when something needs you':' for reminders, rewards and goals'}. Nothing is sent between 8:30 pm and 7 am.`;btn=`<button class="btn sm pri" data-a="pushon">${icon('bell')}Turn on</button>`}
+ else{st=`Get notified on this phone${me.role==='admin'?' when something needs you':' about reminders, rewards and goals'}. Nothing is sent between 8:30 pm and 7 am.`;btn=`<button class="btn sm pri" data-a="pushon">${icon('bell')}Turn on</button>`}
  return {st,btn,mine}}
 function sPushSettings(){if(!state.me||!PUSH||!PUSH.key)return'';const {st,btn,mine}=pushStatus(),cats=PUSH.cats||[],pf=PUSH.prefs||{};
  return `<div class="shead"><h3 style="flex:1">Notification settings</h3><button class="iconbtn x" data-a="close" aria-label="Close">${icon('x')}</button></div>
  <div class="card pushcard"><div class="pc-top"><span class="pc-ic">${icon('bell')}</span><div><b>This phone</b><p class="small">${st}</p>${btn?`<div class="pc-btns">${btn}</div>`:''}</div></div></div>
- ${mine&&cats.length?`<div class="sh"><h2>What buzzes</h2></div><div class="card" style="padding:4px 14px">${cats.map(([k,t,d])=>`<div class="toggle"><div><b>${t}</b>${d?`<span>${d}</span>`:''}</div><button class="sw ${pf[k]?'on':''}" data-a="pushpref" data-id="${k}" aria-pressed="${!!pf[k]}" aria-label="${t}"></button></div>`).join('')}</div>`:''}`}
-/* the gear in the page header, and one slim line on the page only while this phone isn't set up */
-const pushGear=()=>state.me&&PUSH&&PUSH.key?`<button class="iconbtn hgear" data-a="pushsettings" aria-label="Notification settings">${icon('sliders')}</button>`:'';
-function pushNudge(){if(!state.me||!PUSH||!PUSH.key||pushMine())return'';if(pushSupported()&&Notification.permission==='denied')return'';
- return `<button class="addrow pushnudge" data-a="pushsettings">${icon('bell')}Get a buzz on this phone · <b>Turn on</b></button>`}
+ ${mine&&cats.length?`<div class="sh"><h2>Notify me about</h2></div><div class="card" style="padding:4px 14px">${cats.map(([k,t,d])=>`<div class="toggle"><div><b>${t}</b>${d?`<span>${d}</span>`:''}</div><button class="sw ${pf[k]?'on':''}" data-a="pushpref" data-id="${k}" aria-pressed="${!!pf[k]}" aria-label="${t}"></button></div>`).join('')}</div>`:''}`}
+/* one slim row at the top of the page opens the settings: "Turn on notifications…" until this phone is set up, then "Notifications are on · Settings" */
+const pushGear=()=>'';
+function pushNudge(){if(!state.me||!PUSH||!PUSH.key)return'';
+ const label=pushMine()?`Notifications are on for this phone · <b>Settings</b>`:pushSupported()&&Notification.permission==='denied'?`Notifications are blocked on this phone · <b>How to fix</b>`:`Turn on notifications for this phone · <b>Set up</b>`;
+ return `<button class="addrow pushnudge" data-a="pushsettings">${icon('bell')}${label}</button>`}
 /* where a tapped notification goes */
 function goLink(link){link=String(link||'');
  if(link.startsWith('occ:')&&occs[link.slice(4)])return A.open({id:link.slice(4)});
