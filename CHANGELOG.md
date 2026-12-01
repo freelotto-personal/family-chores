@@ -32,6 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Schedule board: "+ Add a chore for Vivi" under each person (people with no chores show too). It opens New chore with that person picked; unsaved board changes stay put.
 - Schedule: an "+ Add a chore on Thursday" row under each day (parents) to add a chore that day: just this once, or repeating (daily, some days each week, every other week, monthly) starting that day.
 - New chore: pick several people (or All kids / Everyone) and each gets their own copy. Editing one offers "Also apply these changes to …" for the others.
 - Cheers and goal-entry reactions show the moment you tap; saving happens in the background (undone with a message if it fails).
