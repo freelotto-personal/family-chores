@@ -32,6 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Rows that scroll sideways (name filters, chips, the person switcher) keep their place when you tap one, and the one you picked stays in view, instead of jumping back to the start.
 - Schedule board: "+ Add a chore for Vivi" under each person (people with no chores show too). It opens New chore with that person picked; unsaved board changes stay put.
 - Schedule: an "+ Add a chore on Thursday" row under each day (parents) to add a chore that day: just this once, or repeating (daily, some days each week, every other week, monthly) starting that day.
 - New chore: pick several people (or All kids / Everyone) and each gets their own copy. Editing one offers "Also apply these changes to …" for the others.
