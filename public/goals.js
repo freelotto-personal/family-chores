@@ -122,9 +122,10 @@ function goalsOverview(){if(!GOALS)return'';const live=g=>g.status==='active'||g
   ${stale.filter(g=>g.who===m.id).map(g=>`<div class="gov-stale">${icon('alert')}<span>Nothing logged for <b>${esc(g.name)}</b> in over 2 weeks. Pause it for now, or check in?</span><button class="btn sm" data-a="goalpause" data-id="${g.id}">Pause</button></div>`).join('')}</div>`).join('')}</div>`}
 
 /* ---------- on a person's page (My Chores, or a parent looking at a kid) ---------- */
-function goalsSection(id){if(!GOALS)return'';const m=mem(id),me=state.me,adm=me&&isAdmin(me),self=me===id,L=goalsOf(id);
- if(!adm&&!self)return''; // goals are personal: siblings (and a locked screen) don't see them
- if(m.role==='admin'&&!L.length)return'';
+function goalsSection(id){if(!GOALS)return'';const m=mem(id),me=state.me,adm=me&&isAdmin(me),self=me===id,L=goalsOf(id),parent=m.role==='admin';
+ if(!adm&&!self&&!(parent&&me))return''; // kids' goals are personal: siblings (and a locked screen) don't see them; parents' goals are for everyone to see
+ if(parent&&!L.length&&!self)return'';
+ if(parent&&self&&!L.length)return `<div class="sh"><h2>My goals</h2></div><div class="card goal-empty"><span class="gemo">🌱</span><div><b>Lead by example</b><p class="small">Set a goal of your own, like reading, a workout or learning something new. Your kids will see it on your page and can cheer you on.</p><button class="btn pri" data-a="goalwiz" data-id="${id}">${icon('plus')}New goal</button></div></div>`;
  const act_=L.filter(g=>g.status==='active'),pend=L.filter(g=>g.status==='pending'),paused=L.filter(gPaused);
  let h=`<div class="sh"><h2>${self?'My goals':`${esc(m.name)}’s goals`}</h2>${adm||self?`<button class="link" data-a="goalwiz" data-id="${id}">${icon('plus')}New goal</button>`:''}</div>`;
  if(!L.length)return h+`<div class="card goal-empty"><span class="gemo">🌱</span><div><b>${self?'Something you want to get better at?':`Nothing yet for ${esc(m.name)}`}</b><p class="small">Reading, practice, learning about something new. Goals count progress each week. They’re never late and never affect chores.</p>
@@ -218,13 +219,13 @@ function sGoalEdit(){const s=state.sheet,d=s.d,m=mem(d.who),adm=state.me&&isAdmi
  <div class="sfoot"><span style="flex:1"></span><button class="btn" data-a="close">Cancel</button><button class="btn pri" data-a="goalsave">${isNew?(adm?'Add goal':'Send to a parent'):'Save'}</button></div>`}
 
 /* Step by step, in kid language: what kind → which one + emoji → how much → (kids) why → send. Parents use the same steps to add one. */
-function sGoalWiz(){const s=state.sheet,d=s.d,m=mem(d.who),adm=state.me&&isAdmin(state.me),fin=d.mode==='finish',KL=fin?FKINDS:GKINDS,K=KL.find(x=>x.k===d.kind),u=GUNIT[d.unit]||GUNIT.min,last=adm?4:5;
- const top=`<div class="shead"><h3 style="flex:1">${adm?`New goal for ${esc(m.name)}`:'New goal'}</h3><button class="iconbtn x" data-a="close" aria-label="Close">${icon('x')}</button></div><div class="gsteps">${[...Array(last)].map((_,i)=>`<i class="${i<s.step?'on':''}"></i>`).join('')}</div>`;
+function sGoalWiz(){const s=state.sheet,d=s.d,m=mem(d.who),adm=state.me&&isAdmin(state.me),self=d.who===state.me,fin=d.mode==='finish',KL=fin?FKINDS:GKINDS,K=KL.find(x=>x.k===d.kind),u=GUNIT[d.unit]||GUNIT.min,last=adm?4:5;
+ const top=`<div class="shead"><h3 style="flex:1">${adm&&!self?`New goal for ${esc(m.name)}`:'New goal'}</h3><button class="iconbtn x" data-a="close" aria-label="Close">${icon('x')}</button></div><div class="gsteps">${[...Array(last)].map((_,i)=>`<i class="${i<s.step?'on':''}"></i>`).join('')}</div>`;
  const nav=(ok,label)=>`<div class="sfoot">${s.step>1?`<button class="btn" data-a="gwback">Back</button>`:''}<span style="flex:1"></span><button class="btn pri" data-a="${s.step===last?'gwsend':'gwnext'}" ${ok?'':'disabled'}>${label||'Next'}</button></div>`;
- if(s.step===1)return top+`<h2 class="gw-q">${adm?`What kind of goal for ${esc(m.name)}?`:'What kind of goal?'}</h2><div class="gkinds gmodes">
+ if(s.step===1)return top+`<h2 class="gw-q">${adm&&!self?`What kind of goal for ${esc(m.name)}?`:'What kind of goal?'}</h2><div class="gkinds gmodes">
   <button class="gkind ${s.pickedMode&&!fin?'on':''}" data-a="gwmode" data-id="week"><span>🔁</span><b>Every week</b><small>Keep at something, like reading 2 hours a week or practicing 3 times</small></button>
   <button class="gkind ${s.pickedMode&&fin?'on':''}" data-a="gwmode" data-id="finish"><span>🏁</span><b>Finish something</b><small>Get one thing done by a date, like a book, a class or a project</small></button></div>`;
- if(s.step===2)return top+`<h2 class="gw-q">${fin?(adm?`What should ${esc(m.name)} finish?`:'What do you want to finish?'):(adm?`What should ${esc(m.name)} work on?`:'What do you want to get better at?')}</h2><div class="gkinds">${KL.map(x=>`<button class="gkind ${d.kind===x.k?'on':''}" data-a="gwkind" data-id="${x.k}"><span>${x.e}</span><b>${x.t}</b></button>`).join('')}</div>${nav(!!d.kind)}`;
+ if(s.step===2)return top+`<h2 class="gw-q">${fin?(adm&&!self?`What should ${esc(m.name)} finish?`:'What do you want to finish?'):(adm&&!self?`What should ${esc(m.name)} work on?`:'What do you want to get better at?')}</h2><div class="gkinds">${KL.map(x=>`<button class="gkind ${d.kind===x.k?'on':''}" data-a="gwkind" data-id="${x.k}"><span>${x.e}</span><b>${x.t}</b></button>`).join('')}</div>${nav(!!d.kind)}`;
  if(s.step===3)return top+`<h2 class="gw-q">${K.q||`Name it and pick an emoji`}</h2>
   ${K.q?`<div class="field"><input data-gw="what" value="${esc(d.what||'')}" maxlength="30" placeholder="${esc(K.ph||'')}" style="font-size:18px" autofocus></div>`:''}
   <div class="field"><label for="gw-name">Goal name <span class="small">(change it if you like)</span></label><div class="gprev"><span class="gemo lg">${esc(d.emoji)}</span><input id="gw-name" data-gw="name" value="${esc(d.name)}" maxlength="40" style="font-weight:700"></div></div>
@@ -256,7 +257,7 @@ function gFinCheer(id,msg){const g=GOALS.find(x=>x.id===id);if(g&&g.done){toast(
 /* a parent's cheer on an entry: parents tap one (tap again to take it back); kids see what came back */
 const GREACT=['❤️','🎉','👏'];
 function gReact(l,g){const me=state.me,adm=me&&isAdmin(me),who=l.rby&&mem(l.rby);
- if(adm&&me!==g.who)return `<div class="greact">${GREACT.map(e=>`<button class="${l.react===e?'on':''}" data-a="greact" data-id="${l.id}" data-e="${e}" aria-label="React ${e}" aria-pressed="${l.react===e}">${e}</button>`).join('')}</div>`;
+ if((adm||mem(g.who).role==='admin')&&me&&me!==g.who)return `<div class="greact">${GREACT.map(e=>`<button class="${l.react===e?'on':''}" data-a="greact" data-id="${l.id}" data-e="${e}" aria-label="React ${e}" aria-pressed="${l.react===e}">${e}</button>`).join('')}</div>`;
  return l.react?`<div class="greact got">${l.react} <span class="small">from ${esc(who?who.name:'a parent')}</span></div>`:''}
 /* before = gMiles(g) from just before logging; cheer for whatever is newly earned */
 function gMileCheer(g,before){const M=gMiles(g),t=M.tot.filter((x,i)=>x.on&&!before.tot[i].on).at(-1),s=M.str.filter((x,i)=>x.on&&!before.str[i].on).at(-1);if(!t&&!s)return false;

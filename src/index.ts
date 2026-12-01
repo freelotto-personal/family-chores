@@ -396,7 +396,7 @@ async function buildState(ctx: Ctx) {
     notes: notes.filter(visible).map((n: any) => ({ id: n.id, to: n.to_id || 'admins', kind: n.kind, text: n.body, trade: n.trade_id, link: n.link, unread: !!n.unread, when: when(n.created_at) })),
     log: activity.map((a: any) => ({ who: a.who, text: a.body, when: when(a.at) })),
     pauses: pauses.map((p: any) => ({ id: p.id, who: p.who, label: p.label, from: p.from_date, to: p.to_date })),
-    ...(hh.rules.goals ? G.forViewer(await G.loadAll(db, hh.id), me) : { goals: null, glogs: [] }),
+    ...(hh.rules.goals ? G.forViewer(await G.loadAll(db, hh.id), me, new Set(members.filter((m: any) => m.role === 'admin').map((m: any) => m.id))) : { goals: null, glogs: [] }),
     push: await (async () => { const key = await PUSH.publicKey(db, ctx.env); if (!key || !me) return { key };
       const row = await db.first('select push_prefs from members where id = ?', me.id), eps = (await db.all('select endpoint from push_subs where member_id = ?', me.id)).map((r: any) => r.endpoint as string);
       return { key, prefs: PUSH.prefsOf(row || {}), cats: admin ? [...PUSH.CATS.parent, ...PUSH.CATS.kid.filter(c => c[0] !== 'remind')] : PUSH.CATS.kid, eps }; })(),

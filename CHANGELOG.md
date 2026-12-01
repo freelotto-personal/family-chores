@@ -32,6 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Parents can set goals for themselves ("Lead by example" on their own page). Parents' goals are visible to the whole family, kids can cheer their entries (❤️ 🎉 👏), and parents earn goal achievements too. Kids' goals stay private to them and parents.
 - On someone's page (from Family), a row of everyone at the top: tap to jump to another person, with how many chores they have left today (or ✓).
 - Page header date is shorter: "Monday, Nov 30", and "Mon, Nov 30" on phones, so it stays on one line.
 - Kids land on My Chores: when they unlock from the Family screen, and when they open the app already signed in on their own phone. Unlocking mid-action keeps them where they were; shared screens still rest on Family.

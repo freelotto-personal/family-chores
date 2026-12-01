@@ -33,10 +33,11 @@ export async function loadAll(db: Q, hhId: string) {
   return { goals: g.map(goalRow), logs: l.map(logRow) };
 }
 
-/** What a viewer may see: parents see everyone's goals, a kid only their own, a locked screen none. */
-export function forViewer(all: { goals: Goal[]; logs: Log[] }, me: any) {
+/** What a viewer may see: parents see everyone's goals; a kid sees their own, plus their parents' goals (parents lead by example);
+ *  a locked screen sees none. */
+export function forViewer(all: { goals: Goal[]; logs: Log[] }, me: any, parentIds: Set<string> = new Set()) {
   if (!me) return { goals: [], glogs: [] };
-  const goals = all.goals.filter(g => g.status !== 'removed' && (me.role === 'admin' || g.who === me.id));
+  const goals = all.goals.filter(g => g.status !== 'removed' && (me.role === 'admin' || g.who === me.id || (parentIds.has(g.who) && g.status !== 'pending')));
   const ids = new Set(goals.map(g => g.id));
   return { goals: goals.map(g => ({ ...g, created: g.start })), glogs: all.logs.filter(l => ids.has(l.gid)) };
 }
@@ -258,10 +259,11 @@ export async function goalAction(ctx: Ctx, a: any, logAct: (t: string) => Promis
       await db.batch(S);
       return { finished };
     }
-    case 'goal_react': { // a parent cheers an entry; the kid hears about it once
-      needAdmin();
-      const l = await db.first('select l.*, g.who, g.name from goal_logs l join goals g on g.id = l.goal_id where l.id = ? and l.household_id = ?', String(a.id), hh.id);
+    case 'goal_react': { // a parent cheers a kid's entry, and anyone can cheer a parent's; the owner hears about it once
+      const l = await db.first('select l.*, g.who, g.name, m.role as owner_role from goal_logs l join goals g on g.id = l.goal_id join members m on m.id = g.who where l.id = ? and l.household_id = ?', String(a.id), hh.id);
       if (!l) fail('That entry is gone.', 404);
+      if (l.who === me.id) fail('Cheer someone else’s entry.');
+      if (!admin && l.owner_role !== 'admin') fail('Only a parent can do that.', 403);
       const e = a.emoji ? String(a.emoji) : null; if (e && !['❤️', '🎉', '👏', '🔥', '⭐'].includes(e)) fail('Pick a reaction.');
       const S = [db.stmt('update goal_logs set react = ?, react_by = ? where id = ?', e, e ? me.id : null, l.id)];
       if (e && l.who !== me.id) S.push(note(`goal:${l.id}:react`, l.who, 'goal', `${b(me.name)} ${e} ${l.note ? `your note on ${b(l.name)}: “${esc(l.note)}”` : `your ${b(l.name)} entry`}`, `goal:${l.goal_id}`));
