@@ -13,13 +13,16 @@ function sChoreWiz(){const s=state.sheet,d=s.d,last=4,r=d.rule;
   ${tpl.length?`<div class="field"><label>${q?'Matching templates':'Or start from a template'} <span class="small">(fills in steps and minutes)</span></label><div class="chips cw-tpl">${tpl.map(x=>`<button class="chip ${s.tpl===x.i?'on':''}" data-a="cwtpl" data-id="${x.i}">${icon(x.t.cat)}${esc(x.t.name)}</button>`).join('')}</div></div>`:''}
   ${nav(!!d.name.trim())}`}
  if(s.step===2){const load=weeklyLoad();
-  return top+`<h2 class="gw-q">Who does it?</h2><div class="gkinds">${active().map(m=>`<button class="gkind cw-who ${d.who===m.id&&s.pickedWho?'on':''}" data-a="cwwho" data-id="${m.id}" style="--c:${m.color}">${av(m,'lg')}<b>${esc(m.name)}</b><small>${load[m.id]||0} of ${m.target||60} min a week now</small></button>`).join('')}</div>
-  <p class="small" style="margin-top:12px">You choose. Homebase never hands out chores on its own.</p>`}
+  const W=d.whos||[],kids=active().filter(m=>m.role!=='admin').map(m=>m.id),everyone=active().map(m=>m.id),same=(a,b)=>a.length===b.length&&a.every(x=>b.includes(x));
+  return top+`<h2 class="gw-q">Who does it?</h2><p class="small" style="margin:-6px 0 10px">Pick one person, or several if each of them does it.</p>
+  <div class="chips" style="margin-bottom:10px;flex-wrap:wrap">${kids.length>1?`<button class="chip ${same(W,kids)?'on':''}" data-a="cwwhoall" data-id="kids">${icon('users')}All kids</button>`:''}<button class="chip ${same(W,everyone)?'on':''}" data-a="cwwhoall" data-id="all">${icon('users')}Everyone</button></div>
+  <div class="gkinds">${active().map(m=>`<button class="gkind cw-who ${W.includes(m.id)?'on':''}" data-a="cwwho" data-id="${m.id}" style="--c:${m.color}" aria-pressed="${W.includes(m.id)}">${av(m,'lg')}<b>${esc(m.name)}</b><small>${load[m.id]||0} of ${m.target||60} min a week now</small></button>`).join('')}</div>
+  <p class="small" style="margin-top:12px">${W.length>1?`Each of them gets their own “${esc(d.name)}” to check off.`:'You choose. Homebase never hands out chores on its own.'}</p>${nav(W.length>0)}`}
  if(s.step===3){const days=r.d||[];
   return top+`<h2 class="gw-q">How often?</h2><div class="gkinds">${[['daily','Every day','📅'],['weekly','Some days each week','🗓️'],['biweekly','Every other week','↔️'],['monthly','Once a month','🌙']].map(([k,t,e])=>`<button class="gkind ${r.k===k?'on':''}" data-a="cwkind" data-id="${k}"><span>${e}</span><b>${t}</b></button>`).join('')}</div>
   ${r.k==='weekly'||r.k==='biweekly'?`<div class="field" style="margin-top:14px"><label>On these days</label><div class="daypick">${DS.map((n,i)=>`<button class="${days.includes(i)?'on':''}" data-a="cwday" data-id="${i}" aria-pressed="${days.includes(i)}">${n.slice(0,2)}</button>`).join('')}</div></div>`:''}
   ${r.k==='monthly'?`<div class="field" style="margin-top:14px"><label for="cw-md">On day</label><select id="cw-md" data-cwr="day">${[...Array(31)].map((_,i)=>`<option value="${i+1}" ${+r.day===i+1?'selected':''}>${i+1}${['st','nd','rd'][((i+1)%100>10&&(i+1)%100<14)?3:(i+1)%10-1]||'th'} of the month</option>`).join('')}</select><span class="small">In shorter months it lands on the last day.</span></div>`:''}
-  <p class="bdg-sentence" style="font-size:16px;text-align:left;margin:12px 0 0">${esc(d.name)} · ${esc(memOr(d.who).name)} · ${ruleText(r)}</p>
+  <p class="bdg-sentence" style="font-size:16px;text-align:left;margin:12px 0 0">${esc(d.name)} · ${esc(andList((d.whos&&d.whos.length?d.whos:[d.who]).map(x=>memOr(x).name)))} · ${ruleText(r)}${d.start>TODAY?` · starting ${md(d.start)}`:''}</p>
   ${nav(!((r.k==='weekly'||r.k==='biweekly')&&!days.length))}`}
  return top+`<h2 class="gw-q">How big is it?</h2>
   <div class="field"><label>Minutes</label><div class="chips">${CW_MIN.map(n=>`<button class="chip ${+d.min===n?'on':''}" data-a="cwmin" data-id="${n}">${n} min</button>`).join('')}</div>
@@ -32,19 +35,20 @@ function sChoreWiz(){const s=state.sheet,d=s.d,last=4,r=d.rule;
 const cwDraft=x=>({name:'',cat:'misc',min:10,diff:'easy',ins:'',subs:[],rule:{k:'weekly',d:[dow(TODAY)]},who:(active().find(m=>m.role!=='admin')||active()[0])?.id,flex:true,policy:'keep',start:TODAY,end:'',...(x||{})});
 Object.assign(A,{
  /* every "New chore" button opens the steps; the full editor is still one tap away ("More options") */
- newchore:d=>auth(adminOnly,()=>{const who=d&&d.who&&mem(d.who)?d.who:undefined;state.sheet={type:'chorewiz',enter:true,step:1,d:cwDraft(who?{who}:{}),pickedWho:!!who};renderLayer()},'to add chores'),
+ newchore:d=>auth(adminOnly,()=>{const who=d&&d.who&&mem(d.who)?d.who:undefined;state.sheet={type:'chorewiz',enter:true,step:1,d:cwDraft(who?{who,whos:[who]}:{}),pickedWho:!!who};renderLayer()},'to add chores'),
  newchoreFull:d=>{const first=active().find(m=>m.role!=='admin')||active()[0];state.editor={id:null,draft:cwDraft(d||{who:first?.id})};state.tab='admin';render();scrollTo(0,0)},
  cwcat:d=>{state.sheet.d.cat=d.id;state.sheet.catSet=true;renderLayer()},
  cwtpl:d=>{const s=state.sheet,t=TEMPLATES[+d.id];Object.assign(s.d,{name:t.name,cat:t.cat,min:t.min,diff:t.diff,subs:[...t.subs]});s.tpl=+d.id;s.catSet=true;renderLayer()},
- cwwho:d=>{const s=state.sheet;s.d.who=d.id;s.pickedWho=true;s.step=3;renderLayer()},
- cwkind:d=>{const r=state.sheet.d.rule;r.k=d.id;if((d.id==='weekly'||d.id==='biweekly')&&!(r.d&&r.d.length))r.d=[dow(TODAY)];if(d.id==='monthly'){r.day=r.day||D(TODAY).getUTCDate();delete r.nth;delete r.weekday}renderLayer()},
+ cwwho:d=>{const s=state.sheet,W=s.d.whos||[];s.d.whos=W.includes(d.id)?W.filter(x=>x!==d.id):[...W,d.id];s.d.who=s.d.whos[0]||s.d.who;s.pickedWho=s.d.whos.length>0;renderLayer()},
+ cwwhoall:d=>{const s=state.sheet,L=active().filter(m=>d.id==='all'||m.role!=='admin').map(m=>m.id);s.d.whos=L;s.d.who=L[0];s.pickedWho=true;renderLayer()},
+ cwkind:d=>{const s=state.sheet,r=s.d.rule,base=s.d.start||TODAY;r.k=d.id;if((d.id==='weekly'||d.id==='biweekly')&&!(r.d&&r.d.length))r.d=[dow(base)];if(d.id==='monthly'){r.day=r.day||D(base).getUTCDate();delete r.nth;delete r.weekday}renderLayer()},
  cwday:d=>{const r=state.sheet.d.rule,i=+d.id;r.d=(r.d||[]).includes(i)?r.d.filter(x=>x!==i):[...(r.d||[]),i].sort();renderLayer()},
  cwmin:d=>{state.sheet.d.min=+d.id;renderLayer()},
  cwdiff:d=>{state.sheet.d.diff=d.id;renderLayer()},
  cwnext:()=>{const s=state.sheet;s.step=s.step===1&&s.pickedWho?3:s.step+1;renderLayer()},
  cwback:()=>{const s=state.sheet;s.step--;renderLayer()},
  cwmore:()=>{const d=JSON.parse(JSON.stringify(state.sheet.d));state.sheet=null;renderLayer();A.newchoreFull(d)},
- cwsend:async()=>{const d=state.sheet.d;if(await act('chore_save',{id:null,chore:d})){state.sheet=null;renderLayer();render();toast(`${esc(d.name)} is on ${esc(memOr(d.who).name)}’s schedule.`)}},
+ cwsend:async()=>{const d=state.sheet.d,W=d.whos&&d.whos.length?d.whos:[d.who];if(await act('chore_save',{id:null,chore:{...d,who:W[0],whos:W}})){state.sheet=null;renderLayer();render();toast(W.length>1?`${esc(d.name)} is on ${W.length} schedules.`:`${esc(d.name)} is on ${esc(memOr(W[0]).name)}’s schedule.`)}},
 });
 
 /* ---------- New reward: what → who → what earns it → how often ---------- */

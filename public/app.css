@@ -716,3 +716,10 @@ html.acting,html.acting *{cursor:progress}
 .cheer1{flex:none;width:40px;height:40px;border:0;background:none;font-size:20px;cursor:pointer;color:var(--muted);border-radius:50%}.cheer1.on{color:inherit}
 .tag.cheer{background:color-mix(in srgb,var(--late) 10%,var(--surface))}
 .gcheer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-2px 0 10px}.gcheer .cheers{margin-top:0}
+/* add a chore on a day (Schedule) */
+.dayh{display:flex;align-items:center;gap:8px}.dayh small{margin-left:auto}
+.dayadd{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;padding:0}
+.dayadd svg{width:16px;height:16px}.wcol h4 .dayadd{width:24px;height:24px;margin-left:4px}.wcol h4 .dayadd svg{width:13px;height:13px}
+/* chore editor: apply to the other copies */
+.grpapply{padding:12px 14px;margin:12px 0}.grpapply label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}.grpapply input{width:20px;height:20px;flex:none;margin-top:1px}
+.agenda .dayh{align-items:center}.agenda .dayh small{margin-left:auto}

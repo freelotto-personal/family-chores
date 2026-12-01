@@ -388,7 +388,7 @@ async function buildState(ctx: Ctx) {
     me,
     members: members.map((m: any) => ({ ...m, email: admin || me?.id === m.id ? m.email : undefined })),
     chores: chores.map(choreRow).map((c: any) => ({ id: c.id, kind: c.kind, name: c.name, cat: c.cat, min: c.min, diff: c.diff, ins: c.ins, subs: c.subs, rule: c.rule,
-      who: c.who, flex: c.flex, policy: c.policy, status: c.status, start: c.start_date, end: c.end_date || '', claimable: c.claimable, required: c.required })),
+      who: c.who, flex: c.flex, policy: c.policy, status: c.status, start: c.start_date, end: c.end_date || '', claimable: c.claimable, required: c.required, grp: c.grp || null })),
     occs: [...recent, ...older].map(occRow).map((o: any) => ({ id: o.id, cid: o.chore_id, orig: o.orig, due: o.due, who: o.who, origWho: o.orig_who, status: o.status, subs: o.subs,
       snap: o.snap, at: o.completed_at ? clock(o.completed_at, tz) : null, doneDate: o.done_date, by: o.completed_by, onTime: o.on_time, vol: o.vol, returned: o.returned, returnedBy: o.returned_by,
       pending: o.pending, hist: o.hist, version: o.version })),
@@ -748,7 +748,10 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
       const n = String(d.name || '').trim(); if (!n) fail('Give the chore a name.');
       const start = L.isDate(d.start) ? d.start : today;
       let rule: L.Rule; try { rule = L.cleanRule(d.rule, start); } catch (e: any) { fail(e.message); }
-      const who = (await member(d.who)).id;
+      // several people at once ("each of them does it"): one chore per person, linked so later changes can go to all of them
+      const whos: string[] = [...new Set<string>((Array.isArray(d.whos) && d.whos.length ? d.whos : [d.who]).map(String))];
+      for (const w of whos) await member(w);
+      const who = whos[0];
       const v = { name: n.slice(0, 80), cat: CATS.includes(d.cat) ? d.cat : 'misc', min: Math.min(600, Math.max(1, Math.round(Number(d.min) || 1))),
         diff: ['easy', 'medium', 'hard'].includes(d.diff) ? d.diff : 'easy', ins: String(d.ins || '').slice(0, 2000),
         subs: (Array.isArray(d.subs) ? d.subs : []).map((s: unknown) => String(s).trim().slice(0, 80)).filter(Boolean).slice(0, 20),
@@ -759,6 +762,27 @@ async function doAction(ctx: Ctx, a: any): Promise<unknown> {
         await db.run(`update chores set name = ?, cat = ?, min = ?, diff = ?, ins = ?, subs = ?, rule = ?, who = ?, flex = ?, policy = ?, start_date = ?, end_date = ?, gen_from = ? where id = ?`,
           v.name, v.cat, v.min, v.diff, v.ins, v.subs, rule!, who, v.flex, v.policy, start, v.end, today, id);
         await log(old.who !== who ? `changed ${b(v.name)} from ${esc(await nameOf(old.who))} to ${esc(await nameOf(who))}, from today on` : `edited ${b(v.name)}`);
+        if (a.group && old.grp) { // "also apply to the others": same chore, their own person
+          const sibs = await db.all(`select id, who from chores where household_id = ? and grp = ? and id <> ? and kind = 'recurring' and status <> 'archived'`, hh.id, old.grp, id);
+          for (const sb of sibs) {
+            await db.run(`update chores set name = ?, cat = ?, min = ?, diff = ?, ins = ?, subs = ?, rule = ?, flex = ?, policy = ?, start_date = ?, end_date = ?, gen_from = ? where id = ?`,
+              v.name, v.cat, v.min, v.diff, v.ins, v.subs, rule!, v.flex, v.policy, start, v.end, today, sb.id);
+            await regenerate(ctx, sb.id);
+          }
+          if (sibs.length) await log(`applied the same change to ${sibs.length} other ${sibs.length === 1 ? 'copy' : 'copies'} of ${b(v.name)}`);
+        }
+      } else if (whos.length > 1) {
+        const grp = uuid(), ids: string[] = [];
+        for (const w of whos) {
+          const cid = uuid(); ids.push(cid);
+          await db.run(`insert into chores (id, household_id, kind, name, cat, min, diff, ins, subs, rule, who, flex, policy, start_date, end_date, gen_from, created_at, grp)
+            values (?, ?, 'recurring', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, cid, hh.id, v.name, v.cat, v.min, v.diff, v.ins, v.subs, rule!, w, v.flex, v.policy,
+            start, v.end, today > start ? today : start, now(), grp);
+          await regenerate(ctx, cid);
+        }
+        const names = await Promise.all(whos.map(nameOf));
+        await log(`created ${b(v.name)} for ${esc(names.length < 3 ? names.join(' and ') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1))}`);
+        return { id: ids[0], ids };
       } else {
         id = uuid();
         await db.run(`insert into chores (id, household_id, kind, name, cat, min, diff, ins, subs, rule, who, flex, policy, start_date, end_date, gen_from, created_at)
