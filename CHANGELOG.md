@@ -32,6 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- A person's page (parents): "+ Add a chore for Vivi" under Today, with Just this once or It repeats. Replaces the old "One-time chore" link.
 - Rows that scroll sideways (name filters, chips, the person switcher) keep their place when you tap one, and the one you picked stays in view, instead of jumping back to the start.
 - Schedule board: "+ Add a chore for Vivi" under each person (people with no chores show too). It opens New chore with that person picked; unsaved board changes stay put.
 - Schedule: an "+ Add a chore on Thursday" row under each day (parents) to add a chore that day: just this once, or repeating (daily, some days each week, every other week, monthly) starting that day.

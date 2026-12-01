@@ -199,9 +199,10 @@ function vMember(id){const m=mem(id);if(!m)return vFamily();const t=todayOf(id),
  if(next)html+=`<div class="sh" style="margin-bottom:6px"><h2>Up next</h2></div>${row(next,{next:true,date:next.due!==TODAY})}`;
  const odRest=od.filter(o=>o!==next);if(odRest.length)html+=`<div class="grouphead late">${icon('alert')}Also overdue <span class="count">${odRest.length}</span></div><div class="list">${odRest.map(o=>row(o,{date:true})).join('')}</div>`;
  const redoRest=redo.filter(o=>o!==next);if(redoRest.length)html+=`<div class="grouphead late">${icon('redo')}Sent back to redo <span class="count">by Sunday</span></div><div class="list">${redoRest.map(o=>row(o,{date:true})).join('')}</div>`;
- html+=`<div class="grouphead">Today <span class="count">${t.done} of ${t.total} done</span>${state.me&&isAdmin(state.me)?`<button class="link" style="margin-left:auto" data-a="oneoff" data-id="${id}">${icon('plus')}One-time chore</button>`:''}</div>`;
+ html+=`<div class="grouphead">Today <span class="count">${t.done} of ${t.total} done</span></div>`;
  const rest=todays.filter(o=>o!==next);
  html+=t.total?(rest.length?`<div class="list">${rest.map(o=>row(o)).join('')}</div>`:'<div class="small">That’s everything for today.</div>'):`<div class="empty"><b>Free day</b>Nothing scheduled today. Check “Up for grabs” on the Family tab for bonus chores.</div>`;
+ if(state.me&&isAdmin(state.me))html+=`<button class="addrow" data-a="dayadd" data-id="${TODAY}" data-who="${id}">${icon('plus')}Add a chore for ${esc(m.name)}</button>`;
  if(typeof storeStrip==='function')html+=storeStrip(id);
  if(typeof goalsSection==='function')html+=goalsSection(id);
  html+=`</div><div><div class="grouphead">Coming up <span class="count">next 4 days</span></div>${up.length?`<div class="list">${up.map(o=>row(o,{date:true})).join('')}</div>`:'<div class="empty"><b>Nothing scheduled</b>Enjoy the break.</div>'}
@@ -212,10 +213,10 @@ function vMember(id){const m=mem(id);if(!m)return vFamily();const t=todayOf(id),
 function vMine(){if(state.me)return vMember(state.me);
  return head('Who’s doing chores?','Pick your name. You’ll only need your PIN when you check something off.')+`<div class="mgrid">${active().map(m=>`<button class="mcard" data-a="member" data-id="${m.id}" style="--c:${m.color};align-items:center;text-align:center;padding:24px 16px">${av(m,'xl')}<div class="mname">${esc(m.name)}</div><div class="mrole">${todayOf(m.id).total-todayOf(m.id).done} left today</div></button>`).join('')}</div>`}
 
-function sDayAdd(){const d=state.sheet.date;
- return `<div class="shead"><h3 style="flex:1">Add a chore on ${DL[dow(d)]}, ${md(d)}</h3><button class="iconbtn x" data-a="close" aria-label="Close">${icon('x')}</button></div>
- <div class="gkinds gmodes"><button class="gkind" data-a="dayonce"><span>1️⃣</span><b>Just this once</b><small>A one-time chore on ${md(d)}, for someone or up for grabs</small></button>
- <button class="gkind" data-a="dayrepeat"><span>🔁</span><b>It repeats</b><small>Starting ${md(d)}: every day, some days each week, every other week or once a month</small></button></div>`}
+function sDayAdd(){const {date:d,who}=state.sheet,m=who&&mem(who);
+ return `<div class="shead"><h3 style="flex:1">${m?`Add a chore for ${esc(m.name)}`:`Add a chore on ${DL[dow(d)]}, ${md(d)}`}</h3><button class="iconbtn x" data-a="close" aria-label="Close">${icon('x')}</button></div>
+ <div class="gkinds gmodes"><button class="gkind" data-a="dayonce"><span>1️⃣</span><b>Just this once</b><small>${m?`A one-time chore for ${esc(m.name)}, today or another day`:`A one-time chore on ${md(d)}, for someone or up for grabs`}</small></button>
+ <button class="gkind" data-a="dayrepeat"><span>🔁</span><b>It repeats</b><small>${m?'Every day, some days each week, every other week or once a month':`Starting ${md(d)}: every day, some days each week, every other week or once a month`}</small></button></div>`}
 function vSchedule(){const ws=add(TODAY,state.wk*7); /* rolling 7 days starting today */const days=[...Array(7)].map((_,i)=>add(ws,i));
  const f=state.filter;const L=all().filter(o=>o.due>=ws&&o.due<=add(ws,6)&&(f==='all'||o.who===f)&&o.status!=='canceled');
  const order=id=>members.findIndex(m=>m.id===id);
@@ -715,9 +716,9 @@ const A={
  photo:d=>auth(ownerOr(d.id),()=>{state.sheet={type:'photo',id:d.id,draft:{...mem(d.id)},enter:true};render()},'to change this photo'),
  nophoto:()=>{state.sheet.draft.photo=null;renderLayer()},
  psave:async()=>{const s=state.sheet,m=s.draft;if(await act('member_save',{member:{id:m.id,name:m.name,color:m.color,role:m.role,email:m.email,target:m.target,active:m.active,photo:m.photo}})){state.sheet=null;render();toast('Photo saved')}},
- dayadd:d=>auth(adminOnly,()=>{state.sheet={type:'dayadd',enter:true,date:d.id};renderLayer()},'to add a chore'),
- dayonce:()=>{const date=state.sheet.date;state.sheet={type:'oneoff',enter:true,draft:{name:'',who:'grabs',date,min:20,cat:'misc',diff:'medium',ins:'',required:false}};render()},
- dayrepeat:()=>{const date=state.sheet.date;state.sheet={type:'chorewiz',enter:true,step:1,d:cwDraft({start:date,rule:{k:'weekly',d:[dow(date)]}}),pickedWho:false,fromDay:date};renderLayer()},
+ dayadd:d=>auth(adminOnly,()=>{state.sheet={type:'dayadd',enter:true,date:d.id,who:d.who&&mem(d.who)?d.who:null};renderLayer()},'to add a chore'),
+ dayonce:()=>{const {date,who}=state.sheet;state.sheet={type:'oneoff',enter:true,draft:{name:'',who:who||'grabs',date,min:20,cat:'misc',diff:'medium',ins:'',required:false}};render()},
+ dayrepeat:()=>{const {date,who}=state.sheet;state.sheet={type:'chorewiz',enter:true,step:1,d:cwDraft({start:date,rule:{k:'weekly',d:[dow(date)]},...(who?{who,whos:[who]}:{})}),pickedWho:!!who,fromDay:date};renderLayer()},
  oneoff:d=>auth(adminOnly,()=>{state.sheet={type:'oneoff',enter:true,draft:{name:'',who:d.id||'grabs',date:TODAY,min:20,cat:'misc',diff:'medium',ins:'',required:false}};render()},'to add a chore'),
  owho:d=>{state.sheet.draft.who=d.id;renderLayer()},odiff:d=>{state.sheet.draft.diff=d.id;renderLayer()},oreq:()=>{const x=state.sheet.draft;x.required=!x.required;renderLayer()},
  orwtype:d=>{const x=state.sheet.draft;x.rw={...(x.rw||{}),type:d.id,approval:(x.rw&&x.rw.approval)||'manual'};x.rwTouched=true;renderLayer();setTimeout(()=>{const i=document.getElementById(d.id==='money'?'o-rwd':'o-rwn');if(i)i.focus()},30)},
