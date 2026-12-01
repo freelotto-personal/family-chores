@@ -32,6 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Bonus chore tags say who can earn the bonus in plain words: "Kids only" or "Only Vivi and Ella" (was "Only Each child, separately").
 - Space between the "things need you" card and the card below it.
 - Demo site: a "Demo site" workflow builds the Vogt family with six weeks of history (streaks, badges, rewards, balances, money history, store items, goals and cheers) and deploys it to family-chores-demo, separate from the live site and the test copy.
 - One look for picking an area and minutes: the one-time chore sheet and the chore editor now use the same Area chips and minute chips (plus a number box) as the add-chore wizard, and the "area" badge uses Area chips too. No more Category dropdowns.

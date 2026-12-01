@@ -14,6 +14,9 @@ const isFam=r=>r.scope==='family';
 const kindOn=r=>(r.type==='money'?cfg().money:cfg().goods)&&(isFam(r)?cfg().family:cfg().indiv)&&(r.trig?.k!=='chore'||cfg().bonus);
 const rwList=()=>rwOn()?(rw.list||[]).filter(r=>r.status==='active'&&kindOn(r)):[];
 const eligible=(r,mid)=>{if(isFam(r))return true;const e=r.elig||{k:'all'};const m=mem(mid);if(!m)return false;return e.k==='all'||(e.k==='children'&&m.role!=='admin')||(e.k==='some'&&(e.ids||[]).includes(mid))};
+/* who can earn a chore's bonus, in plain words: "kids", "Vivi and Ella" */
+const whoCan=r=>{const e=r.elig||{k:'all'};return e.k==='children'?'kids':andList((e.ids||[]).map(id=>esc(memOr(id).name)))||'nobody yet'};
+const whoCanTag=r=>(r.elig||{}).k==='children'?'Kids only':`Only ${whoCan(r)}`;
 const eligText=r=>{if(isFam(r))return 'The whole family, together';const e=r.elig||{k:'all'};return e.k==='all'?'Everyone, separately':e.k==='children'?'Each child, separately':(e.ids||[]).map(id=>esc(memOr(id).name)).join(', ')||'Nobody yet'};
 const prog=(r,who)=>(rw.prog&&rw.prog[r.id]&&rw.prog[r.id][who])||null;
 const BADGE_NAMES=()=>Object.fromEntries(BADGES.map(b=>[b.k,b.name]));
@@ -68,9 +71,9 @@ function rwMemberStrip(id){if(!rwOn()||!cfg().upcoming)return'';const L=rwList()
  return `<button class="card rw-strip" data-a="rwpage" data-id="${id}" style="--c:${m.color}">${next?`<span class="rw-ic sm">${rwEmoji(next.r)}</span><div class="rw-body"><div class="rw-what"><b>Next reward:</b> ${esc(next.r.name)}${next.r.type==='money'?` · ${usd(next.r.cents)}`:''}</div>${bar(next.p.v/next.p.n,'rw-bar thin')}<div class="rw-prog">${esc(next.p.label||`${next.p.v} of ${next.p.n}`)}${next.p.hint?` · ${esc(next.p.hint)}`:''}</div></div>`:'<div class="rw-body"></div>'}${money?`<div class="rw-bal"><b>${usd(money.balance,1)}</b><span>${money.pending?`+${usd(money.pending)} waiting`:'to be paid'}</span></div>`:''}${icon('chev','chev')}</button>`}
 function rwChoreTags(o){if(!rwOn()||!cfg().onChores)return'';return rwList().filter(r=>r.trig.k==='chore'&&r.trig.chore===o.cid&&(!r.trig.occ||r.trig.occ===o.id)&&eligible(r,o.who)&&r.showOnChore!==false).map(r=>`<span class="tag rw">${rwEmoji(r)} ${rwPrize(r)}</span>`).join('')}
 function rwGrabTags(v){if(!rwOn()||!cfg().onChores)return'';const L=rwList().filter(r=>r.trig.k==='chore'&&r.trig.chore===v.id&&r.showOnChore!==false);if(!L.length)return'';
- const only=L.find(r=>(r.elig||{}).k!=='all');return L.map(r=>`<span class="tag rw">${rwEmoji(r)} ${rwPrize(r)}</span>`).join('')+(only?`<span class="tag">Only ${eligText(only)}</span>`:'')}
+ const only=L.find(r=>(r.elig||{}).k!=='all');return L.map(r=>`<span class="tag rw">${rwEmoji(r)} ${rwPrize(r)}</span>`).join('')+(only?`<span class="tag">${whoCanTag(only)}</span>`:'')}
 function rwChoreDetail(o){if(!rwOn()||!cfg().onChores)return'';const L=rwList().filter(r=>r.trig.k==='chore'&&r.trig.chore===o.cid&&(!r.trig.occ||r.trig.occ===o.id)&&r.showOnChore!==false);if(!L.length)return'';
- return L.map(r=>`<div class="rw-detail"><span class="rw-ic sm">${rwEmoji(r)}</span><div><b>${r.type==='money'?`${usd(r.cents)} bonus`:esc(r.name)}</b><span class="small">${eligible(r,o.who)?(r.approval==='manual'?'A parent checks it, then it’s yours.':'Yours as soon as it’s done.'):`Only ${eligText(r)} can earn this one.`}</span></div></div>`).join('')}
+ return L.map(r=>`<div class="rw-detail"><span class="rw-ic sm">${rwEmoji(r)}</span><div><b>${r.type==='money'?`${usd(r.cents)} bonus`:esc(r.name)}</b><span class="small">${eligible(r,o.who)?(r.approval==='manual'?'A parent checks it, then it’s yours.':'Yours as soon as it’s done.'):`Only ${whoCan(r)} can earn this one.`}</span></div></div>`).join('')}
 
 /* Achievements: the family part (goals) and the personal part (rewards). */
 function rwAchFamily(){if(!rwOn()||!cfg().family)return'';const L=rwList().filter(isFam);const got=(rw.awards||[]).filter(a=>a.to==='family'&&['approved','pending'].includes(a.status));
