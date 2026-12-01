@@ -768,3 +768,7 @@ html.acting,html.acting *{cursor:progress}
  .nav button.on{color:var(--ink)}
  .nav button{flex:1 1 auto;padding:5px 7px;white-space:nowrap}
 }
+/* notification settings: a gear by the page title, a slim nudge while this phone isn't set up */
+.top h1 .hgear{display:inline-grid;vertical-align:middle;margin-left:8px;width:36px;height:36px}
+.top h1 .hgear svg{width:20px;height:20px}
+.pushnudge{margin:0 0 14px}.pushnudge b{color:var(--ink)}
