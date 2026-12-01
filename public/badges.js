@@ -124,7 +124,7 @@ function sBadgeWiz(){const s=state.sheet,d=s.d,side=d.side||'chores',who=whoOf(d
   const names=[...new Set([...chores,...vols].map(c=>c.name.replace(/^Redo:\s*/i,'')))].sort((x,y)=>x.localeCompare(y));
   const need=(k==='chore'&&!d.chore);
   return top+`<h2 class="gw-q">How many?</h2>
-  ${k==='cat'?`<div class="field"><label for="bw-cat">Which area</label><select id="bw-cat" data-bw="cat">${Object.entries(CATS).map(([c,l])=>`<option value="${c}" ${c===d.cat?'selected':''}>${l}</option>`).join('')}</select></div>`:''}
+  ${k==='cat'?areaChips(d.cat,'bwcat',false,'Which area'):''}
   ${k==='chore'?`<div class="field"><label for="bw-ch">Which chore</label><select id="bw-ch" data-bw="chore"><option value="">Pick a chore</option>${names.map(n=>`<option ${n===d.chore?'selected':''}>${esc(n)}</option>`).join('')}</select></div>`:''}
   ${k==='gmin'||k==='gses'?`<div class="field"><label for="bw-gk">Which kind of goal</label><select id="bw-gk" data-bw="gkind">${(k==='gmin'?GKMIN:GKSES).map(x=>`<option value="${x}" ${x===d.gkind?'selected':''}>${GKLABEL[x][0].toUpperCase()+GKLABEL[x].slice(1)}</option>`).join('')}</select></div>`:''}
   <div class="gpre">${pre.map((n,i)=>`<button class="gkind ${+d.n===n?'on':''}" data-a="bwpre" data-id="${n}"><b>${labels[i]}</b><span class="small">${n.toLocaleString()} ${esc(ph.u||'')}</span></button>`).join('')}</div>
@@ -165,6 +165,7 @@ Object.assign(A,{
   if(d.id==='gmin'&&!GKMIN.includes(x.gkind))x.gkind='read';if(d.id==='gses'&&!GKSES.includes(x.gkind))x.gkind='sport';s.picked2=true;s.step=3;renderLayer()},
  bwpre:d=>{state.sheet.d.n=+d.id;renderLayer()},
  bwemo:d=>{state.sheet.d.emoji=d.id;renderLayer()},
+ bwcat:d=>{state.sheet.d.cat=d.id;renderLayer()},
  bwnext:()=>{state.sheet.step++;renderLayer()},
  bwback:()=>{state.sheet.step--;renderLayer()},
  bwsend:async()=>{const d=state.sheet.d;if(await act('badge_save',{badge:badgeOut(d)})){state.sheet=null;renderLayer();render();toast(`Added ${esc((d.name||'').trim()||autoName(d))}`)}},

@@ -32,6 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- One look for picking an area and minutes: the one-time chore sheet and the chore editor now use the same Area chips and minute chips (plus a number box) as the add-chore wizard, and the "area" badge uses Area chips too. No more Category dropdowns.
 - Adding a repeating chore: the Area chips start at the beginning instead of jumping to Other at the end.
 - Schedule: filtered to one person, the add cards say "Add a chore for Vivi today" and open the add sheet already set to that person.
 - Family streak card says "not on track" instead of "not this week".

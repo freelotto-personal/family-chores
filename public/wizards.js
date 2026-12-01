@@ -9,7 +9,7 @@ function sChoreWiz(){const s=state.sheet,d=s.d,last=4,r=d.rule;
  if(s.step===1){const q=d.name.trim().toLowerCase(),tpl=TEMPLATES.map((t,i)=>({t,i})).filter(x=>!q||x.t.name.toLowerCase().includes(q)).slice(0,8);
   return top+`<h2 class="gw-q">What’s the chore?</h2>
   <div class="field"><input data-cw="name" value="${esc(d.name)}" maxlength="80" placeholder="e.g. Clean the bathroom sink" style="font-size:18px" autofocus></div>
-  <div class="field"><label>Area</label><div class="chips cw-cats">${Object.entries(CATS).map(([k,l])=>`<button class="chip ${d.cat===k?'on':''}" data-a="cwcat" data-id="${k}">${icon(k)}${l}</button>`).join('')}</div></div>
+  ${areaChips(d.cat,'cwcat',!state.sheet.catSet&&d.cat==='misc')}
   ${tpl.length?`<div class="field"><label>${q?'Matching templates':'Or start from a template'} <span class="small">(fills in steps and minutes)</span></label><div class="chips cw-tpl">${tpl.map(x=>`<button class="chip ${s.tpl===x.i?'on':''}" data-a="cwtpl" data-id="${x.i}">${icon(x.t.cat)}${esc(x.t.name)}</button>`).join('')}</div></div>`:''}
   ${nav(!!d.name.trim())}`}
  if(s.step===2){const load=weeklyLoad();
@@ -25,8 +25,7 @@ function sChoreWiz(){const s=state.sheet,d=s.d,last=4,r=d.rule;
   <p class="bdg-sentence" style="font-size:16px;text-align:left;margin:12px 0 0">${esc(d.name)} · ${esc(andList((d.whos&&d.whos.length?d.whos:[d.who]).map(x=>memOr(x).name)))} · ${ruleText(r)}${d.start>TODAY?` · starting ${md(d.start)}`:''}</p>
   ${nav(!((r.k==='weekly'||r.k==='biweekly')&&!days.length))}`}
  return top+`<h2 class="gw-q">How big is it?</h2>
-  <div class="field"><label>Minutes</label><div class="chips">${CW_MIN.map(n=>`<button class="chip ${+d.min===n?'on':''}" data-a="cwmin" data-id="${n}">${n} min</button>`).join('')}</div>
-  <input type="number" inputmode="numeric" min="1" max="600" data-cw="min" value="${d.min}" style="max-width:120px;margin-top:8px" aria-label="Minutes"></div>
+  ${minChips(d.min,'cwmin','data-cw="min"')}
   <div class="field"><label>Difficulty</label><div class="seg">${Object.entries(DIFF).map(([k,l])=>`<button class="${d.diff===k?'on':''}" data-a="cwdiff" data-id="${k}">${l}</button>`).join('')}</div></div>
   <div class="field"><label for="cw-subs">Steps <span class="small">(optional, one per line)</span></label><textarea id="cw-subs" data-cw="subs" rows="4" placeholder="Wipe the mirror&#10;Scrub the sink">${esc(d.subs.join('\n'))}</textarea></div>
   <div class="field"><label for="cw-ins">Instructions <span class="small">(optional)</span></label><input id="cw-ins" data-cw="ins" value="${esc(d.ins)}" placeholder="Anything that helps it get done right"></div>

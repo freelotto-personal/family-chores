@@ -453,7 +453,7 @@ function vEditor(){const e=state.editor,d=e.draft;const load=weeklyLoad(e.id);
  return head(e.id?'Edit chore':'New chore',e.id?'Changes apply from today. Past chores keep their details.':'Saved chores start showing up right away.','closeeditor')+`<div class="edgrid"><div>
  ${e.id&&rwChoreOn()&&linkedRewards(e.id).length?`<div class="card rwlink">${linkedRewards(e.id).map(r=>`<div class="rwlink-r"><span class="rw-ic sm">${rwEmoji(r)}</span><span><b>Pays a bonus: ${rwPrize(r)}</b><span class="small">${r.freq&&r.freq.k==='once'?'Once':'Each time it’s done'}${r.approval==='manual'?' · a parent checks it first':''}</span></span><button class="btn sm" data-a="rwedit" data-id="${r.id}">Change</button></div>`).join('')}</div>`:''}
  <div class="card"><div class="field"><label for="f-name">Chore name</label><input id="f-name" data-f="name" value="${esc(d.name)}" placeholder="e.g. Clean bathroom sink"></div>
- <div class="frow"><div class="field"><label for="f-cat">Category</label><select id="f-cat" data-f="cat">${Object.entries(CATS).map(([k,l])=>`<option value="${k}" ${d.cat===k?'selected':''}>${l}</option>`).join('')}</select></div><div class="field"><label for="f-min">Minutes</label><input id="f-min" type="number" min="1" max="600" inputmode="numeric" data-f="min" value="${d.min}"></div></div>
+ ${areaChips(d.cat,'ecat')}${minChips(d.min,'emin','id="f-min" data-f="min"')}
  <div class="field"><label>Difficulty</label><div class="seg">${Object.entries(DIFF).map(([k,l])=>`<button class="${d.diff===k?'on':''}" data-a="ediff" data-id="${k}">${l}</button>`).join('')}</div></div>
  <div class="field"><label for="f-ins">Instructions (optional)</label><textarea id="f-ins" data-f="ins" placeholder="Anything that helps it get done right">${esc(d.ins)}</textarea></div></div>
  <div class="sh"><h2>Steps</h2><span class="meta">${d.subs.length?`${d.subs.length} steps`:'Optional'}</span></div><div class="card">${d.subs.map((s,i)=>`<div class="subrow"><input data-sub="${i}" value="${esc(s)}" aria-label="Step ${i+1}"><button class="iconbtn" data-a="edelsub" data-id="${i}" aria-label="Remove step ${i+1}">${icon('x')}</button></div>`).join('')}<button class="btn sm" data-a="eaddsub">${icon('plus')}Add a step</button></div>
@@ -539,8 +539,8 @@ function sOneOff(){const d=state.sheet.draft;const tgt=d.who==='grabs'?null:mem(
  return `<div class="shead"><div><h3>${ed?'Edit one-time chore':'One-time chore'}</h3><div class="smeta">${ed?'Changes apply to the to-do if it isn’t started yet.':'Post it for anyone to claim, or give it to one person.'}</div></div><button class="iconbtn x" data-a="close" aria-label="Close">${icon('x')}</button></div>
  <div class="field"><label for="o-name">What needs doing?</label><input id="o-name" data-m="name" value="${esc(d.name)}" placeholder="e.g. Clean out the minivan"></div>
  <div class="field"><label>Who</label><div class="chips" style="flex-wrap:wrap"><button class="chip ${d.who==='grabs'?'on':''}" data-a="owho" data-id="grabs">${icon('hand')}Up for grabs</button>${active().map(m=>`<button class="chip ${d.who===m.id?'on':''}" data-a="owho" data-id="${m.id}">${av(m)}${esc(m.name)}</button>`).join('')}</div></div>
- <div class="frow"><div class="field"><label for="o-date">${d.who==='grabs'?'Available from':'Due'}</label><input id="o-date" type="date" min="${past?d.date:TODAY}" data-m="date" value="${d.date}"></div><div class="field"><label for="o-min">Minutes</label><input id="o-min" type="number" min="1" inputmode="numeric" data-m="min" value="${d.min}"></div></div>
- <div class="field"><label for="o-cat">Category</label><select id="o-cat" data-m="cat">${Object.entries(CATS).map(([k,l])=>`<option value="${k}" ${d.cat===k?'selected':''}>${l}</option>`).join('')}</select></div><div class="field"><label>Difficulty</label><div class="seg" style="align-self:flex-start">${Object.entries(DIFF).map(([k,l])=>`<button class="${d.diff===k?'on':''}" data-a="odiff" data-id="${k}">${l}</button>`).join('')}</div></div>
+ <div class="frow"><div class="field"><label for="o-date">${d.who==='grabs'?'Available from':'Due'}</label><input id="o-date" type="date" min="${past?d.date:TODAY}" data-m="date" value="${d.date}"></div></div>${areaChips(d.cat,'ocat',!state.sheet.id&&!state.sheet.catSet&&d.cat==='misc')}${minChips(d.min,'omin','id="o-min" data-m="min"')}
+ <div class="field"><label>Difficulty</label><div class="seg" style="align-self:flex-start">${Object.entries(DIFF).map(([k,l])=>`<button class="${d.diff===k?'on':''}" data-a="odiff" data-id="${k}">${l}</button>`).join('')}</div></div>
  <div class="field"><label for="o-ins">Instructions (optional)</label><textarea id="o-ins" data-m="ins" placeholder="Anything that helps it get done right">${esc(d.ins)}</textarea></div>
  ${tgt?`<div class="toggle"><div><b>Required</b><span>${d.required?`Counts toward ${esc(tgt.name)}’s streak, like a regular chore`:`A bonus: counts toward badges, never against ${esc(tgt.name)}’s streak`}</span></div><button class="sw ${d.required?'on':''}" data-a="oreq" aria-label="Required" aria-pressed="${d.required}"></button></div>`:`<p class="small">It shows under “Up for grabs” on the Family screen. The first person to claim it gets it. Unclaimed, it never counts against anyone.</p>${ed?`<div class="toggle"><div><b>Open for claiming</b><span>${d.claimable!==false?'Anyone can claim it now':'Hidden from Up for grabs until you turn this back on'}</span></div><button class="sw ${d.claimable!==false?'on':''}" data-a="oclaim" aria-label="Open for claiming" aria-pressed="${d.claimable!==false}"></button></div>`:''}`}
  ${oneoffReward(d)}
@@ -562,11 +562,14 @@ function render(){
  renderLayer();fixSeps()}
 /* Rows that scroll sideways (name filters, chips, the person switcher…) keep their place when the screen redraws,
    and the one you picked stays in view, instead of jumping back to the start. */
+/* Shared pickers so every chore form looks and works the same */
+const areaChips=(cur,a,fresh,label='Area')=>`<div class="field"><label>${label}</label><div class="chips cw-cats"${fresh?' data-fresh="1"':''}>${Object.entries(CATS).map(([k,l])=>`<button class="chip ${cur===k?'on':''}" data-a="${a}" data-id="${k}">${icon(k)}${l}</button>`).join('')}</div></div>`;
+const minChips=(cur,a,attr)=>`<div class="field"><label>Minutes</label><div class="chips">${CW_MIN.map(n=>`<button class="chip ${+cur===n?'on':''}" data-a="${a}" data-id="${n}">${n} min</button>`).join('')}</div><input type="number" inputmode="numeric" min="1" max="600" ${attr} value="${cur}" style="max-width:120px;margin-top:8px" aria-label="Minutes"></div>`;
 const SIDE='.chips,.pswitch,.achnav,.gmiles,.seg,.daypick';
 function sideSave(root){const out={};root.querySelectorAll(SIDE).forEach((e,i)=>{if(e.scrollLeft>0)out[e.className+'#'+i]=e.scrollLeft});return out}
 function sideRestore(root,saved){root.querySelectorAll(SIDE).forEach((e,i)=>{if(e.scrollWidth<=e.clientWidth+1)return;const k=e.className+'#'+i;if(saved[k]!=null)e.scrollLeft=saved[k];
- // a new chore starts on Other (the last area): keep that row at its start until an area is picked or guessed
- if(e.classList.contains('cw-cats')&&state.sheet&&!state.sheet.catSet&&state.sheet.d&&state.sheet.d.cat==='misc')return;
+ // a new chore starts on Other (the last area): rows marked fresh stay at their start until an area is picked or guessed
+ if(e.dataset.fresh)return;
  const on=e.querySelector('.on,[aria-current]');if(on){const l=on.offsetLeft-e.offsetLeft,r=l+on.offsetWidth;if(l<e.scrollLeft)e.scrollLeft=Math.max(0,l-16);else if(r>e.scrollLeft+e.clientWidth)e.scrollLeft=r-e.clientWidth+16}})}
 /* Phone nav: the current-tab pill slides to the new tab (the bar is redrawn each time, so the pill remembers where it was) */
 let navPrev=null;const navMQ=matchMedia('(max-width:759px)'),calmMQ=matchMedia('(prefers-reduced-motion: reduce)');
@@ -752,7 +755,7 @@ const A={
  dayonce:()=>{const {date,who}=state.sheet;state.sheet={type:'oneoff',enter:true,draft:{name:'',who:who||'grabs',date,min:20,cat:'misc',diff:'medium',ins:'',required:false}};render()},
  dayrepeat:()=>{const {date,who}=state.sheet;state.sheet={type:'chorewiz',enter:true,step:1,d:cwDraft({start:date,rule:{k:'weekly',d:[dow(date)]},...(who?{who,whos:[who]}:{})}),pickedWho:!!who,fromDay:date};renderLayer()},
  oneoff:d=>auth(adminOnly,()=>{state.sheet={type:'oneoff',enter:true,draft:{name:'',who:d.id||'grabs',date:TODAY,min:20,cat:'misc',diff:'medium',ins:'',required:false}};render()},'to add a chore'),
- owho:d=>{state.sheet.draft.who=d.id;renderLayer()},odiff:d=>{state.sheet.draft.diff=d.id;renderLayer()},oreq:()=>{const x=state.sheet.draft;x.required=!x.required;renderLayer()},
+ owho:d=>{state.sheet.draft.who=d.id;renderLayer()},odiff:d=>{state.sheet.draft.diff=d.id;renderLayer()},ocat:d=>{state.sheet.draft.cat=d.id;state.sheet.catSet=true;renderLayer()},omin:d=>{state.sheet.draft.min=+d.id;renderLayer()},oreq:()=>{const x=state.sheet.draft;x.required=!x.required;renderLayer()},
  orwtype:d=>{const x=state.sheet.draft;x.rw={...(x.rw||{}),type:d.id,approval:(x.rw&&x.rw.approval)||'manual'};x.rwTouched=true;renderLayer();setTimeout(()=>{const i=document.getElementById(d.id==='money'?'o-rwd':'o-rwn');if(i)i.focus()},30)},
  orwappr:()=>{const x=state.sheet.draft;x.rw.approval=x.rw.approval==='auto'?'manual':'auto';x.rwTouched=true;renderLayer()},
  oclaim:()=>{const x=state.sheet.draft;x.claimable=x.claimable===false;renderLayer()},
@@ -773,6 +776,7 @@ const A={
   const c=chores.find(x=>x.id===d.id);if(!c)return;state.sheet=null;state.tab='admin';state.editor={id:c.id,draft:JSON.parse(JSON.stringify({name:c.name,cat:c.cat,min:c.min,diff:c.diff,ins:c.ins,subs:c.subs,rule:c.rule,who:c.who,flex:c.flex,policy:c.policy,start:c.start,end:c.end}))};render();scrollTo(0,0)},'to edit chores'),
  closeeditor:()=>{state.editor=null;render()},
  ediff:d=>{state.editor.draft.diff=d.id;render()},
+ ecat:d=>{state.editor.draft.cat=d.id;render()},emin:d=>{state.editor.draft.min=+d.id;render()},
  emmode:d=>{const r=state.editor.draft.rule;if(d.id==='weekday'){r.nth=r.nth||1;r.weekday=r.weekday??dow(TODAY);delete r.day}else{delete r.nth;delete r.weekday;r.day=r.day||D(TODAY).getUTCDate()}render()},
  ekind:d=>{const r=state.editor.draft.rule;r.k=d.id;if((d.id==='weekly'||d.id==='biweekly')&&!(r.d&&r.d.length))r.d=[dow(TODAY)];if(d.id==='monthly')r.day=r.day||D(TODAY).getUTCDate();render()},
  eday:d=>{const r=state.editor.draft.rule,i=+d.id;r.d=r.d.includes(i)?r.d.filter(x=>x!==i):[...r.d,i].sort();render()},
