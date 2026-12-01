@@ -32,6 +32,8 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Achievements: a kid's person chips stay at the top of the Chores section whoever they're looking at (tapping your own no longer moves the row to the bottom).
+- Up for grabs chores now also show on a kid's My Chores, with a Claim button, as soon as they're available.
 - Phone alerts vs. in-app notifications: the row reads "Get phone alerts on your lock screen · Set up" (then "Phone alerts are on · Settings"); the sheet is titled Phone alerts and says everything always shows in the app; the switches are "Send phone alerts for".
 - Notification settings moved off the Notifications page into their own sheet, opened from one slim row at the top: "Turn on notifications for this phone · Set up" until it's on, then "Notifications are on for this phone · Settings". Wording says "notified", not "buzz". Kids reach theirs the same way.
 - Navigation: the current-tab tint is neutral for everyone, and tabs size to their labels so the tint covers the whole word (e.g. Achievements).

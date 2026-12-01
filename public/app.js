@@ -186,9 +186,10 @@ function vFamily(){
  html+=`</div>`;
  const open=vols.filter(v=>!v.by&&v.claimable&&v.status==='active');
  html+=`<div class="sh"><h2>Up for grabs</h2>${admin?`<button class="btn sm" data-a="oneoff">${icon('plus')}Add one</button>`:'<span class="meta">Bonus chores anyone can claim</span>'}</div>`;
- html+=open.length?`<div class="list">${open.map(v=>`<div class="row" ${admin?`tabindex="0" role="button" data-a="edit" data-id="${v.id}"`:''} style="--c:var(--ink)"><span class="cico" style="--c:var(--sun)">${icon(v.cat)}</span><div class="rbody"><div class="rname">${esc(v.name)}</div><div class="rmeta">${v.min} min · ${DIFF[v.diff]}${v.date>TODAY?` · from ${rel(v.date)}`:''} · counts toward badges, never against a streak${rwGrabTags(v)?`<div class="rmeta" style="margin-top:4px">${rwGrabTags(v)}</div>`:''}</div></div><button class="btn sm" data-a="claim" data-id="${v.id}">${icon('hand')}Claim</button></div>`).join('')}</div>`:`<div class="empty"><b>Nothing up for grabs</b>Parents can post bonus chores here.</div>`;
+ html+=open.length?`<div class="list">${open.map(v=>grabRow(v,admin)).join('')}</div>`:`<div class="empty"><b>Nothing up for grabs</b>Parents can post bonus chores here.</div>`;
  return html}
 
+const grabRow=(v,admin)=>`<div class="row" ${admin?`tabindex="0" role="button" data-a="edit" data-id="${v.id}"`:''} style="--c:var(--ink)"><span class="cico" style="--c:var(--sun)">${icon(v.cat)}</span><div class="rbody"><div class="rname">${esc(v.name)}</div><div class="rmeta">${v.min} min · ${DIFF[v.diff]}${v.date>TODAY?` · from ${rel(v.date)}`:''} · counts toward badges, never against a streak${rwGrabTags(v)?`<div class="rmeta" style="margin-top:4px">${rwGrabTags(v)}</div>`:''}</div></div><button class="btn sm" data-a="claim" data-id="${v.id}">${icon('hand')}Claim</button></div>`;
 /* on someone's page (from Family): everyone else one tap away, with what they have left today */
 function personSwitch(id){const P=active().slice().sort((a,b)=>(a.role==='admin')-(b.role==='admin'));if(P.length<2)return'';
  setTimeout(()=>{const c=document.querySelector('.pswitch .on');if(c){const r=c.parentElement;r.scrollLeft=c.offsetLeft-(r.clientWidth-c.offsetWidth)/2}},0);
@@ -212,7 +213,9 @@ function vMember(id){const m=mem(id);if(!m)return vFamily();const t=todayOf(id),
  const redoRest=redo.filter(o=>o!==next);if(redoRest.length)html+=`<div class="grouphead late">${icon('redo')}Sent back to redo <span class="count">by Sunday</span></div><div class="list">${redoRest.map(o=>row(o,{date:true})).join('')}</div>`;
  html+=`<div class="grouphead">Today <span class="count">${t.done} of ${t.total} done</span></div>`;
  const rest=todays.filter(o=>o!==next);
- html+=t.total?(rest.length?`<div class="list">${rest.map(o=>row(o)).join('')}</div>`:'<div class="small">That’s everything for today.</div>'):`<div class="empty"><b>Free day</b>Nothing scheduled today. Check “Up for grabs” on the Family tab for bonus chores.</div>`;
+ html+=t.total?(rest.length?`<div class="list">${rest.map(o=>row(o)).join('')}</div>`:'<div class="small">That’s everything for today.</div>'):`<div class="empty"><b>Free day</b>Nothing scheduled today.</div>`;
+ const grabs=state.me===id&&!isAdmin(id)?vols.filter(v=>!v.by&&v.claimable&&v.status==='active'&&v.date<=TODAY):[];
+ if(grabs.length)html+=`<div class="grouphead">${icon('hand')}Up for grabs <span class="count">Bonus · first to claim gets it</span></div><div class="list">${grabs.map(v=>grabRow(v,false)).join('')}</div>`;
  if(state.me&&isAdmin(state.me))html+=`<button class="addrow" data-a="dayadd" data-id="${TODAY}" data-who="${id}">${icon('plus')}Add a chore for ${esc(m.name)}</button>`;
  if(typeof storeStrip==='function')html+=storeStrip(id);
  if(typeof goalsSection==='function')html+=goalsSection(id);
@@ -273,7 +276,7 @@ function vAch(){const act=active(),me_=state.me&&mem(state.me),firstKid=act.find
  // rewards live on the Rewards page; here just a link to it (no duplicate section)
  const rp=typeof rwOn==='function'&&rwOn()&&state.me&&(mine||isAdmin(state.me))?`<button class="card rwlink" data-a="rwpage" data-id="${id}"><span class="rw-ic sm">🎁</span><span><b>${mine?'Your':`${esc(who.name)}’s`} rewards</b><small>Balance, what’s earned and what’s next</small></span>${icon('chev','chev')}</button>`:'';
  // A kid looking at their own page sees themselves first; parents and a locked screen see the family first.
- const kid=!!state.me&&!isAdmin(state.me)&&id===state.me;
+ const kidView=!!state.me&&!isAdmin(state.me),kid=kidView&&id===state.me;
  let F='',P='',C='';
  F+=`<section id="ach-family" class="achsec"><h2 class="achh">🏠 Family<span>Everyone together</span></h2>`;
  F+=`<div class="card fhero"><span class="flame">${icon('flame')}</span><div><h2>${fam.streak}-week family streak</h2><div class="sub statlines">Longest: ${plural(fam.best,'week')}<br>${plural(fam.perfect,'perfect family week')}<br>${plural(tot,'chore').replace(/^\d+/,tot.toLocaleString())} and ${plural(hrs,'hour')} together</div>
@@ -288,12 +291,11 @@ function vAch(){const act=active(),me_=state.me&&mem(state.me),firstKid=act.find
  const pb=badgesFor(id);C+=(pb.length?`<div class="sh"><h3 class="achsub">Chore badges</h3>${edit}</div><div class="badges">${pb.map(b=>badgeCard(b,id)).join('')}</div>`:adm?`<div class="empty"><b>No badges yet</b><button class="btn" data-a="atab" data-id="achievements">Add achievements</button></div>`:'')+`</section>`;
  if(rp)C+=rp;
  const G=gl?`<section id="ach-goals" class="achsec">${gl}</section>`:'';
- const order=kid?[['ach-chores','🧹','Chores',C],['ach-goals','🌱','Goals',G],['ach-family','🏠','Family',F]]:[['ach-family','🏠','Family',F+P],['ach-chores','🧹','Chores',C],['ach-goals','🌱','Goals',G]];
+ const order=kidView?[['ach-chores','🧹','Chores',(act.length>1?P:'')+C],['ach-goals','🌱','Goals',G],['ach-family','🏠','Family',F]]:[['ach-family','🏠','Family',F+P],['ach-chores','🧹','Chores',C],['ach-goals','🌱','Goals',G]];
  let html=head('Achievements',kid?'Your progress, and the family’s.':'Celebrating progress, never ranking people.');
  html+=`<nav class="achnav" aria-label="Jump to">${order.filter(x=>x[3]).map(([k,e,t])=>`<button class="chip" data-a="achjump" data-id="${k}">${e} ${t}</button>`).join('')}</nav>`;
  html+=order.map(x=>x[3]).join('');
  // a kid can still peek at a sibling's chore badges (never their goals)
- if(kid&&act.length>1)html+=`<div class="achwho" style="margin-top:28px"><span class="small">See someone else’s chore badges</span><div class="chips">${act.filter(x=>x.id!==id).map(x=>`<button class="chip" data-a="ach" data-id="${x.id}">${av(x)}${esc(x.name)}</button>`).join('')}</div></div>`;
  return html}
 
 function vMore(){const me=state.me&&mem(state.me);const item=(a,ic,t,s)=>`<button class="mi" ${a}><span class="ic">${icon(ic)}</span><span>${t}<small>${s}</small></span>${icon('chev','chev')}</button>`;
