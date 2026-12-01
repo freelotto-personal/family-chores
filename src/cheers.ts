@@ -42,7 +42,7 @@ export async function cheer(ctx: Ctx, a: any) {
   if (owner.id === me.id) fail('Cheer someone else.');
   if (!emoji) { await db.run('delete from cheers where household_id = ? and kind = ? and target = ? and by_id = ?', hh.id, kind, target, me.id); return {}; }
   await db.run(`insert into cheers (id, household_id, kind, target, owner_id, by_id, emoji, label, at, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    on conflict (household_id, kind, target, by_id) do update set emoji = excluded.emoji`, crypto.randomUUID(), hh.id, kind, target, owner.id, me.id, emoji, label, today, now());
+    on conflict (household_id, kind, target, by_id) do update set emoji = excluded.emoji, at = excluded.at, created_at = excluded.created_at`, crypto.randomUUID(), hh.id, kind, target, owner.id, me.id, emoji, label, today, now());
   // one notification per giver, per person, per day: "Dad cheered your Dishes ❤️", then "Dad sent you 3 cheers today ❤️🎉"
   const day = await db.all('select emoji, label, kind from cheers where household_id = ? and owner_id = ? and by_id = ? and at = ? order by created_at', hh.id, owner.id, me.id, today);
   const what = (c: any) => c.kind === 'chore' ? `your ${b(c.label)}` : c.kind === 'badge' ? `your ${b(c.label)} achievement` : b(c.label);

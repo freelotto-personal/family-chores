@@ -142,6 +142,8 @@ async function route(req: Request, url: URL, env: Env, db: Q): Promise<Response>
     const result = await doAction(ctx, body);
     if (body.type === 'store_preview') return json({ result }); // just reading a web page: nothing changed
     if (body.type !== 'notes_read') await bump(db, hh);
+    // small taps (a step, a check-off, a cheer) get a quick "saved"; the app shows them already and refreshes everything a moment later
+    if (body.light && ['sub', 'complete', 'uncomplete', 'cheer', 'goal_react'].includes(body.type)) return json({ result, saved: true });
     ctx.hh = await loadHousehold(db);
     return json({ ...(await buildState(ctx)), result });
   }

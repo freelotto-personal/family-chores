@@ -91,7 +91,18 @@ async function act(type,payload={}){if(state.busy)return null;state.busy=true;wo
  try{const d=await api('action',{type,...payload});state.busy=false;working(false);render();return d||{}}
  catch(e){state.busy=false;working(false);render();toast(esc(e.message));return null}}
 // Idle refresh asks the server whether anything changed (version, day, who's unlocked) before loading data.
-const refresh=(quiet)=>api(quiet?`state?v=${household.version??''}&d=${TODAY}&m=${state.me||''}`:'state',null,{poll:!!quiet,quiet}).then(d=>{if(d&&!d.unchanged)render()}).catch(()=>{});
+/* Instant taps: checking a step or a chore shows right away and saves in the background, one at a time per chore, in order.
+   The server answers with a short "saved"; a full refresh follows once the taps settle. A failed save is undone with a message. */
+let pendingSaves=0,syncT;const saveQ={};
+function saveBg(key,body){pendingSaves++;const p=(saveQ[key]||Promise.resolve()).catch(()=>{}).then(()=>api('action',{...body,light:true},{quiet:true}));saveQ[key]=p;
+ p.finally(()=>{pendingSaves--;clearTimeout(syncT);syncT=setTimeout(()=>{if(!pendingSaves)refresh(false)},700)}).catch(()=>{});return p}
+const doneNow=o=>{const was={subs:[...o.subs],status:o.status,doneDate:o.doneDate,at:o.at,onTime:o.onTime};
+ Object.assign(o,{status:'done',doneDate:TODAY,at:new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).toLowerCase(),onTime:o.due>=TODAY});return was};
+/* a chore just finished (already shown as done): celebrate, with Undo; the save runs behind it */
+function finishNow(o,save){const m=memOr(o.who),was=doneNow(o);state.sheet=null;const t=todayOf(o.who),left=t.total-t.done+overdueOf(o.who).length;celebrate(m.color);render();
+ toast(left?`Nice work, ${esc(m.name)}! ${plural(left,'chore')} to go.`:`That’s everything, ${esc(m.name)}. Great job!`,()=>{Object.assign(o,was);if(save.body.type==='sub')o.subs=[...was.subs];render();saveBg(o.id,{type:'uncomplete',id:o.id}).catch(e=>toast(esc(e.message)))});
+ saveBg(o.id,save.body).catch(e=>{Object.assign(o,was);if(save.revertSubs)o.subs=save.revertSubs;render();renderLayer();toast(esc(e.message))})}
+const refresh=(quiet)=>(quiet&&pendingSaves?Promise.resolve():api(quiet?`state?v=${household.version??''}&d=${TODAY}&m=${state.me||''}`:'state',null,{poll:!!quiet,quiet}).then(d=>{if(d&&!d.unchanged)render()})).catch(()=>{});
 
 /* ---------- UI pieces ---------- */
 const av=(m,cls='')=>m.photo?`<span class="av ph ${cls}" style="--c:${m.color}" aria-hidden="true"><img src="${esc(m.photo)}" alt=""></span>`:`<span class="av ${cls}" style="--c:${m.color}" aria-hidden="true">${esc((m.name||'?')[0])}</span>`;
@@ -634,7 +645,7 @@ const A={
  // cheers show instantly; the save happens in the background (and is undone if it fails)
  cheer:d=>{const before=CHEERS.slice(),mine=CHEERS.find(c=>c.kind===d.k&&c.t===d.t&&c.by===state.me),e=mine&&mine.e===d.e?null:d.e;
   const owner=(mine&&mine.owner)||null;CHEERS=CHEERS.filter(c=>c!==mine);if(e)CHEERS.push({kind:d.k,t:d.t,by:state.me,e,owner});render();if(state.sheet)renderLayer();
-  api('action',{type:'cheer',kind:d.k,target:d.t,emoji:e},{quiet:true}).then(()=>{render();if(state.sheet)renderLayer()}).catch(err=>{CHEERS=before;render();if(state.sheet)renderLayer();toast(esc(err.message))})},
+  saveBg('cheer:'+d.t,{type:'cheer',kind:d.k,target:d.t,emoji:e}).catch(err=>{CHEERS=before;render();if(state.sheet)renderLayer();toast(esc(err.message))})},
  member:d=>{if(state.tab!=='family'&&state.tab!=='mine')state.tab='family';state.member=d.id;render();scrollTo(0,0)},
  open:d=>{state.sheet={type:'chore',id:d.id,mode:'detail',enter:true};touch();renderLayer()},
  close:()=>{state.sheet=null;renderLayer()},
@@ -643,9 +654,13 @@ const A={
   // a parent checking off someone else's chore taps twice (a stray tap while scrolling shouldn't count for a kid); their own is one tap
   if(state.me&&isAdmin(state.me)&&o.who!==state.me&&state.ckSure!==o.id){state.ckSure=o.id;render();clearTimeout(A._ckT);A._ckT=setTimeout(()=>{if(state.ckSure===o.id){state.ckSure=null;render()}},4000);return}
   state.ckSure=null;
-  auth(ownerOr(o.who),async()=>finish(o,await act('complete',{id:o.id})),`to check off <b>${esc(oc(o).name)}</b>`,m=>`That’s ${m.name}’s PIN. This is ${memOr(o.who).name}’s chore.`)},
- complete:()=>{const o=occs[state.sheet.id];auth(ownerOr(o.who),async()=>finish(o,await act('complete',{id:o.id})),`to finish <b>${esc(oc(o).name)}</b>`)},
- sub:d=>{const o=occs[state.sheet.id];auth(ownerOr(o.who),async()=>{const r=await act('sub',{id:o.id,i:+d.i});if(r&&r.result&&r.result.completed)finish(o,r);else if(r&&r.result&&r.result.allSteps){renderLayer();toast(`All steps checked. Tap “Mark ${esc(memOr(o.who).name)}’s chore done” when it’s finished.`)}},'to check off steps')},
+  auth(ownerOr(o.who),()=>finishNow(o,{body:{type:'complete',id:o.id}}),`to check off <b>${esc(oc(o).name)}</b>`,m=>`That’s ${m.name}’s PIN. This is ${memOr(o.who).name}’s chore.`)},
+ complete:()=>{const o=occs[state.sheet.id];auth(ownerOr(o.who),()=>finishNow(o,{body:{type:'complete',id:o.id}}),`to finish <b>${esc(oc(o).name)}</b>`)},
+ sub:d=>{const o=occs[state.sheet.id];auth(ownerOr(o.who),()=>{const i=+d.i,before=[...o.subs];o.subs[i]=o.subs[i]?0:1;
+  const all=o.subs.length&&o.subs.every(Boolean),other=state.me&&isAdmin(state.me)&&o.who!==state.me,body={type:'sub',id:o.id,i};
+  if(all&&!other)return finishNow(o,{body,revertSubs:before});
+  renderLayer();render();if(all)toast(`All steps checked. Tap “Mark ${esc(memOr(o.who).name)}’s chore done” when it’s finished.`);
+  saveBg(o.id,body).catch(e=>{o.subs=before;renderLayer();render();toast(esc(e.message))})},'to check off steps')},
  mode:d=>{const o=occs[state.sheet.id];if(d.m==='detail'){state.sheet.mode='detail';state.sheet.to=null;return renderLayer()}
   const pred=['reassign','return'].includes(d.m)?adminOnly:ownerOr(o.who);auth(pred,()=>{state.sheet.mode=d.m;state.sheet.to=null;render()},d.m==='trade'?'to start a trade':'to change this chore')},
  domove:async d=>{const r=await act('move',{id:state.sheet.id,date:d.d});if(r){state.sheet.mode='detail';renderLayer();toast(`Moved to ${relLow(d.d)}`)}},

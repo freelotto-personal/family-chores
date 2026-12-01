@@ -32,6 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- Checking steps and chores is instant: it shows the moment you tap and saves in the background (one at a time, in order), with Undo as before. A failed save is undone with a message. The server answers these taps with a short "saved" and the app refreshes once they settle.
 - A parent ticking the steps of someone else's chore no longer finishes it on the last step: the button becomes "Mark Vivi's chore done". Kids (and parents on their own chores) still finish with the last step.
 - Parents checking off someone else's chore from a list tap twice: the circle becomes "Mark Vivi's done?" (resets after a few seconds). Your own chores stay one tap. Undo is still on the Done message.
 - A person's page (parents): "+ Add a chore for Vivi" under Today, with Just this once or It repeats. Replaces the old "One-time chore" link.

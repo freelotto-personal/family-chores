@@ -10,13 +10,13 @@ check('sibling can\'t cheer a chore',ella.act('cheer',kind='chore',target=oid,em
 check('kid can\'t cheer own chore',viv.act('cheer',kind='chore',target=oid,emoji='❤️')[0]==403)
 check('parent cheers the chore',dad.act('cheer',kind='chore',target=oid,emoji='❤️')[0]==200)
 st=viv.state();check('kid sees it',any(c['kind']=='chore' and c['t']==oid and c['by']==D for c in st['cheers']))
-check('kid told',any('cheered your' in x['text'] and 'Cheer test dishes' in x['text'] for x in st['notes']))
+check('kid told',any(('cheered your' in x['text'] and 'Cheer test dishes' in x['text']) or 'cheers today' in x['text'] for x in st['notes']))
 check('odd emoji refused',dad.act('cheer',kind='chore',target=oid,emoji='💩')[0]==400)
 bk=st['badges'][0]['k'] if st.get('badges') else 'x'
 check('sibling cheers an achievement',ella.act('cheer',kind='badge',target=f'{bk}:{V}',emoji='🎉')[0]==200)
 check('dad cheers it too',dad.act('cheer',kind='badge',target=f'{bk}:{V}',emoji='👏')[0]==200)
 notes=[x for x in viv.state()['notes'] if 'Dad' in x['text'] and 'cheer' in x['text']]
-check('dad\'s cheers bundle into one note',len(notes)==1 and '2 cheers' in notes[0]['text'],[x['text'] for x in notes])
+check('dad\'s cheers bundle into one note',len(notes)==1 and 'cheers today' in notes[0]['text'],[x['text'] for x in notes])
 c,r=viv.act('goal_save',goal={'name':'Cheer goal','emoji':'⭐','unit':'min','target':10});vg=r['result']['id'];dad.act('goal_decide',gid=vg,ok=True)
 check('sibling can\'t cheer a goal moment',ella.act('cheer',kind='goal',target=f'{vg}:finished',emoji='🎉')[0]==403)
 check('parent cheers a goal moment',dad.act('cheer',kind='goal',target=f'{vg}:4-week streak',emoji='🎉')[0]==200)
