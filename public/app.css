@@ -732,3 +732,20 @@ html.acting,html.acting *{cursor:progress}
 .check.sure svg{width:16px;height:16px}
 @keyframes pop{from{transform:scale(.85)}to{transform:scale(1)}}
 .btn.pri.big.ready{animation:pop .25s ease-out;box-shadow:0 0 0 4px color-mix(in srgb,var(--c,var(--ink)) 25%,transparent)}
+/* Phone navigation: a floating glass pill (like YouTube / iOS), inset from the edges, with the current tab in its own lighter pill */
+@media(max-width:759px){
+ .nav{inset:auto 12px calc(10px + env(safe-area-inset-bottom)) 12px;padding:5px;gap:2px;border:1px solid rgb(255 255 255/.6);border-radius:30px;
+  background:color-mix(in srgb,var(--surface) 58%,transparent);backdrop-filter:blur(22px) saturate(1.8);-webkit-backdrop-filter:blur(22px) saturate(1.8);
+  box-shadow:0 10px 30px rgb(20 20 40/.16),0 2px 6px rgb(20 20 40/.06),inset 0 1px 0 rgb(255 255 255/.7)}
+ .nav button{min-height:50px;padding:5px 2px;border-radius:24px;font-size:10.5px;gap:2px;transition:background .2s,color .2s}
+ .nav button.on{background:color-mix(in srgb,var(--surface) 88%,transparent);color:var(--ink);box-shadow:0 1px 3px rgb(20 20 40/.10),inset 0 1px 0 rgb(255 255 255/.8)}
+ .nav button:hover{background:color-mix(in srgb,var(--surface) 50%,transparent)}
+ .nav button.on:hover{background:color-mix(in srgb,var(--surface) 88%,transparent)}
+ .nav .dot{top:6px}
+ main{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+ .bdbar{bottom:calc(84px + env(safe-area-inset-bottom))}
+ .totop{bottom:calc(94px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--surface) 70%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-color:rgb(255 255 255/.6)}
+ .toast{bottom:calc(94px + env(safe-area-inset-bottom))}
+}
+/* browsers without blur: keep it solid enough to read */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){@media(max-width:759px){.nav{background:color-mix(in srgb,var(--surface) 94%,transparent)}}}
