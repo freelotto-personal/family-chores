@@ -749,3 +749,9 @@ html.acting,html.acting *{cursor:progress}
 }
 /* browsers without blur: keep it solid enough to read */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){@media(max-width:759px){.nav{background:color-mix(in srgb,var(--surface) 94%,transparent)}}}
+/* the sliding current-tab pill (phones) */
+@media(max-width:759px){
+ .navpill{position:absolute;left:0;top:0;z-index:0;border-radius:24px;pointer-events:none;background:color-mix(in srgb,var(--surface) 88%,transparent);box-shadow:0 1px 3px rgb(20 20 40/.10),inset 0 1px 0 rgb(255 255 255/.8)}
+ .nav button{z-index:1}
+ .nav:has(.navpill) button.on,.nav:has(.navpill) button.on:hover{background:none;box-shadow:none}
+}

@@ -32,6 +32,7 @@ First live version.
 - Not yet: email (ZeptoMail), photo proof of chores.
 
 ## Unreleased
+- The current-tab pill slides to the new tab with a little spring when you switch pages (off for people who turn on Reduce Motion).
 - Phone navigation is a floating glass pill (blurred, translucent, inset from the edges) with the current tab in its own lighter pill. The back-to-top arrow matches.
 - Checking steps and chores is instant: it shows the moment you tap and saves in the background (one at a time, in order), with Undo as before. A failed save is undone with a message. The server answers these taps with a short "saved" and the app refreshes once they settle.
 - A parent ticking the steps of someone else's chore no longer finishes it on the last step: the button becomes "Mark Vivi's chore done". Kids (and parents on their own chores) still finish with the last step.

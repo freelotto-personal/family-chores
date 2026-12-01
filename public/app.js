@@ -556,7 +556,7 @@ function render(){
  switch(state.tab){case'family':v=state.member?vMember(state.member):vFamily();break;case'mine':v=state.member&&state.member!==state.me?vMember(state.member):vMine();break;case'schedule':v=vSchedule();break;case'achievements':v=vAch();break;case'rewards':v=vRewards();break;case'more':v=vMore();break;case'notifications':v=vNotes();break;case'report':v=vReport();break;case'workload':v=vWorkload();break;case'print':v=vPrint();break;case'admin':v=vAdmin();break;default:v=vFamily()}
  const hasDot=state.me&&myNotes().some(n=>n.unread);
  const sx=sideSave(app);
- app.innerHTML=`<div class="app"><nav class="nav" aria-label="Main"><div class="brand"><span class="logo"><img src="/icons/icon-192.png" alt=""></span>Homebase</div>${navBtn('family','home','Family')}${navBtn('mine','check','My Chores')}${navBtn('schedule','cal','Schedule')}${navBtn('achievements','trophy','Achievements')}${navBtn('more','more','More',hasDot)}<div class="navfoot">${esc(household.name)}</div></nav><main id="main">${v}</main></div>`;sideRestore(app,sx);
+ app.innerHTML=`<div class="app"><nav class="nav" aria-label="Main"><div class="brand"><span class="logo"><img src="/icons/icon-192.png" alt=""></span>Homebase</div>${navBtn('family','home','Family')}${navBtn('mine','check','My Chores')}${navBtn('schedule','cal','Schedule')}${navBtn('achievements','trophy','Achievements')}${navBtn('more','more','More',hasDot)}<div class="navfoot">${esc(household.name)}</div></nav><main id="main">${v}</main></div>`;sideRestore(app,sx);navPill();
  renderLayer();fixSeps()}
 /* Rows that scroll sideways (name filters, chips, the person switcher…) keep their place when the screen redraws,
    and the one you picked stays in view, instead of jumping back to the start. */
@@ -564,6 +564,16 @@ const SIDE='.chips,.pswitch,.achnav,.gmiles,.seg,.daypick';
 function sideSave(root){const out={};root.querySelectorAll(SIDE).forEach((e,i)=>{if(e.scrollLeft>0)out[e.className+'#'+i]=e.scrollLeft});return out}
 function sideRestore(root,saved){root.querySelectorAll(SIDE).forEach((e,i)=>{if(e.scrollWidth<=e.clientWidth+1)return;const k=e.className+'#'+i;if(saved[k]!=null)e.scrollLeft=saved[k];
  const on=e.querySelector('.on,[aria-current]');if(on){const l=on.offsetLeft-e.offsetLeft,r=l+on.offsetWidth;if(l<e.scrollLeft)e.scrollLeft=Math.max(0,l-16);else if(r>e.scrollLeft+e.clientWidth)e.scrollLeft=r-e.clientWidth+16}})}
+/* Phone nav: the current-tab pill slides to the new tab (the bar is redrawn each time, so the pill remembers where it was) */
+let navPrev=null;const navMQ=matchMedia('(max-width:759px)'),calmMQ=matchMedia('(prefers-reduced-motion: reduce)');
+function navPill(){const nav=app.querySelector('.nav');if(!nav)return;const on=nav.querySelector('button.on');let p=nav.querySelector('.navpill');
+ if(!navMQ.matches||!on){if(p)p.remove();navPrev=null;return}
+ if(!p){p=document.createElement('span');p.className='navpill';p.setAttribute('aria-hidden','true');nav.prepend(p)}
+ const r={x:on.offsetLeft,y:on.offsetTop,w:on.offsetWidth,h:on.offsetHeight},f=navPrev||r;navPrev=r;
+ p.style.transition='none';p.style.height=r.h+'px';p.style.width=f.w+'px';p.style.transform=`translate(${f.x}px,${r.y}px)`;
+ if(f!==r&&(f.x!==r.x||f.w!==r.w)&&!calmMQ.matches){void p.offsetWidth;p.style.transition='transform .42s cubic-bezier(.34,1.32,.5,1),width .42s cubic-bezier(.34,1.32,.5,1)'}
+ p.style.width=r.w+'px';p.style.transform=`translate(${r.x}px,${r.y}px)`}
+addEventListener('resize',()=>{navPrev=null;navPill()});
 function renderLayer(){let h='';const s=state.sheet;const was=layer.querySelector('.sheet'),keepY=was&&s&&!s.enter&&was.dataset.t===s.type?was.scrollTop:null;document.documentElement.classList.toggle('sheet-open',!!(s||state.pin));
  if(s){const body=s.type==='chore'?sChore():s.type==='member'?sMemberEdit():s.type==='templates'?sTemplates():s.type==='install'?sInstall():s.type==='pause'?sPause():s.type==='oneoff'?sOneOff():s.type==='photo'?sPhoto():s.type==='badge'?sBadge():s.type==='badgewiz'?sBadgeWiz():s.type==='badgeideas'?sBadgeIdeas():s.type==='goal'?sGoal():s.type==='goaledit'?sGoalEdit():s.type==='goalwiz'?sGoalWiz():s.type==='fresh'?sFresh():s.type==='quick'?sQuick():s.type==='chorewiz'?sChoreWiz():s.type==='rwwiz'?sRewardWiz():s.type==='dayadd'?sDayAdd():s.type==='store'?sStoreAdd():s.type==='cashask'?sCashAsk():rwSheet(s);h+=`<div class="scrim ${s.enter?'enter':''}" data-a="scrim"><div class="sheet" data-t="${s.type}" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div></div>`;s.enter=false}
  if(state.pin){h+=`<div class="scrim ${state.pin.enter?'enter':''}" data-a="scrim" style="z-index:70"><div class="sheet" role="dialog" aria-modal="true" aria-label="Enter PIN" style="max-width:420px">${sPin()}</div></div>`;state.pin.enter=false;state.pin.shake=false}
