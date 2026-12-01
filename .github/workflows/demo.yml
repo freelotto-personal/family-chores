@@ -1,8 +1,11 @@
 name: Demo site
 
 # Rebuilds the demo family with six fresh weeks of history ending today, and deploys it to family-chores-demo.
-# Run it from the Actions tab (pick the branch whose code to show). The live site and the test copy are never touched.
+# Runs when the "demo" branch is pushed (git push origin rewards:demo --force), or from the Actions tab once this file is on main.
+# The live site and the test copy are never touched.
 on:
+  push:
+    branches: [demo]
   workflow_dispatch:
 
 concurrency:
